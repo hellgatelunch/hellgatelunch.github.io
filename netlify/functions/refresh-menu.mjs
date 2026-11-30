@@ -1,4 +1,4 @@
-// Every 6 hours: reads the school's menus and saves the website's menu data to Netlify Blobs
+// Every 2 hours: reads the school's menus and saves the website's menu data to Netlify Blobs
 // (menu/site-store.mjs). If anything looks wrong, the old menu stays.
 import { getStore } from "@netlify/blobs";
 import { purgeCache } from "@netlify/functions";
@@ -10,4 +10,4 @@ export default async () => {
   console.log(result.message);
 };
 
-export const config = { schedule: "17 */6 * * *" };
+export const config = { schedule: "17 */2 * * *" };

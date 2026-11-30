@@ -1,5 +1,5 @@
 # Netlify: the static site in web/, plus two functions (netlify/functions):
-#   refresh-menu  every 6 hours, reads the school's menus into Netlify Blobs
+#   refresh-menu  every 2 hours, reads the school's menus into Netlify Blobs
 #   menu-data     serves that data at /data/menu.json, /calendar.ics and the day pictures
 # Deployed from this folder with the Netlify CLI (no Git connection):  npm run deploy
 
