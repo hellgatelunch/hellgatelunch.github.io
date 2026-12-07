@@ -1,0 +1,30 @@
+# Compile check for the iPhone app and its widgets on a GitHub Mac (no signing, no secrets).
+# Runs when something under ios/ changes, or by hand:  gh workflow run ios-build.yml
+# (Public repo: GitHub's Mac minutes are free here.)
+name: iOS build check
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", ".github/workflows/ios-build.yml"]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build the app and widgets for the simulator
+        run: |
+          status=0
+          xcodebuild -project ios/HawksLunch.xcodeproj -scheme HawksLunch -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || status=$?
+          # The errors (and the last lines) are what matter; the full log is long.
+          grep -E "error:|warning:" "$RUNNER_TEMP/build.log" | sort -u | head -100 || true
+          tail -25 "$RUNNER_TEMP/build.log"
+          exit $status

@@ -1,5 +1,7 @@
 // Draws the app icons: the Hawks logo on Hawks green with a gold stripe along the bottom, like the
 // header band. Needs web/img/hawks-logo.png (made by tools/make-logo.mjs).
+// Also the iPhone app's 1024px App Store icon (ios/HawksLunch/Assets.xcassets), saved without
+// transparency (Apple requires an opaque icon).
 // Run: node tools/make-icons.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -49,7 +51,7 @@ function icon(size, file, opts = {}) {
     const i = (y * size + x) * 4;
     png.data[i] = Math.round(acc[0] / (S * S)); png.data[i + 1] = Math.round(acc[1] / (S * S)); png.data[i + 2] = Math.round(acc[2] / (S * S)); png.data[i + 3] = 255;
   }
-  fs.writeFileSync(path.join(DIR, file), PNG.sync.write(png));
+  fs.writeFileSync(path.isAbsolute(file) ? file : path.join(DIR, file), PNG.sync.write(png, path.isAbsolute(file) ? { colorType: 2 } : undefined));
 }
 
 icon(32, "favicon-32.png");
@@ -58,4 +60,5 @@ icon(192, "icon-192.png");
 icon(512, "icon-512.png");
 icon(192, "icon-maskable-192.png", { maskable: true });
 icon(512, "icon-maskable-512.png", { maskable: true });
-console.log("Wrote icons to web/icons/");
+icon(1024, path.join(ROOT, "ios", "HawksLunch", "Assets.xcassets", "AppIcon.appiconset", "icon-1024.png"));
+console.log("Wrote icons to web/icons/ and the iPhone app icon");

@@ -1,0 +1,21 @@
+# Shows what App Store Connect knows about the iPhone builds (processing, TestFlight state). Cheap: runs on Linux.
+#   gh workflow run ios-status.yml -R hellgatelunch/hellgatelunch.github.io
+name: iOS App Store Connect status
+on: workflow_dispatch
+permissions: {}
+jobs:
+  status:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet pyjwt cryptography
+      - run: python tools/ios/asc_status.py
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}

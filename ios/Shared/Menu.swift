@@ -1,0 +1,313 @@
+// The menu, read from https://hawkslunch.netlify.app/data/menu.json (the same file the web app reads),
+// and the rules for which day to show. A straight port of web/app.js, so the iPhone app, its widgets
+// and the website always agree. Used by both the app and the widget extension.
+import Foundation
+
+// MARK: - School calendar (Montana time, wherever the phone is)
+
+enum School {
+    static let tz = TimeZone(identifier: "America/Denver")!
+    static let cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = tz
+        c.locale = Locale(identifier: "en_US_POSIX")
+        return c
+    }()
+    /// After 2 PM, the app shows the next school day.
+    static let switchHour = 14
+    static let site = URL(string: "https://hawkslunch.netlify.app/")!
+
+    static let dow = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+    static let mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    static let monLong = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+
+    /// Noon on a calendar day, in Montana.
+    static func day(_ y: Int, _ m: Int, _ d: Int) -> Date {
+        cal.date(from: DateComponents(timeZone: tz, year: y, month: m, day: d, hour: 12))!
+    }
+    /// Today (as noon) and the hour, in Montana.
+    static func now(_ at: Date = Date()) -> (day: Date, hour: Int) {
+        let c = cal.dateComponents([.year, .month, .day, .hour], from: at)
+        return (day(c.year!, c.month!, c.day!), c.hour!)
+    }
+    static func add(_ d: Date, _ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: d)! }
+    static func key(_ d: Date) -> String {
+        let c = cal.dateComponents([.year, .month, .day], from: d)
+        return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+    /// 0 = Sunday ... 6 = Saturday (like JavaScript's getDay).
+    static func weekday(_ d: Date) -> Int { cal.component(.weekday, from: d) - 1 }
+    static func month(_ d: Date) -> Int { cal.component(.month, from: d) }   // 1...12
+    static func dayOfMonth(_ d: Date) -> Int { cal.component(.day, from: d) }
+    static func isWeekend(_ d: Date) -> Bool { let w = weekday(d); return w == 0 || w == 6 }
+    static func monday(_ d: Date) -> Date { add(d, -((weekday(d) + 6) % 7)) }
+    static func days(from a: Date, to b: Date) -> Int { Int(((b.timeIntervalSince(a)) / 86400).rounded()) }
+
+    /// "Tuesday, Dec 8"
+    static func longLabel(_ d: Date) -> String { "\(dow[weekday(d)]), \(mon[month(d) - 1]) \(dayOfMonth(d))" }
+    /// "Tue, Dec 8"
+    static func shortLabel(_ d: Date) -> String { "\(dow[weekday(d)].prefix(3)), \(mon[month(d) - 1]) \(dayOfMonth(d))" }
+    /// A moment in Montana time: that day at hour:minute.
+    static func at(_ d: Date, hour: Int, minute: Int = 0) -> Date {
+        let c = cal.dateComponents([.year, .month, .day], from: d)
+        return cal.date(from: DateComponents(timeZone: tz, year: c.year, month: c.month, day: c.day, hour: hour, minute: minute))!
+    }
+}
+
+// MARK: - The data
+
+enum MealID: String, CaseIterable, Identifiable {
+    case breakfast, brk = "break", lunch
+    var id: String { rawValue }
+    var short: String { self == .breakfast ? "Breakfast" : self == .brk ? "Break" : "Lunch" }
+    var long: String { self == .breakfast ? "Breakfast" : self == .brk ? "Breakfast @ Break" : "Lunch" }
+    var tag: String? { self == .brk ? "Middle school" : nil }
+    var symbol: String { self == .breakfast ? "sun.horizon.fill" : self == .brk ? "leaf.fill" : "fork.knife" }
+}
+
+/// A picture of the school's box, for days whose words couldn't be read.
+struct Picture: Equatable {
+    let img: String
+    let w: Double
+    let h: Double
+    let note: Bool
+    var url: URL? {
+        guard img.range(of: #"^cells(-breakfast)?/\d{4}-\d\d-\d\d\.png$"#, options: .regularExpression) != nil,
+              w > 0, w < 5000, h > 0, h < 5000 else { return nil }
+        return URL(string: "data/" + img, relativeTo: School.site)?.absoluteURL
+    }
+}
+
+/// What's served for one meal on one day. nil (elsewhere) means that month's menu isn't posted yet.
+enum Serving: Equatable {
+    case items([String])
+    case off(String)
+    case picture(Picture)
+    case unreadable(source: URL?)
+
+    var items: [String]? { if case .items(let i) = self { return i }; return nil }
+    var main: String? { items?.first }
+    var sides: [String] { Array((items ?? []).dropFirst()) }
+    var offText: String? { if case .off(let t) = self { return t }; return nil }
+    var picture: Picture? { if case .picture(let p) = self { return p }; return nil }
+    /// Real food (words, or a picture that isn't just a note).
+    var isReal: Bool {
+        switch self {
+        case .items: return true
+        case .picture(let p): return !p.note
+        default: return false
+        }
+    }
+}
+
+struct MonthlyMenu {
+    var monthsOK: [String: Bool] = [:]
+    var monthSource: [String: URL] = [:]
+    var days: [String: Serving] = [:]
+    var noLunch: Set<String> = []
+}
+
+struct BreakMenu {
+    struct Rotation { let months: [Int]; let days: [[String]] }
+    let rotations: [Rotation]
+    let always: [String]
+    let note: String?
+}
+
+struct LunchMenu {
+    /// Lunch days typed into the site's code: a list, or nil for "No school".
+    var typed: [String: [String]?] = [:]
+    var lunch = MonthlyMenu()
+    var breakfast = MonthlyMenu()
+    var brk: BreakMenu?
+    var page: URL?
+
+    // MARK: Parsing (strict: anything odd is dropped, never shown)
+
+    enum ParseError: Error { case notAMenu }
+
+    static func parse(_ data: Data) throws -> LunchMenu {
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw ParseError.notAMenu }
+        var m = LunchMenu()
+        m.lunch = monthly(root)
+        if let b = root["breakfast"] as? [String: Any] { m.breakfast = monthly(b) }
+        if let t = root["typed"] as? [String: Any] {
+            for (k, v) in t where isDateKey(k) {
+                if v is NSNull { m.typed[k] = .some(nil) } else if let list = strings(v) { m.typed[k] = .some(list) }
+            }
+        }
+        if let b = root["break"] as? [String: Any], let menus = b["menus"] as? [[String: Any]] {
+            let rots = menus.compactMap { r -> BreakMenu.Rotation? in
+                guard let months = r["months"] as? [Int], let days = r["days"] as? [Any] else { return nil }
+                let d = days.compactMap { strings($0) }
+                return d.count == 5 ? BreakMenu.Rotation(months: months, days: d) : nil
+            }
+            if !rots.isEmpty { m.brk = BreakMenu(rotations: rots, always: strings(b["always"]) ?? [], note: text(b["note"], max: 300)) }
+        }
+        if let p = root["page"] as? String { m.page = schoolURL(p) }
+        return m
+    }
+
+    private static func monthly(_ o: [String: Any]) -> MonthlyMenu {
+        var mm = MonthlyMenu()
+        if let months = o["months"] as? [String: Any] {
+            for (k, v) in months {
+                guard let mo = v as? [String: Any] else { continue }
+                mm.monthsOK[k] = (mo["ok"] as? Bool) ?? true
+                if let s = mo["source"] as? String, let u = schoolURL(s) { mm.monthSource[k] = u }
+            }
+        }
+        if let days = o["days"] as? [String: Any] {
+            for (k, v) in days where isDateKey(k) {
+                guard let d = v as? [String: Any] else { continue }
+                if let list = strings(d["items"]), !list.isEmpty { mm.days[k] = .items(list) }
+                else if let off = text(d["off"]) { mm.days[k] = .off(off) }
+                else if let img = d["img"] as? String, let w = (d["w"] as? NSNumber)?.doubleValue, let h = (d["h"] as? NSNumber)?.doubleValue {
+                    mm.days[k] = .picture(Picture(img: img, w: w, h: h, note: (d["note"] as? Bool) ?? false))
+                }
+            }
+        }
+        if let nl = o["noLunch"] as? [String] { mm.noLunch = Set(nl.filter(isDateKey)) }
+        return mm
+    }
+
+    private static func isDateKey(_ k: String) -> Bool { k.range(of: #"^\d{4}-\d\d-\d\d$"#, options: .regularExpression) != nil }
+    /// Plain text only: short, no control or markup characters.
+    private static func text(_ v: Any?, max: Int = 160) -> String? {
+        guard let s = v as? String else { return nil }
+        let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t.count <= max, t.rangeOfCharacter(from: CharacterSet.controlCharacters.union(CharacterSet(charactersIn: "<>"))) == nil else { return nil }
+        return t
+    }
+    private static func strings(_ v: Any?) -> [String]? {
+        guard let a = v as? [Any] else { return nil }
+        let out = a.compactMap { text($0) }
+        return out.count == a.count ? out : nil
+    }
+    /// The school's own pages and files only, over https.
+    static func schoolURL(_ s: String) -> URL? {
+        guard let u = URL(string: s), u.scheme == "https", let h = u.host?.lowercased(),
+              h == "resources.finalsite.net" || h.hasSuffix(".finalsite.net") || h == "hellgate.k12.mt.us" || h.hasSuffix(".hellgate.k12.mt.us") else { return nil }
+        return u
+    }
+
+    // MARK: What's served
+
+    private func fromMonthly(_ meal: MonthlyMenu, _ k: String) -> Serving? {
+        if let d = meal.days[k] { return d }
+        if meal.noLunch.contains(k) { return .off("Nothing listed") }
+        let mk = String(k.prefix(7))
+        if let ok = meal.monthsOK[mk], !ok { return .unreadable(source: meal.monthSource[mk]) }
+        return nil
+    }
+
+    /// One meal on a day; nil if that month's menu isn't posted yet (or no break menu that day).
+    func serving(_ id: MealID, _ d: Date) -> Serving? {
+        let k = School.key(d)
+        switch id {
+        case .lunch:
+            if let t = typed[k] { return t.map { .items($0) } ?? .off("No school") }
+            return fromMonthly(lunch, k)
+        case .breakfast:
+            return fromMonthly(breakfast, k)
+        case .brk:
+            // Breakfast @ Break: the same menu every week of a month, on school days only.
+            guard let b = brk, !School.isWeekend(d), isSchoolDay(d) else { return nil }
+            let month = School.month(d), wd = School.weekday(d)
+            for r in b.rotations where r.months.contains(month) { return .items(r.days[wd - 1] + b.always) }
+            return nil
+        }
+    }
+
+    func isSchoolDay(_ d: Date) -> Bool {
+        !School.isWeekend(d) && ((serving(.lunch, d)?.isReal ?? false) || (serving(.breakfast, d)?.isReal ?? false))
+    }
+
+    /// Any menu at all that week (so the week arrows know where to stop).
+    func hasData(week monday: Date) -> Bool {
+        (0..<5).contains { i in let d = School.add(monday, i); return serving(.lunch, d) != nil || serving(.breakfast, d) != nil }
+    }
+
+    struct Pick { let day: Date; let ok: Bool; let label: String? }
+
+    /// Today until 2 PM, then the next school day. Skips days off; stops where the menus run out.
+    func pick(_ now: (day: Date, hour: Int)) -> Pick {
+        var day = now.hour >= School.switchHour ? School.add(now.day, 1) : now.day
+        for _ in 0..<21 {
+            if !School.isWeekend(day) {
+                if serving(.lunch, day) == nil && serving(.breakfast, day) == nil { break }
+                if isSchoolDay(day) { return Pick(day: day, ok: true, label: LunchMenu.label(day, today: now.day)) }
+            }
+            day = School.add(day, 1)
+        }
+        return Pick(day: day, ok: false, label: nil)
+    }
+
+    static func label(_ day: Date, today: Date) -> String {
+        switch School.days(from: today, to: day) {
+        case 0: return "Today"
+        case 1: return "Tomorrow"
+        default: return School.longLabel(day)
+        }
+    }
+
+    /// A day off: one line instead of three empty meals (or the school's note picture).
+    func offDay(_ d: Date) -> (text: String?, note: Picture?) {
+        let L = serving(.lunch, d), B = serving(.breakfast, d)
+        if let off = L?.offText ?? B?.offText, off != "Nothing listed" { return (off, nil) }
+        if let n = L?.picture ?? B?.picture, n.note { return (nil, n) }
+        if L == nil && B == nil { return ("\(School.monLong[School.month(d) - 1]) menu not posted yet", nil) }
+        return ("No meals listed", nil)
+    }
+
+    /// The evening reminder for the night before `tomorrow` (same wording as the web reminder).
+    func reminder(for tomorrow: Date) -> (title: String, body: String)? {
+        if School.isWeekend(tomorrow) { return nil }
+        let L = serving(.lunch, tomorrow), B = serving(.breakfast, tomorrow)
+        let lReal = L?.isReal ?? false, bReal = B?.isReal ?? false
+        if !lReal && !bReal { return nil }
+        let title = lReal ? (L?.main.map { "Tomorrow: \($0)" } ?? "Tomorrow: see the lunch menu") : "Tomorrow (\(School.dow[School.weekday(tomorrow)]))"
+        var parts: [String] = []
+        if bReal { parts.append(B?.main.map { "Breakfast: \($0)" } ?? "Breakfast: see the menu") }
+        if lReal { parts.append("Tap to pick School or Home") }
+        return (String(title.prefix(80)), String(parts.joined(separator: " · ").prefix(120)))
+    }
+
+    static func notPosted(_ id: MealID, _ d: Date) -> String {
+        "\(School.monLong[School.month(d) - 1]) \(id == .brk ? "Breakfast @ Break" : id.long.lowercased()) menu not posted yet"
+    }
+
+    static func salad(_ wd: Int) -> String {
+        let b3 = wd == 1 || wd == 5, b4 = wd != 2
+        if b3 && b4 { return "Salad bar: Bldg 3 and 4" }
+        if b4 { return "Salad bar: Bldg 4" }
+        return "No salad bar Tue"
+    }
+}
+
+// MARK: - Loading and caching (each of the app and the widget keeps its own copy)
+
+enum MenuLoader {
+    static let url = URL(string: "data/menu.json", relativeTo: School.site)!.absoluteURL
+
+    private static var cacheFile: URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("menu.json")
+    }
+
+    /// The last menu downloaded, if any.
+    static func cached() -> LunchMenu? {
+        guard let f = cacheFile, let data = try? Data(contentsOf: f) else { return nil }
+        return try? LunchMenu.parse(data)
+    }
+
+    /// Downloads the menu (and keeps a copy for offline use).
+    static func fetch() async throws -> LunchMenu {
+        var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200, data.count < 5_000_000 else { throw URLError(.badServerResponse) }
+        let menu = try LunchMenu.parse(data)
+        if let f = cacheFile { try? data.write(to: f, options: .atomic) }
+        return menu
+    }
+}

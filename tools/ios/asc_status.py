@@ -1,0 +1,27 @@
+"""Prints what App Store Connect knows about the app: its builds (processing, TestFlight state) and tester groups.
+Run by .github/workflows/ios-status.yml. Prints no secrets and no tester emails."""
+import asc
+
+a = asc.app()
+print(f"App: {a['attributes']['name']} ({asc.BUNDLE}), id {a['id']}")
+
+builds = asc.get(f"/v1/builds?filter[app]={a['id']}&sort=-uploadedDate&limit=10&include=buildBetaDetail,preReleaseVersion")
+inc = {(i["type"], i["id"]): i for i in builds.get("included", [])}
+if not builds["data"]:
+    print("No builds: Apple dropped the upload during processing. Check the account email for the reason.")
+for b in builds["data"]:
+    at = b["attributes"]
+    pre = b["relationships"].get("preReleaseVersion", {}).get("data")
+    ver = inc.get(("preReleaseVersions", pre["id"]), {}).get("attributes", {}).get("version", "?") if pre else "?"
+    det = b["relationships"].get("buildBetaDetail", {}).get("data")
+    bd = inc.get(("buildBetaDetails", det["id"]), {}).get("attributes", {}) if det else {}
+    n = len(asc.get(f"/v1/builds/{b['id']}/individualTesters?limit=200").get("data", []))
+    print(f"Build {ver} ({at.get('version')}): processing={at.get('processingState')} expired={at.get('expired')} "
+          f"expires={at.get('expirationDate')} internal={bd.get('internalBuildState')} external={bd.get('externalBuildState')} "
+          f"individual_testers={n}")
+
+for g in asc.get(f"/v1/apps/{a['id']}/betaGroups?limit=50").get("data", []):
+    ga = g["attributes"]
+    n = len(asc.get(f"/v1/betaGroups/{g['id']}/betaTesters?limit=200").get("data", []))
+    print(f"Group '{ga.get('name')}': {'internal' if ga.get('isInternalGroup') else 'external'}, {n} testers, "
+          f"public link {'on' if ga.get('publicLinkEnabled') else 'off'}")
