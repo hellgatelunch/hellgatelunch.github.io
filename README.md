@@ -139,3 +139,11 @@ python -m http.server 8788 --directory web
 **Google version:** `python tools/make-menu-sheet.py 2027-02 lunch` writes `menu-calendars/2027-02 Lunch (Google Sheets).xlsx`, the same calendar as a spreadsheet. Upload it to Google Drive, open it, and choose Save as Google Sheets (on a phone: ⋮ › Save as Google Sheets); the dropdowns work after that, not in the uploaded Excel copy. Foods are listed right of the calendar in columns H and I (add new ones at the bottom). Print it with File > Download > PDF. (Google Docs can't take dropdowns from an uploaded file, so the Google version is a Sheet.)
 
 **Google Docs version (dropdown chips, works on phones too):** `node tools/make-google-docs-script.mjs` writes `menu-calendars/Hawks Lunch menu (Google Docs script).js` with the food lists (`tools/foods.json`) filled in. On a computer, paste it into a project at script.google.com, add the "Google Docs API" service, check `SCHOOL_YEAR`, and run `makeSchoolYear`. It creates one Google Doc for the school year with a Lunch tab and a Breakfast tab, each holding a tab per month; every school day has Main and Side chips ("—" = nothing there). Each month tab keeps its own lists ("Add/Edit Options" changes that month only), so to add foods for the whole year, update `tools/foods.json`, rebuild the script and run it again. 50 options per list at most. To post a month: open its tab, File > Download > PDF (Current tab).
+
+## Google Play
+
+The Android app is the website wrapped by PWABuilder (a Trusted Web Activity), so menu changes need no app update.
+- `play-store/listing.md`: everything Play Console asks for (store text, content rating, target audience, data safety), plus a note for testers.
+- `play-store/feature-graphic.png`, `icon-512.png`, `screenshots/`: the listing images. Retake them from the live app with `node tools/play-screenshots.mjs`.
+- `web/privacy/`: the privacy policy (https://hawkslunch.netlify.app/privacy/).
+- After the first upload, copy the app signing key's SHA-256 from Play Console › Setup › App signing and run `node tools/make-assetlinks.mjs <package id> <SHA-256>`; that writes `web/.well-known/assetlinks.json`, which must be deployed so the app opens without an address bar.
