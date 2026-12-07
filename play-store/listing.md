@@ -46,7 +46,7 @@ Everything Play Console asks for, in the order it asks. Images are in this folde
 ## Store settings
 - **App category:** Food & Drink (Education also fits)
 - **Tags:** pick ones like Food & drink, School
-- **Contact email:** an address you're happy to show publicly (required)
+- **Contact email:** hawkslunch.app@gmail.com
 - **Website:** https://hawkslunch.netlify.app
 
 ---
