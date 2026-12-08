@@ -1,6 +1,8 @@
 # Screenshots of the Android home-screen widgets in an emulator, to check them without a phone.
 # Run by hand:  gh workflow run android-preview.yml   then   gh run download <run id> -n android-preview
 # Shows the debug-only widget preview screen (app/src/debug) twice: in the morning and after 2 PM.
+# Then installs the shrunk release build and checks the widgets can download the menu: in the
+# background, in the background with battery saver on, and when the app is opened.
 name: Android widget preview
 on:
   workflow_dispatch:
@@ -20,7 +22,9 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          ./gradlew --no-daemon assembleDebug
+          ./gradlew --no-daemon assembleDebug assembleRelease
+          # The release build is shrunk by R8 like the Play one; sign it with the debug key so the emulator takes it.
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android             --key-pass pass:android --ks-key-alias androiddebugkey --out "$RUNNER_TEMP/release.apk"             app/build/outputs/apk/release/app-release-unsigned.apk
       - name: Start an emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
@@ -62,6 +66,34 @@ jobs:
           shot 1-morning 9
           shot 2-afternoon 15
           ls -la preview
+      - name: Release build downloads the menu for the widgets
+        run: |
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          PKG=app.netlify.hawkslunch.twa
+          F=/data/data/$PKG/files/menu.json
+          "$ADB" root; sleep 3; "$ADB" wait-for-device
+          "$ADB" uninstall $PKG
+          "$ADB" install "$RUNNER_TEMP/release.apk"
+          out=preview/release-test.txt; : > "$out"
+          check() {  # name
+            sleep 20
+            if "$ADB" shell "test -s $F && head -c 60 $F" | grep -q "{"; then echo "PASS $1" | tee -a "$out"; else echo "FAIL $1" | tee -a "$out"; fi
+            "$ADB" shell rm -f $F
+          }
+          tick() { "$ADB" shell am broadcast -f 0x20 -n "$PKG/.widget.MenuWidget\$TodayWidget" -a $PKG.WIDGET_TICK > /dev/null; }
+          "$ADB" logcat -c
+          tick; check "background"
+          "$ADB" shell dumpsys battery unplug
+          "$ADB" shell settings put global low_power 1
+          "$ADB" shell am force-stop $PKG
+          tick; check "background with battery saver (phones may block this; the app-open refresh covers it)"
+          "$ADB" shell am start -W -n $PKG/.LauncherActivity > /dev/null
+          check "app opened with battery saver"
+          "$ADB" shell settings put global low_power 0
+          "$ADB" logcat -d | grep -E "AndroidRuntime|FATAL" | tail -40 | tee -a "$out"
+          grep -q "FAIL background$" "$out" && exit 1
+          grep -q "FAIL app opened" "$out" && exit 1
+          true
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-preview

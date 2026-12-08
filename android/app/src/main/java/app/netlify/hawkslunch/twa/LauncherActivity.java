@@ -31,6 +31,8 @@ public class LauncherActivity
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Fill or refresh the home-screen widgets while the app is on screen (downloads are allowed now).
+        app.netlify.hawkslunch.twa.widget.MenuWidget.refreshFromApp(this);
         // Setting an orientation crashes the app due to the transparent background on Android 8.0
         // Oreo and below. We only set the orientation on Oreo and above. This only affects the
         // splash screen and Chrome will still respect the orientation.

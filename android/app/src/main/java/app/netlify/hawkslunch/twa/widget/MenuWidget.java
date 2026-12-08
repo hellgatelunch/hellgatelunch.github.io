@@ -64,13 +64,25 @@ public abstract class MenuWidget extends AppWidgetProvider {
 
     /** Draws every Hawks Lunch widget from the saved menu, downloads a new one if it's stale, and draws again. */
     static void refreshAll(Context c) {
-        drawAll(c, cached(c));
+        Menu have = cached(c);
+        drawAll(c, have);
         File f = cacheFile(c);
-        if (!f.exists() || System.currentTimeMillis() - f.lastModified() > FRESH_MS) {
+        if (have == null || System.currentTimeMillis() - f.lastModified() > FRESH_MS) {
             Menu fresh = download(c);
-            if (fresh != null) drawAll(c, fresh);
+            if (fresh != null) { drawAll(c, fresh); have = fresh; }
         }
-        scheduleNextTick(c);
+        // Phones often block downloads for apps in the background (battery saver, data saver). With no
+        // menu at all, try again soon instead of waiting for the next 2 PM or midnight.
+        scheduleNextTick(c, have == null);
+    }
+
+    /** Called when the app opens: it's on screen, so the download is allowed. Covers "Tap to open". */
+    public static void refreshFromApp(Context context) {
+        final Context c = context.getApplicationContext();
+        if (AppWidgetManager.getInstance(c) == null) return;
+        new Thread(() -> {
+            try { refreshAll(c); } catch (Exception ignored) { }
+        }).start();
     }
 
     static void drawAll(Context c, Menu menu) {
@@ -91,11 +103,12 @@ public abstract class MenuWidget extends AppWidgetProvider {
         return PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /** Wakes the widgets just after the next 2 PM or midnight in Montana (inexact is fine). */
-    static void scheduleNextTick(Context c) {
+    /** Wakes the widgets just after the next 2 PM or midnight in Montana, or in 15 minutes to retry (inexact is fine). */
+    static void scheduleNextTick(Context c, boolean retrySoon) {
         ZonedDateTime now = Menu.now();
         ZonedDateTime two = now.toLocalDate().atTime(Menu.SWITCH_HOUR, 0).atZone(Menu.TZ);
         ZonedDateTime next = now.isBefore(two) ? two : now.toLocalDate().plusDays(1).atStartOfDay(Menu.TZ);
+        if (retrySoon && now.plusMinutes(15).isBefore(next)) next = now.plusMinutes(15);
         Intent i = new Intent(c, TodayWidget.class).setAction(ACTION_TICK);
         PendingIntent pi = PendingIntent.getBroadcast(c, 1, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
