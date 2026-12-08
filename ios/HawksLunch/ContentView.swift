@@ -90,12 +90,13 @@ struct HeroCard: View {
                     DayDetail(menu: menu, day: p.day, big: true)
                     if !m.hintDone && m.likes.isEmpty {
                         HStack(spacing: 10) {
-                            GlyphView(.heart, size: 20).foregroundColor(Theme.green)
+                            GlyphView(.heart, size: 20).foregroundColor(Theme.lunchText)
                             Text("Tap the heart on foods your kid loves. Pick School or Home for each lunch.")
                                 .font(.subheadline).foregroundColor(Theme.muted)
                             Spacer(minLength: 4)
                             Button("Got it") { m.dismissHint() }
                                 .font(.subheadline.weight(.bold))
+                                .foregroundColor(Theme.lunchText)   // the brighter green in dark mode
                                 .padding(.horizontal, 14).padding(.vertical, 8)
                                 .background(Theme.card, in: Capsule())
                         }
