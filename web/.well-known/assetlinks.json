@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.netlify.hawkslunch.twa",
+      "sha256_cert_fingerprints": [
+        "12:31:40:40:91:33:E5:B2:31:29:F2:C6:27:13:DA:08:B8:D5:53:5B:ED:AE:B4:57:B2:3B:5E:21:D7:60:82:D1",
+        "02:6C:42:48:6C:39:75:A8:76:F8:6A:88:98:B9:CB:EC:A8:A3:55:44:7B:A6:0E:BF:C7:21:C6:89:F4:89:57:42"
+      ]
+    }
+  }
+]
