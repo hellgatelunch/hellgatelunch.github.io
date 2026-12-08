@@ -24,6 +24,10 @@ struct ContentView: View {
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
         }
+        // A solid band behind the status bar, so the clock and battery never sit on top of scrolled content.
+        .safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear.frame(height: 0).background(Theme.bg)
+        }
         .background(Theme.bg.ignoresSafeArea())
         .refreshable { await m.refresh() }
         .tint(Theme.green)
@@ -148,7 +152,7 @@ struct MealLabel: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: meal.symbol)
-            Text(meal.short.uppercased()).tracking(1.2)
+            Text(meal.short.uppercased()).tracking(1.2).lineLimit(1)
             if big, let tag = meal.tag {
                 Text(tag).font(.caption.weight(.semibold)).tracking(0)
                     .padding(.horizontal, 8).padding(.vertical, 3)
@@ -182,25 +186,25 @@ struct BigMeal: View {
     }
 }
 
-/// One meal in a week card: label on the left, food on the right.
+/// One meal in a week card: the label on its own line, then the food across the full width
+/// (heart on the right), then School/Home for lunch. A side-by-side label column was too narrow on a phone.
 struct MealRow: View {
     let meal: MealID
     let day: Date
     let serving: Serving?
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
                 MealLabel(meal: meal, big: false)
-                if let tag = meal.tag { Text(tag).font(.caption2.weight(.semibold)).foregroundColor(Theme.muted) }
+                if let tag = meal.tag {
+                    Text(tag).font(.caption.weight(.semibold)).foregroundColor(Theme.muted).lineLimit(1)
+                }
             }
-            .frame(width: 104, alignment: .leading)
-            VStack(alignment: .leading, spacing: 8) {
-                Food(meal: meal, day: day, serving: serving, big: false)
-                if meal == .lunch, serving?.isReal == true { PlanSwitch(day: day, small: true) }
-            }
-            Spacer(minLength: 0)
+            Food(meal: meal, day: day, serving: serving, big: false)
+            if meal == .lunch, serving?.isReal == true { PlanSwitch(day: day, small: true).padding(.top, 2) }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 10)
     }
 }
@@ -238,11 +242,15 @@ struct Food: View {
                     Heart(meal: meal, food: main, size: 24)
                 }
             } else {
-                HStack(alignment: .top, spacing: 10) {
-                    Heart(meal: meal, food: main, size: 19)
+                HStack(alignment: .top, spacing: 8) {
                     (Text(main).bold().foregroundColor(Theme.ink)
                         + Text(sides.isEmpty ? "" : " · " + sides).foregroundColor(Theme.muted))
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    // Keep the full tap target but let it hang past the line, so the heart lines up with the first line of text.
+                    Heart(meal: meal, food: main, size: 19)
+                        .padding(.vertical, -8)
+                        .padding(.trailing, -8)
                 }
             }
         }
@@ -339,9 +347,12 @@ struct MealChips: View {
                 let on = m.show[meal] ?? true
                 Button { m.toggleMeal(meal) } label: {
                     VStack(spacing: 6) {
+                        // Same-size box for every icon, so the three chips come out the same height.
                         Image(systemName: meal.symbol).font(.title2)
                             .foregroundColor(on ? Theme.mealColor(meal) : Theme.muted)
+                            .frame(width: 34, height: 30)
                         Text(meal.short).font(.headline).foregroundColor(on ? Theme.ink : Theme.muted)
+                            .lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 14)
@@ -470,7 +481,8 @@ struct Tally: View {
                 HStack(spacing: 10) {
                     pill("building.columns", school, "School", fill: Theme.gold, ink: .black)
                     pill("house", home, "Home", fill: Theme.ink, ink: Theme.card)
-                    if none > 0 { Text("\(none) not set").foregroundColor(Theme.muted) }
+                    if none > 0 { Text("\(none) not set").foregroundColor(Theme.muted).lineLimit(1).fixedSize() }
+                    Spacer(minLength: 0)
                 }
             }
             .padding(.top, 6)
@@ -485,9 +497,11 @@ struct Tally: View {
             Text("\(n)").fontWeight(.heavy)
             Text(word).fontWeight(.bold)
         }
+        .lineLimit(1)
         .foregroundColor(ink)
-        .padding(.horizontal, 16).padding(.vertical, 10)
+        .padding(.horizontal, 14).padding(.vertical, 10)
         .background(fill, in: Capsule())
+        .fixedSize()   // size to the words; never squeeze "Home" onto two lines
     }
 }
 
