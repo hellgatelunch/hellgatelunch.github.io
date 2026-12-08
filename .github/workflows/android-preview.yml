@@ -81,7 +81,7 @@ jobs:
             if "$ADB" shell "test -s $F && head -c 60 $F" | grep -q "{"; then echo "PASS $1" | tee -a "$out"; else echo "FAIL $1" | tee -a "$out"; fi
             "$ADB" shell rm -f $F
           }
-          tick() { "$ADB" shell am broadcast -f 0x20 -n "$PKG/.widget.MenuWidget\$TodayWidget" -a $PKG.WIDGET_TICK > /dev/null; }
+          tick() { "$ADB" shell am broadcast -f 0x20 -n "$PKG/.widget.MenuWidget\$TodayWidget" -a $PKG.WIDGET_TICK | tee -a "$out"; }
           "$ADB" logcat -c
           tick; check "background"
           "$ADB" shell dumpsys battery unplug
@@ -91,11 +91,12 @@ jobs:
           "$ADB" shell am start -W -n $PKG/.LauncherActivity > /dev/null
           check "app opened with battery saver"
           "$ADB" shell settings put global low_power 0
-          "$ADB" logcat -d | grep -E "AndroidRuntime|FATAL" | tail -40 | tee -a "$out"
+          "$ADB" logcat -d | grep -iE "AndroidRuntime|FATAL|hawkslunch|Background execution|BroadcastQueue|NetworkPolicy" | tail -80 | tee -a "$out"
           grep -q "FAIL background$" "$out" && exit 1
           grep -q "FAIL app opened" "$out" && exit 1
           true
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: android-preview
           path: preview/
