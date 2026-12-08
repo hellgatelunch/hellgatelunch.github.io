@@ -811,5 +811,18 @@ test("the Android widget icons are the website's drawings, path for path", () =>
   assert.deepEqual(xmlPaths("widget_ic_lunch_gold.xml"), lunch, "lunch (gold)");
 });
 
+test("Android widget layouts only use views a home-screen widget may contain", () => {
+  // Anything else (even a plain <View> spacer) makes the widget show "Can't load widget".
+  const allowed = new Set(["FrameLayout", "LinearLayout", "RelativeLayout", "GridLayout", "TextView", "ImageView",
+    "Button", "ImageButton", "ProgressBar", "Chronometer", "AnalogClock", "ViewFlipper", "ListView", "GridView",
+    "StackView", "AdapterViewFlipper", "ViewStub"]);
+  const dir = path.join(path.dirname(FIXTURES), "..", "android", "app", "src", "main", "res", "layout");
+  for (const f of fs.readdirSync(dir).filter(f => f.startsWith("widget_"))) {
+    for (const [, tag] of fs.readFileSync(path.join(dir, f), "utf8").matchAll(/<([A-Za-z][\w.]*)[\s>]/g)) {
+      assert.ok(allowed.has(tag), `${f} uses <${tag}>`);
+    }
+  }
+});
+
 console.log(failed ? `\n${failed} failed` : "\nAll passed. Day crops are in test/out/.");
 process.exit(failed ? 1 : 0);

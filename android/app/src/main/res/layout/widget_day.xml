@@ -36,7 +36,7 @@
                 android:text="Mini Donuts · Peach Cup" android:textColor="#CCFFFFFF" android:textSize="12sp"
                 android:maxLines="2" android:ellipsize="end" />
         </LinearLayout>
-        <View android:layout_width="14dp" android:layout_height="1dp" />
+        <FrameLayout android:layout_width="14dp" android:layout_height="1dp" />
         <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:orientation="vertical">
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"

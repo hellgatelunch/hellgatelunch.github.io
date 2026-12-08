@@ -20,7 +20,7 @@
     <TextView android:id="@+id/sides" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="2dp" android:text="Cucumbers · Orange Slices" android:textColor="#CCFFFFFF"
         android:textSize="12sp" android:maxLines="2" android:ellipsize="end" />
-    <View android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
     <TextView android:id="@+id/date" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="Tue, Dec 8" android:textColor="#B3FFFFFF" android:textSize="11sp" android:textStyle="bold" />
 </LinearLayout>
