@@ -1,13 +1,15 @@
-// Every 2 hours: reads the school's menus and saves the website's menu data to Netlify Blobs
+// At noon and 7 PM Montana time: reads the school's menus and saves the website's menu data to Netlify Blobs
 // (menu/site-store.mjs). If anything looks wrong, the old menu stays.
 import { getStore } from "@netlify/blobs";
 import { purgeCache } from "@netlify/functions";
-import { runRefresh } from "../../menu/site-store.mjs";
+import { isCheckTime, runRefresh } from "../../menu/site-store.mjs";
 
 export default async () => {
+  if (!isCheckTime()) { console.log("Not noon or 7 PM in Montana (the other daylight-saving hour); skipping."); return; }
   const store = getStore({ name: "menu", consistency: "strong" });
   const result = await runRefresh({ store, purge: () => purgeCache({ tags: ["menu-data"] }) });
   console.log(result.message);
 };
 
-export const config = { schedule: "17 */2 * * *" };
+// 18:00/19:00 UTC = noon (summer/winter), 01:00/02:00 UTC = 7 PM (summer/winter). isCheckTime keeps one of each pair.
+export const config = { schedule: "0 1,2,18,19 * * *" };

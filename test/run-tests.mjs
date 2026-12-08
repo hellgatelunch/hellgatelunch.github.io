@@ -590,7 +590,24 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
 
 {
   console.log("\nNetlify: scheduled refresh into Blobs, and serving it");
-  const { runRefresh, serve, keyFor, SITE } = await import("../menu/site-store.mjs");
+  const { runRefresh, serve, keyFor, SITE, isCheckTime } = await import("../menu/site-store.mjs");
+
+  test("menu checks run at noon and 7 PM in Montana, winter and summer", () => {
+    const at = iso => isCheckTime(new Date(iso));
+    // Winter (MST, UTC-7): noon = 19:00 UTC, 7 PM = 02:00 UTC next day.
+    assert.equal(at("2026-12-08T19:00:00Z"), true);
+    assert.equal(at("2026-12-08T18:00:00Z"), false);
+    assert.equal(at("2026-12-09T02:00:00Z"), true);
+    assert.equal(at("2026-12-09T01:00:00Z"), false);
+    // Summer (MDT, UTC-6): noon = 18:00 UTC, 7 PM = 01:00 UTC next day.
+    assert.equal(at("2027-05-10T18:00:00Z"), true);
+    assert.equal(at("2027-05-10T19:00:00Z"), false);
+    assert.equal(at("2027-05-11T01:00:00Z"), true);
+    assert.equal(at("2027-05-11T02:00:00Z"), false);
+    // Exactly one of each UTC pair runs, so two checks a day.
+    const fs2 = fs.readFileSync(path.join(path.dirname(FIXTURES), "..", "netlify", "functions", "refresh-menu.mjs"), "utf8");
+    assert.ok(fs2.includes('schedule: "0 1,2,18,19 * * *"'));
+  });
   const { pngProblem } = await import("../menu/schema.mjs");
   const { checkMenu } = await import("../menu/check.mjs");
   // A stand-in for a Netlify Blobs store.

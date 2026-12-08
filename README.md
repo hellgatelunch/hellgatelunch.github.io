@@ -63,7 +63,7 @@ Each school day gets an all-day event titled with lunch ("Lunch: Cheeseburger"),
 
 ## How it works (for whoever maintains this)
 
-`web/` is a static site published on Netlify (`npm run deploy`). Netlify reads the school's menu itself every 2 hours (`netlify/functions/refresh-menu.mjs`, `menu/site-store.mjs`) and keeps the result in Netlify Blobs. The same reader runs locally with `node menu/build.mjs`:
+`web/` is a static site published on Netlify (`npm run deploy`). Netlify reads the school's menu itself twice a day, at noon and 7 PM Montana time (`netlify/functions/refresh-menu.mjs`, `menu/site-store.mjs`) and keeps the result in Netlify Blobs. The same reader runs locally with `node menu/build.mjs`:
 
 1. `menu/build.mjs` reads the school's menu page and finds the monthly **lunch** and **breakfast** PDFs.
 2. For each new month, it finds the calendar's day boxes (grid code in `lib/school-menu.js`) and reads the words in each box from the PDF's text layer (`menu/pdf-text.mjs`, pdf.js).

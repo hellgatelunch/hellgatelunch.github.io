@@ -9,6 +9,15 @@ import { refresh } from "./pipeline.mjs";
 import { checkMenu } from "./check.mjs";
 import { makeIcs } from "./calendar.mjs";
 import { PICTURE, pngProblem, safeParse } from "./schema.mjs";
+import { schoolClock } from "./reminder.mjs";
+
+// The school's menus are checked twice a day, at noon and 7 PM Montana time (the 7 PM check comes
+// just before the 7:30 PM reminder). Netlify schedules run on UTC, which doesn't follow daylight
+// saving, so refresh-menu runs at both UTC hours that can be noon or 7 PM and this picks the right one.
+export const CHECK_HOURS = [12, 19];
+export function isCheckTime(now = new Date()) {
+  return CHECK_HOURS.includes(schoolClock(now).hour);
+}
 
 import { ROOT } from "../lib/root.mjs";
 export const SITE = "https://hawkslunch.netlify.app/";
