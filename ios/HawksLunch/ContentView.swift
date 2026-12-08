@@ -556,10 +556,7 @@ struct Footer: View {
     var body: some View {
         VStack(spacing: 6) {
             Text("Menus come from the school's website and can change.")
-            HStack(spacing: 4) {
-                Text("Unofficial, made by a Hellgate parent ·")
-                Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
-            }
+            Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
         }
         .font(.footnote)
         .foregroundColor(Theme.muted)
