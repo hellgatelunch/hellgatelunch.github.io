@@ -52,9 +52,12 @@ jobs:
           mkdir -p preview
           shot() {  # name, hour in Montana
             "$ADB" shell am force-stop app.netlify.hawkslunch.twa
-            "$ADB" shell am start -n app.netlify.hawkslunch.twa/.widget.WidgetPreviewActivity --ei hour "$2"
+            "$ADB" logcat -c
+            "$ADB" shell am start -W -n app.netlify.hawkslunch.twa/app.netlify.hawkslunch.twa.widget.WidgetPreviewActivity --ei hour "$2"
             sleep 15
             "$ADB" exec-out screencap -p > "preview/$1.png"
+            "$ADB" shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -3
+            "$ADB" logcat -d | grep -E "AndroidRuntime|FATAL|hawkslunch|WidgetPreview|RemoteViews" | tail -60 | tee "preview/$1-log.txt"
           }
           shot 1-morning 9
           shot 2-afternoon 15
