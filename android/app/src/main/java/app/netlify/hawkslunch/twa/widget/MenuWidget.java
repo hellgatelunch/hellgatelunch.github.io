@@ -76,7 +76,7 @@ public abstract class MenuWidget extends AppWidgetProvider {
     static void drawAll(Context c, Menu menu) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         ZonedDateTime now = Menu.now();
-        MenuWidget[] kinds = {new TodayWidget(), new DayWidget(), new WeekWidget()};
+        MenuWidget[] kinds = {new LunchWidget(), new TodayWidget(), new DayWidget(), new WeekWidget()};
         for (MenuWidget w : kinds) {
             int[] ids = mgr.getAppWidgetIds(new ComponentName(c, w.getClass()));
             if (ids.length == 0) continue;
@@ -185,6 +185,22 @@ public abstract class MenuWidget extends AppWidgetProvider {
     }
 
     // ---------- The three sizes ----------
+
+    /** Thin (2x1): just the lunch main for the day shown. */
+    public static class LunchWidget extends MenuWidget {
+        @Override
+        RemoteViews render(Context c, Menu menu, ZonedDateTime now) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_lunch);
+            Shown s = new Shown(menu, now);
+            // Short enough for two cells: "TODAY · MON 7", or the date alone for a later school day.
+            String day = Menu.DOW[Menu.weekday(s.day)].substring(0, 3) + " " + s.day.getDayOfMonth();
+            String head = menu == null ? s.title
+                    : ("Today".equals(s.title) || "Tomorrow".equals(s.title)) ? s.title + " · " + day : s.date;
+            v.setTextViewText(R.id.title, upper(head));
+            v.setTextViewText(R.id.main, s.ok ? Menu.text(s.lunch)[0] : s.note);
+            return v;
+        }
+    }
 
     /** Small: the lunch for the day shown. */
     public static class TodayWidget extends MenuWidget {

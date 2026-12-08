@@ -200,6 +200,16 @@
         
 
         <!-- Home-screen widget (app/src/main/java/.../widget/MenuWidget.java) -->
+        <receiver android:name=".widget.MenuWidget$LunchWidget"
+            android:label="@string/widget_lunch_label"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_lunch_info" />
+        </receiver>
+
+        <!-- Home-screen widget (app/src/main/java/.../widget/MenuWidget.java) -->
         <receiver android:name=".widget.MenuWidget$TodayWidget"
             android:label="@string/widget_today_label"
             android:exported="false">

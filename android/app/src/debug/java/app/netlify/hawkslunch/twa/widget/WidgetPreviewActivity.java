@@ -1,4 +1,4 @@
-// Debug builds only (not in the Play bundle): draws the three home-screen widgets with today's real
+// Debug builds only (not in the Play bundle): draws the home-screen widgets with today's real
 // menu, at roughly their home-screen sizes, so they can be screenshotted in an emulator
 // (.github/workflows/android-preview.yml).
 package app.netlify.hawkslunch.twa.widget;
@@ -41,6 +41,7 @@ public class WidgetPreviewActivity extends Activity {
         box.removeAllViews();
         ZonedDateTime now = Menu.now();
         if (getIntent().hasExtra("hour")) now = now.withHour(getIntent().getIntExtra("hour", 9));
+        add("Thin (2x1)", new MenuWidget.LunchWidget().render(this, menu, now), 170, 64);
         add("Small", new MenuWidget.TodayWidget().render(this, menu, now), 170, 170);
         add("Medium", new MenuWidget.DayWidget().render(this, menu, now), 360, 170);
         add("Large", new MenuWidget.WeekWidget().render(this, menu, now), 360, 360);

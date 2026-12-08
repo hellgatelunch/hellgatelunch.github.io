@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Thin 2x1 widget: just the lunch main for the day shown. The text here is sample text for the widget picker's preview; the app fills in the real menu. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="center_vertical"
+    android:paddingStart="14dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:paddingBottom="6dp"
+    android:background="@drawable/widget_bg">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="12dp" android:layout_height="12dp"
+            android:src="@drawable/widget_ic_lunch_gold" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginStart="5dp" android:text="TOMORROW · TUE 8" android:textColor="#F2C200"
+            android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1"
+            android:ellipsize="end" />
+    </LinearLayout>
+    <TextView android:id="@+id/main" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="1dp" android:text="Breaded Chicken Bun" android:textColor="#FFFFFF"
+        android:textSize="15sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"
+        android:lineSpacingMultiplier="0.95" />
+</LinearLayout>

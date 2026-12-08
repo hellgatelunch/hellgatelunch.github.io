@@ -40,6 +40,8 @@
     
   </string>  
     <!-- Home-screen widgets -->
+    <string name="widget_lunch_label">Hawks Lunch: lunch (thin)</string>
+    <string name="widget_lunch_desc">Just the lunch at Hellgate K-8, in one row. After 2 PM, the next school day.</string>
     <string name="widget_today_label">Hawks Lunch: lunch</string>
     <string name="widget_day_label">Hawks Lunch: breakfast and lunch</string>
     <string name="widget_week_label">Hawks Lunch: this week</string>
