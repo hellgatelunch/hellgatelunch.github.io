@@ -81,7 +81,7 @@ jobs:
             if "$ADB" shell "test -s $F && head -c 60 $F" | grep -q "{"; then echo "PASS $1" | tee -a "$out"; else echo "FAIL $1" | tee -a "$out"; fi
             "$ADB" shell rm -f $F
           }
-          tick() { "$ADB" shell am broadcast -f 0x20 -n "$PKG/.widget.MenuWidget\\$TodayWidget" -a $PKG.WIDGET_TICK | tee -a "$out"; }
+          tick() { "$ADB" shell am broadcast -f 0x20 -n "$PKG"'/.widget.MenuWidget\$TodayWidget' -a $PKG.WIDGET_TICK | tee -a "$out"; }
           "$ADB" logcat -c
           tick; check "background"
           "$ADB" shell dumpsys battery unplug
