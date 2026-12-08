@@ -268,9 +268,9 @@
           + (lunchDay ? '<p class="salad">' + salad(d.getDay()) + "</p>" + '<div class="plan-line">' + planSwitch(d, false) + "</div>" : "")
           + "</section>"
         : '<div class="row m-' + m.id + '"><span class="label-col">' + mealLabel(m, false) + '</span><span class="what">'
-          + food(m.id, d, l, false)
-          + (lunchDay ? '<span class="plan-line">' + planSwitch(d, true) + "</span>" : "")
-          + "</span></div>";
+          + food(m.id, d, l, false) + "</span>"
+          + (lunchDay ? '<span class="plan-line">' + planSwitch(d, true) + "</span>" : "")   // centered across the row
+          + "</div>";
     });
     return html || '<p class="none">Turn on a meal below to see it here.</p>';
   }

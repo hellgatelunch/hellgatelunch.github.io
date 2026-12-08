@@ -162,7 +162,7 @@ struct MealLabel: View {
     let big: Bool
     var body: some View {
         HStack(spacing: 6) {
-            GlyphView(.meal(meal), size: big ? 18 : 15)
+            GlyphView(.meal(meal), size: big ? 18 : 17)
             Text(meal.short.uppercased()).tracking(1.2).lineLimit(1)
             if big, let tag = meal.tag {
                 Text(tag).font(.caption.weight(.semibold)).tracking(0)
@@ -170,7 +170,7 @@ struct MealLabel: View {
                     .background(Theme.soft, in: Capsule())
             }
         }
-        .font((big ? Font.subheadline : Font.caption).weight(.heavy))
+        .font((big ? Font.subheadline : Font.body).weight(.heavy))   // week rows: same size as the dish in bold
         .foregroundColor(Theme.mealColor(meal))
     }
 }
@@ -213,7 +213,9 @@ struct MealRow: View {
                 }
             }
             Food(meal: meal, day: day, serving: serving, big: false)
-            if meal == .lunch, serving?.isReal == true { PlanSwitch(day: day, small: true).padding(.top, 2) }
+            if meal == .lunch, serving?.isReal == true {
+                PlanSwitch(day: day, small: true).padding(.top, 2).frame(maxWidth: .infinity)   // centered, like the website
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 10)

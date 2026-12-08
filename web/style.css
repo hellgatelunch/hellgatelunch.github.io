@@ -185,7 +185,7 @@ h2 { font-size: 20px; }
 /* One row per meal: label column, then what's served. Labels line up down the whole week. */
 .row {
   display: grid;
-  grid-template-columns: 100px minmax(0, 1fr);
+  grid-template-columns: 118px minmax(0, 1fr);
   gap: 10px;
   padding: 7px 0;
   border-top: 1px solid var(--line);
@@ -194,9 +194,10 @@ h2 { font-size: 20px; }
 }
 .head + .row { margin-top: 6px; }
 .label-col { display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
-.row .label { font-size: 11px; gap: 5px; }
-.row .label .icon { font-size: 14px; }
-.label-sub { padding-left: 19px; font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.2; }
+/* The meal word is the same size as the dish in bold next to it */
+.row .label { font-size: 15px; gap: 5px; letter-spacing: .03em; line-height: 1.35; }
+.row .label .icon { font-size: 16px; }
+.label-sub { padding-left: 21px; font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.2; }
 .row .main { font-weight: 700; }
 .row .sides::before { content: " · "; }
 .row .none { font-size: 14px; }
@@ -257,11 +258,11 @@ h2 { font-size: 20px; }
 .row .food-line { display: flex; align-items: flex-start; gap: 4px; }
 .row .food-text { min-width: 0; }
 .row .fav-btn { width: 28px; height: 28px; margin: -4px 0 -4px -6px; font-size: 16px; }
-.row .food-line + .plan-line { margin-left: 26px; }
 .icon.filled { fill: currentColor; }
 
 .plan-line { display: block; margin-top: 10px; }
-.row .plan-line { margin-top: 6px; }
+/* School / Home spans the whole row, centered */
+.row .plan-line { grid-column: 1 / -1; justify-self: center; margin-top: 2px; }
 .plan { display: inline-flex; border-radius: 999px; background: var(--bg); padding: 3px; gap: 2px; }
 .plan-btn {
   display: inline-flex; align-items: center; gap: 6px;
