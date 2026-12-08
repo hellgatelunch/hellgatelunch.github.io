@@ -46,13 +46,15 @@ jobs:
           export HL_KEYSTORE="$RUNNER_TEMP/upload.keystore"
           trap 'rm -f "$HL_KEYSTORE"' EXIT   # the key file never outlives this step
           echo "$KEYSTORE_B64" | base64 -d > "$HL_KEYSTORE"
+          export HL_VERSION_CODE=$((GITHUB_RUN_NUMBER + 10))   # always higher than the last upload
           ./gradlew --no-daemon bundleRelease
           AAB=app/build/outputs/bundle/release/app-release.aab
           # Must be signed with the upload key Play knows (02:6C:...), or Play rejects it.
           "$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep -q "02:6C:42:48:6C:39:75:A8:76:F8:6A:88:98:B9:CB:EC:A8:A3:55:44:7B:A6:0E:BF:C7:21:C6:89:F4:89:57:42" \
             || { echo "::error::The bundle isn't signed with the Play upload key."; exit 1; }
           mkdir -p "$RUNNER_TEMP/out" && cp "$AAB" "$RUNNER_TEMP/out/Hawks Lunch.aab"
-          echo "Signed bundle ready: download the play-bundle artifact and upload it in Play Console." >> "$GITHUB_STEP_SUMMARY"
+          echo "Signed bundle ready (version $HL_VERSION_CODE): download the play-bundle artifact and upload it in Play Console." >> "$GITHUB_STEP_SUMMARY"
+          echo "Version code $HL_VERSION_CODE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: github.event_name == 'workflow_dispatch'
         with:
