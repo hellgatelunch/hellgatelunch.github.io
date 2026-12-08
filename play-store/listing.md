@@ -33,11 +33,11 @@ Everything Play Console asks for, in the order it asks. Images are in this folde
     • Works offline with the last menu it saw
     • Light and dark mode
 
-    New menus show up on their own, usually within a couple of hours of the school posting them.
+    New menus show up on their own: the app checks the school's website at noon and 7 PM every day.
 
     No accounts, no ads, no tracking.
 
-    Hawks Lunch is an unofficial app made by a Hellgate parent. It is not run by or affiliated with Hellgate Elementary School District. Menus can change; check with the school if you need to be sure.
+    Hawks Lunch is Hellgate K-8's official menu app, made by a Hellgate parent with the school's support. Menus can change; check with the school if you need to be sure.
 
 **App icon:** `icon-512.png`
 **Feature graphic:** `feature-graphic.png`
