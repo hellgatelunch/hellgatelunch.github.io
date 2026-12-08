@@ -1,0 +1,71 @@
+# Screenshots of the iPhone app in the simulator, to check the layout without a phone.
+# Run by hand:  gh workflow run ios-preview.yml   then   gh run download <run id> -n ios-preview
+# Takes: top of the screen, scrolled to the week, scrolled to the bottom, and the top in dark mode.
+name: iOS preview screenshots
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  preview:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Pick an iPhone simulator
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          UDID=$(python3 - "$RUNNER_TEMP/devices.json" <<'PY'
+          import json, re, sys
+          d = json.load(open(sys.argv[1]))["devices"]
+          best = None
+          for rt, devs in d.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", rt)
+              if not m: continue
+              ver = (int(m.group(1)), int(m.group(2)))
+              for x in devs:
+                  n = x["name"]
+                  # A regular-size iPhone (the size most parents have), newest iOS.
+                  if n.startswith("iPhone") and "Max" not in n and "Plus" not in n and "SE" not in n and "mini" not in n:
+                      key = (ver, "Pro" in n, n)
+                      if best is None or key > best[0]: best = (key, x["udid"], n, rt)
+          print(best[1]); print(best[2], best[3], file=sys.stderr)
+          PY
+          )
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/HawksLunch.xcodeproj -scheme HawksLunch -configuration Debug \
+            -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Take screenshots
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "HawksLunch.app" -maxdepth 2 | head -1)
+          BID=com.l33dot.hawkslunch
+          OUT=preview; mkdir -p "$OUT"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$UDID" "$APP"
+          shot() {  # name, appearance, extra launch args...
+            name=$1; look=$2; shift 2
+            xcrun simctl ui "$UDID" appearance "$look"
+            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+            xcrun simctl launch "$UDID" "$BID" "$@"
+            sleep 12
+            xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
+          }
+          shot 1-top light
+          shot 2-week light -HLScrollTo week
+          shot 3-bottom light -HLScrollTo calendar
+          shot 4-top-dark dark
+          shot 5-week-dark dark -HLScrollTo week
+          ls -la "$OUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-preview
+          path: preview/
+          retention-days: 7

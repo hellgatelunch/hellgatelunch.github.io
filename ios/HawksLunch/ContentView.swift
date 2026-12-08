@@ -7,6 +7,7 @@ struct ContentView: View {
     @EnvironmentObject var m: AppModel
 
     var body: some View {
+        ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 16) {
                 Header()
@@ -14,8 +15,8 @@ struct ContentView: View {
                 if m.menu != nil {
                     MealChips()
                     ReminderCard()
-                    WeekSection()
-                    CalendarCard()
+                    WeekSection().id("week")
+                    CalendarCard().id("calendar")
                 }
                 Footer()
             }
@@ -23,6 +24,15 @@ struct ContentView: View {
             .padding(.vertical, 12)
             .frame(maxWidth: 640)
             .frame(maxWidth: .infinity)
+        }
+        // For the simulator screenshots only (tools: ios-preview workflow): launched with
+        // "-HLScrollTo week" or "-HLScrollTo calendar", scroll there once the menu has loaded.
+        .task {
+            guard let target = UserDefaults.standard.string(forKey: "HLScrollTo") else { return }
+            for _ in 0..<40 where m.menu == nil { try? await Task.sleep(nanoseconds: 250_000_000) }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            proxy.scrollTo(target, anchor: target == "calendar" ? .bottom : .top)
+        }
         }
         // A solid band behind the status bar, so the clock and battery never sit on top of scrolled content.
         .safeAreaInset(edge: .top, spacing: 0) {
