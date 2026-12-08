@@ -759,5 +759,27 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
   });
 }
 
+console.log("\nSame icons on the web (and Android) and iPhone");
+test("every iPhone icon is the website's drawing, character for character", () => {
+  const root = path.join(path.dirname(FIXTURES), "..");
+  const app = fs.readFileSync(path.join(root, "web", "app.js"), "utf8");
+  const html = fs.readFileSync(path.join(root, "web", "index.html"), "utf8");
+  const swift = fs.readFileSync(path.join(root, "ios", "Shared", "Theme.swift"), "utf8");
+  const web = {
+    breakfast: app.match(/breakfast: '([^']*)'/)[1],
+    brk: app.match(/"break": '([^']*)'/)[1],
+    lunch: app.match(/lunch: '([^']*)'/)[1],
+    school: app.match(/var SCHOOL = '([^']*)'/)[1],
+    home: app.match(/var HOME = '([^']*)'/)[1],
+    heart: app.match(/var HEART = '([^']*)'/)[1],
+    bell: html.match(/class="reminder-icon" aria-hidden="true"><svg viewBox="0 0 24 24">(.*?)<\/svg>/)[1],
+  };
+  for (const [name, svg] of Object.entries(web)) {
+    const m = swift.match(new RegExp(`case \\.${name}: return #"(.*)"#`));
+    assert.ok(m, `Theme.swift has no ${name} icon`);
+    assert.equal(m[1], svg, `${name} icon differs between web and iPhone`);
+  }
+});
+
 console.log(failed ? `\n${failed} failed` : "\nAll passed. Day crops are in test/out/.");
 process.exit(failed ? 1 : 0);

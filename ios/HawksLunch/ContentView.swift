@@ -90,7 +90,7 @@ struct HeroCard: View {
                     DayDetail(menu: menu, day: p.day, big: true)
                     if !m.hintDone && m.likes.isEmpty {
                         HStack(spacing: 10) {
-                            Image(systemName: "heart").foregroundColor(Theme.green)
+                            GlyphView(.heart, size: 20).foregroundColor(Theme.green)
                             Text("Tap the heart on foods your kid loves. Pick School or Home for each lunch.")
                                 .font(.subheadline).foregroundColor(Theme.muted)
                             Spacer(minLength: 4)
@@ -161,7 +161,7 @@ struct MealLabel: View {
     let big: Bool
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: meal.symbol)
+            GlyphView(.meal(meal), size: big ? 18 : 15)
             Text(meal.short.uppercased()).tracking(1.2).lineLimit(1)
             if big, let tag = meal.tag {
                 Text(tag).font(.caption.weight(.semibold)).tracking(0)
@@ -276,8 +276,7 @@ struct Heart: View {
     var body: some View {
         let on = m.isFav(meal, food)
         Button { m.toggleFav(meal, food) } label: {
-            Image(systemName: on ? "heart.fill" : "heart")
-                .font(.system(size: size, weight: .medium))
+            GlyphView(.heart, size: size + 4, filled: on)
                 .foregroundColor(on ? Theme.gold : Theme.muted)
                 .frame(width: 36, height: 36)
                 .contentShape(Rectangle())
@@ -306,10 +305,10 @@ struct PlanSwitch: View {
         .accessibilityLabel("Lunch on \(School.longLabel(day))")
     }
 
-    private func option(_ value: String, _ title: String, _ glyph: PlanGlyph, _ current: String?) -> some View {
+    private func option(_ value: String, _ title: String, _ glyph: Glyph, _ current: String?) -> some View {
         let on = current == value
         return Button { m.setPlan(day, value) } label: {
-            Label { Text(title) } icon: { glyph.icon(size: small ? 17 : 20) }
+            Label { Text(title) } icon: { GlyphView(glyph, size: small ? 17 : 20) }
                 .font((small ? Font.subheadline : Font.body).weight(on ? .bold : .medium))
                 .foregroundColor(on ? Color.black : Theme.muted)
                 .padding(.horizontal, small ? 12 : 16)
@@ -347,43 +346,6 @@ struct PictureView: View {
     }
 }
 
-/// The School and Home icons, drawn from the same lines as the website (and Android app),
-/// so the three apps look alike. Coordinates are on the website's 24-point grid.
-enum PlanGlyph {
-    case school, home
-
-    func icon(size: CGFloat) -> some View {
-        PlanGlyphShape(glyph: self)
-            .stroke(style: StrokeStyle(lineWidth: 2 * size / 24, lineCap: .round, lineJoin: .round))
-            .frame(width: size, height: size)
-    }
-}
-
-struct PlanGlyphShape: Shape {
-    let glyph: PlanGlyph
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        func line(_ pts: [(CGFloat, CGFloat)]) {
-            p.move(to: CGPoint(x: pts[0].0, y: pts[0].1))
-            for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.0, y: q.1)) }
-        }
-        switch glyph {
-        case .school:   // ground, walls with a pitched roof, door, round window
-            line([(3, 20.5), (21, 20.5)])
-            line([(5, 20.5), (5, 10), (12, 5), (19, 10), (19, 20.5)])
-            line([(10, 20.5), (10, 15.5), (14, 15.5), (14, 20.5)])
-            p.addEllipse(in: CGRect(x: 12 - 1.6, y: 10.5 - 1.6, width: 3.2, height: 3.2))
-        case .home:     // roof, walls, door
-            line([(3.5, 11), (12, 4), (20.5, 11)])
-            line([(5.5, 9.5), (5.5, 20.5), (18.5, 20.5), (18.5, 9.5)])
-            line([(10, 20.5), (10, 14.5), (14, 14.5), (14, 20.5)])
-        }
-        let s = min(rect.width, rect.height) / 24
-        return p.applying(CGAffineTransform(scaleX: s, y: s).translatedBy(x: rect.minX / s, y: rect.minY / s))
-    }
-}
-
 // MARK: - Meal chips
 
 struct MealChips: View {
@@ -395,9 +357,9 @@ struct MealChips: View {
                 Button { m.toggleMeal(meal) } label: {
                     VStack(spacing: 6) {
                         // Same-size box for every icon, so the three chips come out the same height.
-                        Image(systemName: meal.symbol).font(.title2)
+                        GlyphView(.meal(meal), size: 28)
                             .foregroundColor(on ? Theme.mealColor(meal) : Theme.muted)
-                            .frame(width: 34, height: 30)
+                            .frame(height: 30)
                         Text(meal.short).font(.headline).foregroundColor(on ? Theme.ink : Theme.muted)
                             .lineLimit(1).minimumScaleFactor(0.8)
                     }
@@ -420,8 +382,8 @@ struct ReminderCard: View {
     @EnvironmentObject var m: AppModel
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "bell.fill")
-                .font(.title2).foregroundColor(.white)
+            GlyphView(.bell, size: 24)
+                .foregroundColor(.white)
                 .frame(width: 48, height: 48)
                 .background(Theme.green, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
@@ -538,9 +500,9 @@ struct Tally: View {
         }
     }
 
-    private func pill(_ glyph: PlanGlyph, _ n: Int, _ word: String, fill: Color, ink: Color) -> some View {
+    private func pill(_ glyph: Glyph, _ n: Int, _ word: String, fill: Color, ink: Color) -> some View {
         HStack(spacing: 6) {
-            glyph.icon(size: 20)
+            GlyphView(glyph, size: 20)
             Text("\(n)").fontWeight(.heavy)
             Text(word).fontWeight(.bold)
         }

@@ -126,7 +126,7 @@ struct SmallView: View {
         let s = Shown(entry)
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
-                Image(systemName: "fork.knife").font(.caption.weight(.bold))
+                GlyphView(.lunch, size: 13)
                 Text(s.title.uppercased()).font(.caption2.weight(.heavy)).tracking(0.8).lineLimit(1).minimumScaleFactor(0.7)
             }
             .foregroundColor(Theme.gold)
@@ -155,7 +155,7 @@ struct MealBlock: View {
         let t = Shown.text(serving)
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Image(systemName: meal.symbol)
+                GlyphView(.meal(meal), size: 12)
                 Text(meal.short.uppercased()).tracking(0.8)
             }
             .font(.caption2.weight(.heavy))
@@ -248,7 +248,7 @@ struct RectangularView: View {
         let t = Shown.text(s.lunch)
         VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 4) {
-                Image(systemName: "fork.knife")
+                GlyphView(.lunch, size: 13)
                 Text("Lunch · \(s.title)")
             }
             .font(.caption.weight(.bold))

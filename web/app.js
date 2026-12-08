@@ -71,7 +71,7 @@
   // One small line icon per meal (stroke = the meal's color).
   // One icon per meal (stroke = the meal's color), the same as the iPhone app: sunrise, leaf, fork and knife.
   var ICONS = {
-    breakfast: '<path d="M2.5 18h19"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3"/><path d="M5.6 10.6l2 2"/><path d="M18.4 10.6l-2 2"/><path d="M8 21.5h8"/>',
+    breakfast: '<path d="M2.5 18h19"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3"/><path d="M5.6 10.6l2 2"/><path d="M18.4 10.6l-2 2"/>',
     "break": '<path d="M6.2 18.6C3.4 11.4 8.4 4.6 20 4c.9 11.2-6 16.4-13.8 14.6z"/><path d="M3.5 21c3.2-4.6 6.6-7.9 11-10.5"/>',
     lunch: '<path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/>'
   };

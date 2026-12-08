@@ -47,3 +47,153 @@ enum Theme {
         }
     }
 }
+
+// MARK: - Icons
+
+/// The website's line icons, copied character for character from web/app.js and web/index.html
+/// (test/run-tests.mjs checks they still match), so the web, Android and iPhone apps draw the same pictures.
+enum Glyph {
+    case breakfast, brk, lunch, school, home, heart, bell
+
+    static func meal(_ id: MealID) -> Glyph { id == .breakfast ? .breakfast : id == .brk ? .brk : .lunch }
+
+    var svg: String {
+        switch self {
+        case .breakfast: return #"<path d="M2.5 18h19"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3"/><path d="M5.6 10.6l2 2"/><path d="M18.4 10.6l-2 2"/>"#
+        case .brk: return #"<path d="M6.2 18.6C3.4 11.4 8.4 4.6 20 4c.9 11.2-6 16.4-13.8 14.6z"/><path d="M3.5 21c3.2-4.6 6.6-7.9 11-10.5"/>"#
+        case .lunch: return #"<path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/>"#
+        case .school: return #"<path d="M3 20.5h18"/><path d="M5 20.5V10l7-5 7 5v10.5"/><path d="M10 20.5v-5h4v5"/><circle cx="12" cy="10.5" r="1.6"/>"#
+        case .home: return #"<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5v11h13v-11"/><path d="M10 20.5v-6h4v6"/>"#
+        case .heart: return #"<path d="M12 20s-7-4.4-9-8.6C1.6 8.4 3.4 5 6.8 5c2 0 3.3 1.1 5.2 3 1.9-1.9 3.2-3 5.2-3 3.4 0 5.2 3.4 3.8 6.4C19 15.6 12 20 12 20z"/>"#
+        case .bell: return #"<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>"#
+        }
+    }
+}
+
+/// One icon at a given size (points at the default text size; grows with Dynamic Type), drawn in the
+/// current foreground color with the website's 2-point lines. `filled` also fills it (a chosen heart).
+struct GlyphView: View {
+    let glyph: Glyph
+    var size: CGFloat = 18
+    var filled = false
+    @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
+
+    init(_ glyph: Glyph, size: CGFloat = 18, filled: Bool = false) {
+        self.glyph = glyph; self.size = size; self.filled = filled
+    }
+
+    var body: some View {
+        let s = size * scale
+        let shape = GlyphShape(svg: glyph.svg)
+        ZStack {
+            if filled { shape.fill() }
+            shape.stroke(style: StrokeStyle(lineWidth: 2 * s / 24, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: s, height: s)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Draws SVG <path d> and <circle> elements on the 24-point grid, scaled to fit.
+struct GlyphShape: Shape {
+    let svg: String
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        for element in svg.components(separatedBy: "<").dropFirst() {
+            if element.hasPrefix("path"), let d = Self.attr("d", element) {
+                SVGPath.add(d, to: &p)
+            } else if element.hasPrefix("circle"), let cx = Self.num("cx", element), let cy = Self.num("cy", element), let r = Self.num("r", element) {
+                p.addEllipse(in: CGRect(x: cx - r, y: cy - r, width: 2 * r, height: 2 * r))
+            }
+        }
+        let k = min(rect.width, rect.height) / 24
+        return p.applying(CGAffineTransform(a: k, b: 0, c: 0, d: k, tx: rect.minX, ty: rect.minY))
+    }
+
+    private static func attr(_ name: String, _ element: String) -> String? {
+        guard let start = element.range(of: " \(name)=\"") else { return nil }
+        let rest = element[start.upperBound...]
+        guard let end = rest.firstIndex(of: "\"") else { return nil }
+        return String(rest[..<end])
+    }
+    private static func num(_ name: String, _ element: String) -> CGFloat? {
+        attr(name, element).flatMap(Double.init).map { CGFloat($0) }
+    }
+}
+
+/// A small SVG path reader: M L H V C S A Z (and lowercase), which is all the icons use.
+enum SVGPath {
+    static func add(_ d: String, to p: inout Path) {
+        var tokens: [String] = []
+        var num = ""
+        func flush() { if !num.isEmpty { tokens.append(num); num = "" } }
+        for ch in d {
+            if ch.isLetter { flush(); tokens.append(String(ch)) }
+            else if ch == "-" { flush(); num = "-" }
+            else if ch == "." { if num.contains(".") { flush() }; num.append(ch) }
+            else if ch == " " || ch == "," { flush() }
+            else { num.append(ch) }
+        }
+        flush()
+
+        var i = 0
+        var cmd: Character = "M"
+        var cur = CGPoint.zero, start = CGPoint.zero
+        var lastCtrl: CGPoint?
+        func n() -> CGFloat { defer { i += 1 }; return i < tokens.count ? CGFloat(Double(tokens[i]) ?? 0) : 0 }
+
+        while i < tokens.count {
+            if let c = tokens[i].first, c.isLetter { cmd = c; i += 1 }
+            let o = cmd.isLowercase ? cur : .zero
+            var ctrl: CGPoint?
+            switch Character(cmd.uppercased()) {
+            case "M":
+                cur = CGPoint(x: o.x + n(), y: o.y + n()); start = cur
+                p.move(to: cur)
+                cmd = cmd.isLowercase ? "l" : "L"      // more pairs after a move are lines
+            case "L":
+                cur = CGPoint(x: o.x + n(), y: o.y + n()); p.addLine(to: cur)
+            case "H":
+                cur = CGPoint(x: o.x + n(), y: cur.y); p.addLine(to: cur)
+            case "V":
+                cur = CGPoint(x: cur.x, y: o.y + n()); p.addLine(to: cur)
+            case "C":
+                let c1 = CGPoint(x: o.x + n(), y: o.y + n()), c2 = CGPoint(x: o.x + n(), y: o.y + n())
+                let e = CGPoint(x: o.x + n(), y: o.y + n())
+                p.addCurve(to: e, control1: c1, control2: c2); cur = e; ctrl = c2
+            case "S":
+                let c1 = lastCtrl.map { CGPoint(x: 2 * cur.x - $0.x, y: 2 * cur.y - $0.y) } ?? cur
+                let c2 = CGPoint(x: o.x + n(), y: o.y + n()), e = CGPoint(x: o.x + n(), y: o.y + n())
+                p.addCurve(to: e, control1: c1, control2: c2); cur = e; ctrl = c2
+            case "A":
+                let r = n(); _ = n(); _ = n()          // rx (= ry for these icons), ry, rotation
+                let large = n() != 0, sweep = n() != 0
+                let e = CGPoint(x: o.x + n(), y: o.y + n())
+                arc(&p, from: cur, to: e, r: r, large: large, sweep: sweep); cur = e
+            case "Z":
+                p.closeSubpath(); cur = start
+                if i < tokens.count, tokens[i].first?.isLetter != true { return }   // malformed: stop
+            default:
+                return
+            }
+            lastCtrl = ctrl
+        }
+    }
+
+    /// A circular arc from a to b (SVG's endpoint form), turned into center, start angle and sweep.
+    private static func arc(_ p: inout Path, from a: CGPoint, to b: CGPoint, r rIn: CGFloat, large: Bool, sweep: Bool) {
+        let dx = (a.x - b.x) / 2, dy = (a.y - b.y) / 2
+        let d2 = dx * dx + dy * dy
+        guard d2 > 0 else { return }
+        let r = max(rIn, sqrt(d2))
+        var k = sqrt(max(0, (r * r - d2) / d2))
+        if large == sweep { k = -k }
+        let c = CGPoint(x: (a.x + b.x) / 2 + k * dy, y: (a.y + b.y) / 2 - k * dx)
+        let t1 = atan2(a.y - c.y, a.x - c.x)
+        var dt = atan2(b.y - c.y, b.x - c.x) - t1
+        if sweep && dt < 0 { dt += 2 * .pi }
+        if !sweep && dt > 0 { dt -= 2 * .pi }
+        p.addRelativeArc(center: c, radius: r, startAngle: .radians(Double(t1)), delta: .radians(Double(dt)))
+    }
+}

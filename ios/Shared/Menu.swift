@@ -62,7 +62,6 @@ enum MealID: String, CaseIterable, Identifiable {
     var short: String { self == .breakfast ? "Breakfast" : self == .brk ? "Break" : "Lunch" }
     var long: String { self == .breakfast ? "Breakfast" : self == .brk ? "Breakfast @ Break" : "Lunch" }
     var tag: String? { self == .brk ? "Middle school" : nil }
-    var symbol: String { self == .breakfast ? "sun.horizon.fill" : self == .brk ? "leaf.fill" : "fork.knife" }
 }
 
 /// A picture of the school's box, for days whose words couldn't be read.
