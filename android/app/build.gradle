@@ -150,18 +150,6 @@ android {
 
         
     }
-    buildTypes {
-        release {
-            minifyEnabled true
-            if (System.getenv("HL_KEYSTORE")) signingConfig signingConfigs.upload
-        }
-    }
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_1_8
-        targetCompatibility JavaVersion.VERSION_1_8
-        coreLibraryDesugaringEnabled true   // java.time on Android 7 (the widget's dates)
-    }
-
     // Release builds are signed with the Play upload key, which only exists as GitHub secrets
     // (android-release workflow). Without them, the release build is left unsigned.
     signingConfigs {
@@ -175,6 +163,19 @@ android {
             }
         }
     }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            if (System.getenv("HL_KEYSTORE")) signingConfig signingConfigs.upload
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+        coreLibraryDesugaringEnabled true   // java.time on Android 7 (the widget's dates)
+    }
+
     lintOptions {
         checkReleaseBuilds false
     }

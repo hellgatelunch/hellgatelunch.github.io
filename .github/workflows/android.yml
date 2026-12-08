@@ -44,9 +44,9 @@ jobs:
           if [ -n "$missing" ]; then echo "::error::Missing upload-key secrets:$missing"; exit 1; fi
           export JAVA_HOME="$JAVA_HOME_17_X64"
           export HL_KEYSTORE="$RUNNER_TEMP/upload.keystore"
+          trap 'rm -f "$HL_KEYSTORE"' EXIT   # the key file never outlives this step
           echo "$KEYSTORE_B64" | base64 -d > "$HL_KEYSTORE"
           ./gradlew --no-daemon bundleRelease
-          rm -f "$HL_KEYSTORE"
           AAB=app/build/outputs/bundle/release/app-release.aab
           # Must be signed with the upload key Play knows (02:6C:...), or Play rejects it.
           "$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep -q "02:6C:42:48:6C:39:75:A8:76:F8:6A:88:98:B9:CB:EC:A8:A3:55:44:7B:A6:0E:BF:C7:21:C6:89:F4:89:57:42" \
