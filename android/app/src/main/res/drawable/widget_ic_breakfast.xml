@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Breakfast (sunrise), gold. Drawn from the website's icon (web/app.js), path for path; npm test checks they match. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M2.5 18h19"
+        android:strokeColor="#F2C200" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M7 18a5 5 0 0 1 10 0"
+        android:strokeColor="#F2C200" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M12 6v3"
+        android:strokeColor="#F2C200" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M5.6 10.6l2 2"
+        android:strokeColor="#F2C200" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M18.4 10.6l-2 2"
+        android:strokeColor="#F2C200" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>

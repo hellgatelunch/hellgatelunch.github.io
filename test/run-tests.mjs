@@ -798,5 +798,18 @@ test("every iPhone icon is the website's drawing, character for character", () =
   }
 });
 
+test("the Android widget icons are the website's drawings, path for path", () => {
+  const root = path.join(path.dirname(FIXTURES), "..");
+  const app = fs.readFileSync(path.join(root, "web", "app.js"), "utf8");
+  const paths = svg => [...svg.matchAll(/<path d="([^"]+)"/g)].map(m => m[1]);
+  const res = path.join(root, "android", "app", "src", "main", "res", "drawable");
+  const xmlPaths = f => [...fs.readFileSync(path.join(res, f), "utf8").matchAll(/android:pathData="([^"]+)"/g)].map(m => m[1]);
+  const breakfast = paths(app.match(/breakfast: '([^']*)'/)[1]);
+  const lunch = paths(app.match(/lunch: '([^']*)'/)[1]);
+  assert.deepEqual(xmlPaths("widget_ic_breakfast.xml"), breakfast, "breakfast");
+  assert.deepEqual(xmlPaths("widget_ic_lunch.xml"), lunch, "lunch");
+  assert.deepEqual(xmlPaths("widget_ic_lunch_gold.xml"), lunch, "lunch (gold)");
+});
+
 console.log(failed ? `\n${failed} failed` : "\nAll passed. Day crops are in test/out/.");
 process.exit(failed ? 1 : 0);

@@ -1,0 +1,9 @@
+# Local and build files
+local.properties
+.gradle/
+build/
+app/build/
+# Signing keys never go in the repo (the upload key is a GitHub secret)
+*.keystore
+*.jks
+signing-key-info.txt

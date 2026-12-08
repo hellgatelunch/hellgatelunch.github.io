@@ -1,0 +1,61 @@
+# The Android app (android/): the website in a Play Store wrapper, plus home-screen widgets.
+#   On a push that changes android/: build it and run the widget's tests (no secrets).
+#   By hand:  gh workflow run android.yml   → also builds the signed bundle for Google Play
+#             (needs the upload-key secrets below), then  gh run download <id> -n play-bundle
+# Secrets (set by the owner, never in the repo):
+#   HL_ANDROID_KEYSTORE_B64       the upload keystore from the PWABuilder zip, base64
+#   HL_ANDROID_KEYSTORE_PASSWORD  HL_ANDROID_KEY_ALIAS  HL_ANDROID_KEY_PASSWORD   (signing-key-info.txt)
+name: Android app
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Android SDK 36
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+      - name: Test the widget and build the app
+        working-directory: android
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Signed bundle for Google Play
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: android
+        env:
+          KEYSTORE_B64: ${{ secrets.HL_ANDROID_KEYSTORE_B64 }}
+          HL_KEYSTORE_PASSWORD: ${{ secrets.HL_ANDROID_KEYSTORE_PASSWORD }}
+          HL_KEY_ALIAS: ${{ secrets.HL_ANDROID_KEY_ALIAS }}
+          HL_KEY_PASSWORD: ${{ secrets.HL_ANDROID_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for v in KEYSTORE_B64 HL_KEYSTORE_PASSWORD HL_KEY_ALIAS HL_KEY_PASSWORD; do [ -n "${!v}" ] || missing="$missing $v"; done
+          if [ -n "$missing" ]; then echo "::error::Missing upload-key secrets:$missing"; exit 1; fi
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          export HL_KEYSTORE="$RUNNER_TEMP/upload.keystore"
+          echo "$KEYSTORE_B64" | base64 -d > "$HL_KEYSTORE"
+          ./gradlew --no-daemon bundleRelease
+          rm -f "$HL_KEYSTORE"
+          AAB=app/build/outputs/bundle/release/app-release.aab
+          # Must be signed with the upload key Play knows (02:6C:...), or Play rejects it.
+          "$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep -q "02:6C:42:48:6C:39:75:A8:76:F8:6A:88:98:B9:CB:EC:A8:A3:55:44:7B:A6:0E:BF:C7:21:C6:89:F4:89:57:42" \
+            || { echo "::error::The bundle isn't signed with the Play upload key."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out" && cp "$AAB" "$RUNNER_TEMP/out/Hawks Lunch.aab"
+          echo "Signed bundle ready: download the play-bundle artifact and upload it in Play Console." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: play-bundle
+          path: ${{ runner.temp }}/out/
+          retention-days: 7

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Large widget: the week, with the day shown on top highlighted. The text here is sample text for the widget picker's preview; the app fills in the real menu. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="14dp"
+    android:background="@drawable/widget_bg">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:text="HAWKS LUNCH" android:textColor="#F2C200" android:textSize="12sp" android:textStyle="bold"
+            android:letterSpacing="0.08" />
+        <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Tomorrow · Tue, Dec 8" android:textColor="#BFFFFFFF" android:textSize="12sp" android:textStyle="bold" />
+    </LinearLayout>
+    <TextView android:id="@+id/note" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="8dp" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold"
+        android:visibility="gone" />
+    <LinearLayout android:id="@+id/rows" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:layout_marginTop="6dp" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:id="@+id/r0_badge" android:layout_width="40dp" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="3dp" android:paddingBottom="3dp"
+                android:background="@drawable/widget_badge">
+                <TextView android:id="@+id/r0_dow" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="MON" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/r0_num" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="7" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="10dp" android:orientation="vertical">
+                <TextView android:id="@+id/r0_main" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Chicken Teriyaki/Rice" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/r0_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Steamed Peas  ·  Breakfast: Biscuits &amp; Sausage Gravy" android:textColor="#BFFFFFFF" android:textSize="11sp"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:id="@+id/r1_badge" android:layout_width="40dp" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="3dp" android:paddingBottom="3dp"
+                android:background="@drawable/widget_badge_on">
+                <TextView android:id="@+id/r1_dow" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="TUE" android:textColor="#000000" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/r1_num" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="8" android:textColor="#000000" android:textSize="17sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="10dp" android:orientation="vertical">
+                <TextView android:id="@+id/r1_main" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Breaded Chicken Bun" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/r1_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Cucumbers · Orange Slices  ·  Breakfast: Oatmeal" android:textColor="#BFFFFFFF" android:textSize="11sp"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:id="@+id/r2_badge" android:layout_width="40dp" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="3dp" android:paddingBottom="3dp"
+                android:background="@drawable/widget_badge">
+                <TextView android:id="@+id/r2_dow" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="WED" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/r2_num" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="9" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="10dp" android:orientation="vertical">
+                <TextView android:id="@+id/r2_main" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Beef Pepperoni Pizza" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/r2_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Carrots/Ranch  ·  Breakfast: Waffle Sticks/Syrup" android:textColor="#BFFFFFFF" android:textSize="11sp"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:id="@+id/r3_badge" android:layout_width="40dp" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="3dp" android:paddingBottom="3dp"
+                android:background="@drawable/widget_badge">
+                <TextView android:id="@+id/r3_dow" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="THU" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/r3_num" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="10" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="10dp" android:orientation="vertical">
+                <TextView android:id="@+id/r3_main" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Beef Nachos" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/r3_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Black Beans · Peaches  ·  Breakfast: Cinnamon Roll" android:textColor="#BFFFFFFF" android:textSize="11sp"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:id="@+id/r4_badge" android:layout_width="40dp" android:layout_height="wrap_content"
+                android:orientation="vertical" android:gravity="center_horizontal" android:paddingTop="3dp" android:paddingBottom="3dp"
+                android:background="@drawable/widget_badge">
+                <TextView android:id="@+id/r4_dow" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="FRI" android:textColor="#FFFFFF" android:textSize="10sp" android:textStyle="bold" />
+                <TextView android:id="@+id/r4_num" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:text="11" android:textColor="#FFFFFF" android:textSize="17sp" android:textStyle="bold" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                android:layout_marginStart="10dp" android:orientation="vertical">
+                <TextView android:id="@+id/r4_main" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Beef Burrito" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"
+                    android:maxLines="1" android:ellipsize="end" />
+                <TextView android:id="@+id/r4_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Broccoli/Ranch  ·  Breakfast: Cereal" android:textColor="#BFFFFFFF" android:textSize="11sp"
+                    android:maxLines="1" android:ellipsize="end" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
