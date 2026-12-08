@@ -297,8 +297,8 @@ struct PlanSwitch: View {
     var body: some View {
         let v = m.planFor(day)
         HStack(spacing: 4) {
-            option("school", "School", "building.columns", v)
-            option("home", "Home", "house", v)
+            option("school", "School", .school, v)
+            option("home", "Home", .home, v)
         }
         .padding(4)
         .background(Theme.soft, in: Capsule())
@@ -306,10 +306,10 @@ struct PlanSwitch: View {
         .accessibilityLabel("Lunch on \(School.longLabel(day))")
     }
 
-    private func option(_ value: String, _ title: String, _ symbol: String, _ current: String?) -> some View {
+    private func option(_ value: String, _ title: String, _ glyph: PlanGlyph, _ current: String?) -> some View {
         let on = current == value
         return Button { m.setPlan(day, value) } label: {
-            Label(title, systemImage: symbol)
+            Label { Text(title) } icon: { glyph.icon(size: small ? 17 : 20) }
                 .font((small ? Font.subheadline : Font.body).weight(on ? .bold : .medium))
                 .foregroundColor(on ? Color.black : Theme.muted)
                 .padding(.horizontal, small ? 12 : 16)
@@ -344,6 +344,43 @@ struct PictureView: View {
         } else {
             Text("See the school's menu").foregroundColor(Theme.muted)
         }
+    }
+}
+
+/// The School and Home icons, drawn from the same lines as the website (and Android app),
+/// so the three apps look alike. Coordinates are on the website's 24-point grid.
+enum PlanGlyph {
+    case school, home
+
+    func icon(size: CGFloat) -> some View {
+        PlanGlyphShape(glyph: self)
+            .stroke(style: StrokeStyle(lineWidth: 2 * size / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: size, height: size)
+    }
+}
+
+struct PlanGlyphShape: Shape {
+    let glyph: PlanGlyph
+
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        func line(_ pts: [(CGFloat, CGFloat)]) {
+            p.move(to: CGPoint(x: pts[0].0, y: pts[0].1))
+            for q in pts.dropFirst() { p.addLine(to: CGPoint(x: q.0, y: q.1)) }
+        }
+        switch glyph {
+        case .school:   // ground, walls with a pitched roof, door, round window
+            line([(3, 20.5), (21, 20.5)])
+            line([(5, 20.5), (5, 10), (12, 5), (19, 10), (19, 20.5)])
+            line([(10, 20.5), (10, 15.5), (14, 15.5), (14, 20.5)])
+            p.addEllipse(in: CGRect(x: 12 - 1.6, y: 10.5 - 1.6, width: 3.2, height: 3.2))
+        case .home:     // roof, walls, door
+            line([(3.5, 11), (12, 4), (20.5, 11)])
+            line([(5.5, 9.5), (5.5, 20.5), (18.5, 20.5), (18.5, 9.5)])
+            line([(10, 20.5), (10, 14.5), (14, 14.5), (14, 20.5)])
+        }
+        let s = min(rect.width, rect.height) / 24
+        return p.applying(CGAffineTransform(scaleX: s, y: s).translatedBy(x: rect.minX / s, y: rect.minY / s))
     }
 }
 
@@ -489,8 +526,8 @@ struct Tally: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text("Week At A Glance").font(.headline).foregroundColor(Theme.ink)
                 HStack(spacing: 10) {
-                    pill("building.columns", school, "School", fill: Theme.gold, ink: .black)
-                    pill("house", home, "Home", fill: Theme.ink, ink: Theme.card)
+                    pill(.school, school, "School", fill: Theme.gold, ink: .black)
+                    pill(.home, home, "Home", fill: Theme.ink, ink: Theme.card)
                     if none > 0 { Text("\(none) not set").foregroundColor(Theme.muted).lineLimit(1).fixedSize() }
                     Spacer(minLength: 0)
                 }
@@ -501,9 +538,9 @@ struct Tally: View {
         }
     }
 
-    private func pill(_ symbol: String, _ n: Int, _ word: String, fill: Color, ink: Color) -> some View {
+    private func pill(_ glyph: PlanGlyph, _ n: Int, _ word: String, fill: Color, ink: Color) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: symbol)
+            glyph.icon(size: 20)
             Text("\(n)").fontWeight(.heavy)
             Text(word).fontWeight(.bold)
         }

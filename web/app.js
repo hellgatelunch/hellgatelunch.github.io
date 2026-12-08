@@ -69,10 +69,10 @@
   try { var saved = JSON.parse(store("hl-meals") || "null"); if (saved) for (var s in show) if (has(saved, s)) show[s] = !!saved[s]; } catch (e) {}
 
   // One small line icon per meal (stroke = the meal's color).
-  // One food icon per meal (stroke = the meal's color): a halved boiled egg, apple, fork and knife.
+  // One icon per meal (stroke = the meal's color), the same as the iPhone app: sunrise, leaf, fork and knife.
   var ICONS = {
-    breakfast: '<path d="M12 3.2c-2.6 0-6.2 5.2-6.2 10.6 0 4.6 2.7 7.6 6.2 7.6s6.2-3 6.2-7.6c0-5.4-3.6-10.6-6.2-10.6z"/><circle cx="12" cy="14.6" r="3.6" fill="currentColor" stroke="none"/><path d="M10.5 13.1a2 2 0 0 1 1.8-1.2" stroke="#fff" stroke-width="1.3"/>',
-    "break": '<path d="M12 7.5c-1.6-1.2-5.5-1.6-6.6 1.6-1.2 3.4.9 9.4 3.9 10.6 1.1.4 1.8-.3 2.7-.3s1.6.7 2.7.3c3-1.2 5.1-7.2 3.9-10.6-1.1-3.2-5-2.8-6.6-1.6z"/><path d="M12 7.5c0-2 .8-3.6 2.6-4.5"/>',
+    breakfast: '<path d="M2.5 18h19"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3"/><path d="M5.6 10.6l2 2"/><path d="M18.4 10.6l-2 2"/><path d="M8 21.5h8"/>',
+    "break": '<path d="M6.2 18.6C3.4 11.4 8.4 4.6 20 4c.9 11.2-6 16.4-13.8 14.6z"/><path d="M3.5 21c3.2-4.6 6.6-7.9 11-10.5"/>',
     lunch: '<path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/>'
   };
   function icon(id) { return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[id] + "</svg>"; }
