@@ -25,3 +25,14 @@ for g in asc.get(f"/v1/apps/{a['id']}/betaGroups?limit=50").get("data", []):
     n = len(asc.get(f"/v1/betaGroups/{g['id']}/betaTesters?limit=200").get("data", []))
     print(f"Group '{ga.get('name')}': {'internal' if ga.get('isInternalGroup') else 'external'}, {n} testers, "
           f"public link {'on' if ga.get('publicLinkEnabled') else 'off'}")
+
+# The newest build in detail, to see what Apple is waiting for.
+if builds["data"]:
+    b = builds["data"][0]
+    print(f"Newest build {b['attributes'].get('version')}: " + ", ".join(f"{k}={v}" for k, v in b["attributes"].items() if k != "iconAssetToken"))
+    for what in ("buildBetaDetail", "betaAppReviewSubmission", "appEncryptionDeclaration", "preReleaseVersion", "betaBuildLocalizations"):
+        try:
+            d = asc.get(f"/v1/builds/{b['id']}/{what}").get("data")
+            print(f"  {what}: " + str([x["attributes"] for x in d] if isinstance(d, list) else d and d["attributes"]))
+        except asc.ApiError as e:
+            print(f"  {what}: HTTP {e.code} {e.body[:400]}")
