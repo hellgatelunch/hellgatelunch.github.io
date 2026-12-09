@@ -2,6 +2,7 @@
 // header band. Needs web/img/hawks-logo.png (made by tools/make-logo.mjs).
 // Also the iPhone app's 1024px App Store icon (ios/HawksLunch/Assets.xcassets), saved without
 // transparency (Apple requires an opaque icon).
+// And the Android app's splash logo: see-through, so the app's green splash background shows around it.
 // Run: node tools/make-icons.mjs
 import fs from "node:fs";
 import path from "node:path";
@@ -54,11 +55,33 @@ function icon(size, file, opts = {}) {
   fs.writeFileSync(path.isAbsolute(file) ? file : path.join(DIR, file), PNG.sync.write(png, path.isAbsolute(file) ? { colorType: 2 } : undefined));
 }
 
+// The logo alone in the middle of a see-through square.
+function splash(size, file) {
+  const png = new PNG({ width: size, height: size });
+  const lw = size * 0.8, lh = lw * logo.height / logo.width, lx = (size - lw) / 2, ly = (size - lh) / 2;
+  const scale = logo.width / lw, S = 4;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const acc = [0, 0, 0, 0];
+    for (let sy = 0; sy < S; sy++) for (let sx = 0; sx < S; sx++) {
+      const px = x + (sx + 0.5) / S, py = y + (sy + 0.5) / S;
+      if (px < lx || px >= lx + lw || py < ly || py >= ly + lh) continue;
+      sample((px - lx) * scale, (py - ly) * scale).forEach((v, c) => { acc[c] += v; });
+    }
+    const i = (y * size + x) * 4;
+    for (let c = 0; c < 3; c++) png.data[i + c] = acc[3] ? Math.round(acc[c] / acc[3]) : 0;
+    png.data[i + 3] = Math.round(acc[3] / (S * S) * 255);
+  }
+  fs.writeFileSync(file, PNG.sync.write(png));
+}
+
 icon(32, "favicon-32.png");
 icon(180, "apple-touch-icon.png");
 icon(192, "icon-192.png");
 icon(512, "icon-512.png");
 icon(192, "icon-maskable-192.png", { maskable: true });
 icon(512, "icon-maskable-512.png", { maskable: true });
+for (const [dpi, size] of [["mdpi", 300], ["hdpi", 450], ["xhdpi", 600], ["xxhdpi", 900], ["xxxhdpi", 1200]]) {
+  splash(size, path.join(ROOT, "android", "app", "src", "main", "res", `drawable-${dpi}`, "splash.png"));
+}
 icon(1024, path.join(ROOT, "ios", "HawksLunch", "Assets.xcassets", "AppIcon.appiconset", "icon-1024.png"));
-console.log("Wrote icons to web/icons/ and the iPhone app icon");
+console.log("Wrote icons to web/icons/, the iPhone app icon and the Android splash logo");
