@@ -37,7 +37,7 @@ Everything Play Console asks for, in the order it asks. Images are in this folde
 
     No accounts, no ads, no tracking.
 
-    Hawks Lunch is Hellgate K-8's official menu app. Menus can change; check with the school if you need to be sure.
+    Hawks Lunch is made for Hellgate families. Menus can change; check with the school if you need to be sure.
 
 **App icon:** `icon-512.png`
 **Feature graphic:** `feature-graphic.png`
@@ -54,7 +54,6 @@ Everything Play Console asks for, in the order it asks. Images are in this folde
 ## App content (Policy › App content)
 
 **Privacy policy:** https://hawkslunch.netlify.app/privacy/
-(live after the next deploy)
 
 **App access:** All functionality is available without special access.
 

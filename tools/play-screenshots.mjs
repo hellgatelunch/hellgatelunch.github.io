@@ -86,7 +86,7 @@ try {
     p{margin:18px 0 0;font-size:34px;line-height:1.25;color:#F2C200;font-weight:700}
     small{display:block;margin-top:22px;font-size:22px;color:#DCE8D4;font-weight:400}
   </style><img src="data:image/png;base64,${logo}" alt=""><div><h1>Hawks Lunch</h1>
-  <p>Hellgate K-8 breakfast<br>and lunch, all week</p><small>The official Hellgate K-8 menu app</small></div>`;
+  <p>Hellgate K-8 breakfast<br>and lunch, all week</p><small>Made for Hellgate families</small></div>`;
   await send("Emulation.setDeviceMetricsOverride", { width: 1024, height: 500, deviceScaleFactor: 1, mobile: false });
   await send("Page.navigate", { url: "data:text/html;base64," + Buffer.from(html).toString("base64") });
   await sleep(1500);
