@@ -4,6 +4,11 @@
 name: iOS preview screenshots
 on:
   workflow_dispatch:
+    inputs:
+      only_splash:
+        description: Only the splash screen
+        type: boolean
+        default: false
 permissions: {}
 jobs:
   preview:
@@ -42,6 +47,9 @@ jobs:
             -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
             CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
       - name: Take screenshots
+        timeout-minutes: 12
+        env:
+          ONLY_SPLASH: ${{ inputs.only_splash }}
         run: |
           APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "HawksLunch.app" -maxdepth 2 | head -1)
           BID=com.l33dot.hawkslunch
@@ -60,16 +68,22 @@ jobs:
           }
           # The splash screen: start the app but hold it before its first screen.
           xcrun simctl ui "$UDID" appearance dark
-          xcrun simctl launch --wait-for-debugger "$UDID" "$BID" || true
-          sleep 6
+          xcrun simctl launch --wait-for-debugger "$UDID" "$BID" > /dev/null 2>&1 &
+          HOLD=$!
+          sleep 15
           xcrun simctl io "$UDID" screenshot "$OUT/0-splash.png" || true
+          kill "$HOLD" 2>/dev/null || true
+          xcrun simctl terminate "$UDID" "$BID" > /dev/null 2>&1 &
+          sleep 5
+          if [ "$ONLY_SPLASH" = "true" ]; then exit 0; fi
           shot 1-top light
           shot 2-week light -HLScrollTo week
           shot 3-bottom light -HLScrollTo calendar
           shot 4-top-dark dark
           shot 5-week-dark dark -HLScrollTo week
           ls -la "$OUT"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ios-preview
           path: preview/
