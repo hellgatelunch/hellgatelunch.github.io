@@ -38,6 +38,19 @@ else:
 bid = build["id"]
 say(f"Build {NUM} is processed.")
 
+# 1b. "Processed" isn't quite ready: for a few minutes more, Apple refuses to hand the build out (404 or 422).
+# It's ready once its TestFlight state shows up (up to 20 minutes).
+for i in range(40):
+    try:
+        state = (asc.get(f"/v1/builds/{bid}/buildBetaDetail").get("data") or {}).get("attributes", {}).get("internalBuildState")
+    except ApiError:
+        state = None
+    if state not in (None, "PROCESSING"):
+        break
+    time.sleep(30)
+else:
+    say("Apple is still preparing it for TestFlight; trying to hand it out anyway.")
+
 # 2. What to Test (en-US)
 locs = asc.get(f"/v1/builds/{bid}/betaBuildLocalizations").get("data", [])
 loc = next((l for l in locs if l["attributes"].get("locale") == "en-US"), None)
