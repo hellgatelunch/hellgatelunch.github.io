@@ -1,6 +1,6 @@
 # Screenshots of the iPhone app in the simulator, to check the layout without a phone.
 # Run by hand:  gh workflow run ios-preview.yml   then   gh run download <run id> -n ios-preview
-# Takes: top of the screen, scrolled to the week, scrolled to the bottom, and the top in dark mode.
+# Takes: the splash screen, top of the screen, scrolled to the week, scrolled to the bottom, and the top in dark mode.
 name: iOS preview screenshots
 on:
   workflow_dispatch:
@@ -58,6 +58,11 @@ jobs:
             sleep 12
             xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
           }
+          # The splash screen: start the app but hold it before its first screen.
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl launch --wait-for-debugger "$UDID" "$BID" || true
+          sleep 6
+          xcrun simctl io "$UDID" screenshot "$OUT/0-splash.png" || true
           shot 1-top light
           shot 2-week light -HLScrollTo week
           shot 3-bottom light -HLScrollTo calendar
