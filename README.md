@@ -143,7 +143,8 @@ python -m http.server 8788 --directory web
 ## Google Play
 
 The Android app is the website wrapped by PWABuilder (a Trusted Web Activity), so menu changes need no app update.
-- `play-store/listing.md`: everything Play Console asks for (store text, content rating, target audience, data safety), plus a note for testers.
-- `play-store/feature-graphic.png`, `icon-512.png`, `screenshots/`: the listing images. Retake them from the live app with `node tools/play-screenshots.mjs`.
+- `store-kit/START HERE.html`: everything both stores ask for, with copy buttons, in order.
+- `store-kit/Google Play/` and `store-kit/App Store/`: the pictures to upload. Redraw them with `node tools/store-art.mjs` (run the `ios-store-shots` workflow first for new iPhone pictures, into `tools/store-raw/iphone/`).
+- `web/support/`: the support page (https://hawkslunch.netlify.app/support/).
 - `web/privacy/`: the privacy policy (https://hawkslunch.netlify.app/privacy/).
 - After the first upload, copy the app signing key's SHA-256 from Play Console › Setup › App signing and run `node tools/make-assetlinks.mjs <package id> <SHA-256>`; that writes `web/.well-known/assetlinks.json`, which must be deployed so the app opens without an address bar.

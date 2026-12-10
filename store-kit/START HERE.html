@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hawks Lunch store kit</title>
+<style>
+  :root { --bg:#F3F5EE; --card:#fff; --ink:#1E2A1C; --muted:#56634F; --line:#DDE3D6; --soft:#F3F5EE; --green:#29610B; --link:#29610B; --gold:#F2C200; --warn:#FFF6D6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#121711; --card:#1C231B; --ink:#EAF0E6; --muted:#A3AE9F; --line:#323B30; --soft:#141A13; --link:#8CC766; --warn:#3A3313; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { background:var(--green); color:#fff; padding:22px 20px; }
+  header div, main { max-width:820px; margin:0 auto; }
+  header h1 { margin:0; font-size:26px; } header p { margin:4px 0 0; color:#F2C200; font-weight:600; }
+  nav { margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; }
+  nav a { color:#fff; border:1px solid rgba(255,255,255,.5); border-radius:99px; padding:5px 14px; text-decoration:none; font-weight:600; font-size:14px; }
+  main { padding:8px 16px 60px; }
+  h2 { margin:34px 0 6px; font-size:24px; }
+  section { background:var(--card); border-radius:16px; padding:16px 18px; margin:12px 0; }
+  h3 { margin:0 0 4px; font-size:18px; display:flex; gap:10px; align-items:flex-start; }
+  h3 input { width:20px; height:20px; margin:4px 0 0; accent-color:var(--green); flex:none; }
+  section.done { opacity:.55; }
+  .where { color:var(--muted); font-size:14px; margin:0 0 8px; }
+  p { margin:8px 0; } ul,ol { margin:8px 0; padding-left:22px; } li { margin:4px 0; }
+  a { color:var(--link); }
+  .f { border-top:1px solid var(--line); padding:10px 0; }
+  .f > b { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:14px; color:var(--muted); }
+  pre { margin:6px 0 0; padding:10px 12px; background:var(--soft); border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  button { border:0; border-radius:99px; padding:5px 14px; background:var(--gold); color:#000; font:700 13px "Segoe UI", system-ui, sans-serif; cursor:pointer; }
+  table { width:100%; border-collapse:collapse; font-size:15px; } td, th { text-align:left; border-top:1px solid var(--line); padding:7px 8px 7px 0; vertical-align:top; }
+  .note { background:var(--warn); border-radius:10px; padding:10px 12px; }
+</style>
+</head>
+<body>
+<header><div><h1>Hawks Lunch store kit</h1><p>Everything to paste and upload, in the order each store asks</p>
+<nav><a href="#first">Do first</a><a href="#apple">iPhone: App Store</a><a href="#google">Android: Google Play</a></nav></div></header>
+<main>
+
+<h2 id="first">Do first</h2>
+<section><h3>Email the school for written permission</h3>
+<p>Both stores can ask you to prove you may use the Hawks name and logo. Save the reply.</p>
+<div class="f"><b>Subject</b><pre>Permission for the Hawks Lunch app</pre></div>
+<div class="f"><b>Message</b><pre>Hi,
+
+We're getting ready to put the Hawks Lunch app on the App Store and Google Play. Both stores may ask for proof that we can use the school's name and logo.
+
+Could you please reply to confirm that Hawks Lunch may:
+1. Use the Hellgate Hawks name and logo
+2. Show the breakfast and lunch menus posted on the school's website
+
+Also, for Google's forms: does the district consider Hawks Lunch its own app, or a separate app made for Hellgate families?
+
+Thank you!</pre></div></section>
+
+<h2 id="apple">iPhone: App Store</h2>
+<p>Go to <a href="https://appstoreconnect.apple.com/apps" target="_blank" rel="noopener">App Store Connect</a>, then open <b>Hawks Lunch</b>.</p>
+
+<section><h3>1. App Information</h3><p class="where">Left menu › General › App Information</p>
+<div class="f"><b>Name</b><pre>Hawks Lunch</pre></div>
+<div class="f"><b>Subtitle</b><pre>Hellgate K-8 school menus</pre></div>
+<table><tr><td><b>Primary category</b></td><td>Food &amp; Drink</td></tr><tr><td><b>Secondary category</b></td><td>Education</td></tr>
+<tr><td><b>Content rights</b></td><td>Yes, it shows third-party content, and you have the rights to it. (Answer once the school has said yes.)</td></tr>
+<tr><td><b>Age rating</b></td><td>Answer <b>No</b> or <b>None</b> to every question, and <b>Not applicable</b> for Made for Kids. It should come out as <b>4+</b>.</td></tr></table></section>
+
+<section><h3>2. App Privacy</h3><p class="where">Left menu › App Privacy</p>
+<div class="f"><b>Privacy Policy URL</b><pre>https://hawkslunch.netlify.app/privacy/</pre></div>
+<p>Click <b>Get Started</b> and answer <b>No, we do not collect data from this app</b>. Then click <b>Publish</b>.</p></section>
+
+<section><h3>3. Pricing and Availability</h3><p class="where">Left menu › Pricing and Availability</p>
+<ul><li><b>Price:</b> $0.00 (Free)</li><li><b>Availability:</b> United States only. It's a Missoula school, and this skips Europe's extra seller forms.</li></ul></section>
+
+<section><h3>4. The 1.0 version page</h3><p class="where">Left menu › iOS App › 1.0 Prepare for Submission</p>
+<p><b>Screenshots:</b> drag in all 5 pictures from <b>App Store › 6.9-inch iPhone</b>. If it asks for a smaller phone, use <b>6.3-inch iPhone</b>.</p>
+<div class="f"><b>Promotional text</b><pre>This week's breakfast and lunch at Hellgate K-8, with favorites, School or Home planning, an evening reminder and widgets.</pre></div>
+<div class="f"><b>Description</b><pre>What's for lunch? Hawks Lunch shows breakfast and lunch at Hellgate Elementary K-8 in Missoula, Montana, for today and the whole week. It reads the menus the school posts on its website, so you don't have to look them up.
+
+• Today's breakfast and lunch at a glance, plus the middle school break
+• This week's menus, and next week's once the school posts them
+• Days off and breaks, clearly marked
+• Tap the heart on foods your kids love to spot them every time they're served
+• Choose School or Home lunch for each day and see the week's count
+• Turn on a 7:30 PM reminder with tomorrow's lunch on school nights
+• Add widgets to your Home Screen or Lock Screen
+• Add the menu to your calendar
+• See the last menu it loaded, even without a connection
+• Light and dark mode
+
+No accounts, no ads and no tracking.
+
+Hawks Lunch is made for Hellgate families. Menus can change, so check with the school if you need to be sure, especially about allergies.</pre></div>
+<div class="f"><b>Keywords</b><pre>hellgate,missoula,montana,cafeteria,breakfast,elementary,middle school,kids,meals,food,widget</pre></div>
+<div class="f"><b>Support URL</b><pre>https://hawkslunch.netlify.app/support/</pre></div>
+<div class="f"><b>Marketing URL</b><pre>https://hawkslunch.netlify.app/</pre></div>
+<div class="f"><b>Copyright</b><pre>2026 Hawks Lunch</pre></div>
+<p><b>Build:</b> click <b>Add Build</b> and choose <b>7</b>.</p></section>
+
+<section><h3>5. App Review Information</h3><p class="where">Same page, near the bottom</p>
+<ul><li><b>Sign-in required:</b> turn it off.</li><li><b>Contact:</b> your own name, phone (starting with +1) and email. Only Apple sees these.</li></ul>
+<div class="f"><b>Notes</b><pre>Hawks Lunch shows the breakfast and lunch menus for Hellgate Elementary K-8, a public school in Missoula, Montana. No account or sign-in is needed.
+
+How to test:
+- The top card shows the next school day's menu. Scroll down for the whole week.
+- Tap a heart to save a favorite food. Tap School or Home under a lunch to plan it.
+- Turn on the evening reminder to get a local notification at 7:30 PM on school nights.
+- Add the Hawks Lunch widget from the Home Screen or Lock Screen.
+
+Menus come from the public menus the school posts at https://www.hellgate.k12.mt.us/departments/food-services/school-breakfast-lunch-program/k-8-food-menu. During school breaks, or before the school posts next month's menu, the app says so. That is expected.</pre></div>
+<div class="f"><b>Add this line once the school says yes</b><pre>The school has given written permission to use its name, logo and menus. The email is attached.</pre></div>
+<p>Use <b>Attachment</b> to add the school's email.</p></section>
+
+<section><h3>6. Submit</h3><p>Choose <b>Automatically release this version</b>, click <b>Save</b>, then <b>Add for Review</b> and <b>Submit for Review</b>. Once Apple approves it, it's public.</p></section>
+
+<h2 id="google">Android: Google Play</h2>
+<p>Go to <a href="https://play.google.com/console" target="_blank" rel="noopener">Play Console</a>, then open <b>Hawks Lunch</b>.</p>
+
+<section><h3>1. Store listing</h3><p class="where">Grow users › Store presence › Main store listing</p>
+<div class="f"><b>App name</b><pre>Hawks Lunch</pre></div>
+<div class="f"><b>Short description</b><pre>Hellgate K-8 breakfast and lunch: today, this week, and a 7:30 PM reminder.</pre></div>
+<div class="f"><b>Full description</b><pre>What's for lunch? Hawks Lunch shows breakfast and lunch at Hellgate Elementary K-8 in Missoula, Montana, for today and the whole week. It reads the menus the school posts on its website, so you don't have to look them up.
+
+• Today's breakfast and lunch at a glance, plus the middle school break
+• This week's menus, and next week's once the school posts them
+• Days off and breaks, clearly marked
+• Tap the heart on foods your kids love to spot them every time they're served
+• Choose School or Home lunch for each day and see the week's count
+• Turn on a 7:30 PM reminder with tomorrow's lunch on school nights
+• Add a home-screen widget in one of four sizes
+• Add the menu to Google Calendar or your phone's calendar
+• See the last menu it loaded, even without a connection
+• Light and dark mode
+
+No accounts, no ads and no tracking.
+
+Hawks Lunch is made for Hellgate families. Menus can change, so check with the school if you need to be sure, especially about allergies.</pre></div>
+<p><b>Pictures,</b> all in the <b>Google Play</b> folder:</p>
+<ul><li><b>App icon:</b> icon-512.png</li><li><b>Feature graphic:</b> feature-graphic.png</li><li><b>Phone screenshots:</b> all 6 in screenshots</li><li><b>Tablet screenshots:</b> skip</li></ul></section>
+
+<section><h3>2. Store settings</h3><p class="where">Grow users › Store presence › Store settings</p>
+<p><b>Category:</b> App, Food &amp; Drink</p>
+<div class="f"><b>Email</b><pre>hawkslunch.app@gmail.com</pre></div>
+<div class="f"><b>Website</b><pre>https://hawkslunch.netlify.app</pre></div></section>
+
+<section><h3>3. App content</h3><p class="where">Policy and programs › App content</p>
+<div class="f"><b>Privacy policy</b><pre>https://hawkslunch.netlify.app/privacy/</pre></div>
+<table>
+<tr><th>It asks</th><th>Answer</th></tr>
+<tr><td>App access</td><td>All functionality is available without special access</td></tr>
+<tr><td>Ads</td><td>No</td></tr>
+<tr><td>Content rating</td><td>Category: All other app types. Answer <b>No</b> to everything. Expected: Everyone.</td></tr>
+<tr><td>Target audience</td><td><b>18 and over</b> only. It's for parents, and picking under 13 adds Google's strict kids' rules. Could it appeal to children? <b>No</b>.</td></tr>
+<tr><td>Advertising ID</td><td>No</td></tr>
+<tr><td>Government app</td><td><b>No</b>, if the school says it isn't the district's own app. If it is, stop and tell Claude.</td></tr>
+<tr><td>Financial features</td><td>My app doesn't provide any financial features</td></tr>
+<tr><td>Health</td><td>My app does not have any health features</td></tr>
+<tr><td>News</td><td>No</td></tr>
+</table></section>
+
+<section><h3>4. Data safety</h3><p class="where">App content › Data safety</p>
+<table>
+<tr><th>It asks</th><th>Answer</th></tr>
+<tr><td>Collect or share data?</td><td><b>Yes</b> (only for the optional reminder)</td></tr>
+<tr><td>Encrypted in transit?</td><td>Yes</td></tr>
+<tr><td>Account creation</td><td>My app does not allow users to create an account</td></tr>
+<tr><td>Way to request deletion?</td><td>Yes (turning the reminder off deletes it)</td></tr>
+<tr><td>Data type</td><td>Only <b>Device or other IDs</b></td></tr>
+<tr><td>For that type</td><td><b>Collected</b>, not shared. Not ephemeral. Users can <b>choose</b>. Purpose: <b>App functionality</b>.</td></tr>
+</table></section>
+
+<section><h3>5. Start the closed test</h3><p class="where">Test and release › Testing › Closed testing</p>
+<p class="note">Google requires <b>12 people</b> to stay in this test for <b>14 days in a row</b> before the app can go public. The internal test you have now doesn't count. Invite 15 to 20 people in case some drop out.</p>
+<ol><li>Open the <b>Alpha</b> track and click <b>Manage track</b>.</li>
+<li><b>Countries:</b> add the United States.</li>
+<li><b>Testers:</b> create an email list with everyone's Google account emails. For feedback, enter hawkslunch.app@gmail.com.</li>
+<li><b>Releases › Create new release › Add from library</b>, choose <b>1.0.27</b>, and paste the notes below.</li>
+<li>Click <b>Next</b>, <b>Save</b>, then send it for review from <b>Publishing overview</b>.</li>
+<li>Once it's approved, copy the <b>Join on the web</b> link from the Testers tab and send the invitation below.</li></ol>
+<div class="f"><b>Release notes</b><pre>The first release: today's breakfast and lunch at Hellgate K-8, the whole week, favorites, School or Home planning, an evening reminder and home-screen widgets.</pre></div>
+<div class="f"><b>Ask people for their email</b><pre>Do you have an Android phone and a kid at Hellgate? Hawks Lunch is a new app with the breakfast and lunch menus. Google needs 12 people to try it for two weeks before it can go public. If you'll help, send me the Google account email on your phone. Thank you!</pre></div>
+<div class="f"><b>Invitation, once Google approves the test</b><pre>Thanks for testing Hawks Lunch!
+
+1. On your Android phone, open this link and tap Become a tester: [PASTE LINK]
+2. Tap the Google Play link on that page and install the app.
+3. Open it every few days to check lunch, and tell me if anything looks wrong.
+
+Please stay in the test for the full 14 days. If people leave, Google can make us start over.</pre></div></section>
+
+<section><h3>6. After 14 days, apply to go public</h3><p class="where">Dashboard › Apply for production</p>
+<p>Google asks how the test went. Answer the testing questions from what really happened. These two won't change:</p>
+<div class="f"><b>Who is your app for?</b><pre>Parents and families of students at Hellgate Elementary K-8 in Missoula, Montana.</pre></div>
+<div class="f"><b>How does it give value?</b><pre>The school posts its menus as monthly PDFs that are hard to read on a phone. Hawks Lunch shows the next school day's breakfast and lunch right away, the whole week below it, and can remind parents the evening before, so families can decide whether to pack a lunch.</pre></div>
+<p>Keep a list of what testers tell you and what we fix, since Google asks for both. Once approved, go to <b>Production › Create new release</b>.</p></section>
+
+</main>
+<script>
+document.querySelectorAll(".f").forEach(function (f) {
+  var b = document.createElement("button"); b.textContent = "Copy"; f.querySelector("b").appendChild(b);
+  b.onclick = function () {
+    var t = f.querySelector("pre").textContent, ok = function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); };
+    var old = function () { var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); ok(); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, old); else old();
+  };
+});
+var store = function (k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+document.querySelectorAll("section").forEach(function (s, i) {
+  var c = document.createElement("input"), h = s.querySelector("h3"); c.type = "checkbox"; c.setAttribute("aria-label", "Done: " + h.textContent);
+  c.checked = store("hl-kit-" + i) === "1"; s.classList.toggle("done", c.checked); h.prepend(c);
+  c.onchange = function () { store("hl-kit-" + i, c.checked ? "1" : "0"); s.classList.toggle("done", c.checked); };
+});
+</script>
+</body>
+</html>

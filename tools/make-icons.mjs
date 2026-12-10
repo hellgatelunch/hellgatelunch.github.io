@@ -104,7 +104,7 @@ icon(512, path.join(WEB, "icon-512.png"));
 icon(192, path.join(WEB, "icon-maskable-192.png"), { maskable: true });
 icon(512, path.join(WEB, "icon-maskable-512.png"), { maskable: true });
 icon(512, path.join(ROOT, "android", "store_icon.png"));
-icon(512, path.join(ROOT, "play-store", "icon-512.png"));
+icon(512, path.join(ROOT, "store-kit", "Google Play", "icon-512.png"));
 icon(1024, path.join(IOS, "AppIcon.appiconset", "icon-1024.png"), { opaque: true });
 
 // Android launcher icons and splash logo, one per screen density
