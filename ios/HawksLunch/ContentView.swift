@@ -14,7 +14,7 @@ struct ContentView: View {
                 HeroCard()
                 if m.menu != nil {
                     MealChips()
-                    ReminderCard()
+                    ReminderCard().id("reminder")
                     WeekSection().id("week")
                     CalendarCard().id("calendar")
                 }

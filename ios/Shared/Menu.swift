@@ -27,6 +27,12 @@ enum School {
     }
     /// Today (as noon) and the hour, in Montana.
     static func now(_ at: Date = Date()) -> (day: Date, hour: Int) {
+        #if DEBUG
+        // For the store screenshots only (never in the released app): "-HLNow 2026-12-09-09" pretends it's 9 AM that day.
+        if let t = UserDefaults.standard.string(forKey: "HLNow")?.split(separator: "-").compactMap({ Int($0) }), t.count == 4 {
+            return (day(t[0], t[1], t[2]), t[3])
+        }
+        #endif
         let c = cal.dateComponents([.year, .month, .day, .hour], from: at)
         return (day(c.year!, c.month!, c.day!), c.hour!)
     }

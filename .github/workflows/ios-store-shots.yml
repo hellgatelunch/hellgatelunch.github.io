@@ -1,0 +1,79 @@
+# Plain screenshots of the iPhone app for the App Store, on the two phone sizes Apple asks for
+# (6.9-inch 1320x2868 and 6.3-inch 1206x2622). tools/store-art.mjs turns them into the store pictures.
+# Run by hand:  gh workflow run ios-store-shots.yml   then   gh run download <run id> -n ios-store-shots
+name: iOS store screenshots
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  shots:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/HawksLunch.xcodeproj -scheme HawksLunch -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+      - name: Take screenshots
+        timeout-minutes: 22
+        run: |
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "HawksLunch.app" -maxdepth 2 | head -1)
+          BID=com.l33dot.hawkslunch
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/devices.json"
+          pick() {  # "max" = the newest Pro Max, "pro" = the newest Pro
+            python3 - "$RUNNER_TEMP/devices.json" "$1" <<'PY'
+          import json, re, sys
+          d = json.load(open(sys.argv[1]))["devices"]; want = sys.argv[2]; best = None
+          for rt, devs in d.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", rt)
+              if not m: continue
+              for x in devs:
+                  n = re.fullmatch(r"iPhone (\d+) Pro( Max)?", x["name"])
+                  if not n or bool(n.group(2)) != (want == "max"): continue
+                  key = (int(m.group(1)), int(m.group(2)), int(n.group(1)))
+                  if best is None or key > best[0]: best = (key, x["udid"], x["name"])
+          print(best[1]); print(best, file=sys.stderr)
+          PY
+          }
+          LIKES='("lunch|beef pepperoni pizza","breakfast|cinnamon roll","lunch|chicken teriyaki/rice")'
+          PLAN='{"2026-12-07"=school;"2026-12-08"=home;"2026-12-09"=school;"2026-12-10"=school;"2026-12-11"=home;}'
+          for size in max pro; do
+            UDID=$(pick $size); OUT=shots/$size; mkdir -p "$OUT"
+            xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b
+            xcrun simctl status_bar "$UDID" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+            xcrun simctl install "$UDID" "$APP"
+            shot() {  # name, appearance, extra launch args...
+              name=$1; look=$2; shift 2
+              xcrun simctl ui "$UDID" appearance "$look"
+              xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+              xcrun simctl launch "$UDID" "$BID" -HLNow 2026-12-09-09 -hl-likes "$LIKES" -hl-plan "$PLAN" -hl-likes-hint YES "$@"
+              sleep 12
+              xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
+            }
+            shot today light
+            shot week light -HLScrollTo week
+            shot reminder light -HLScrollTo reminder
+            shot plan light -HLScrollTo calendar
+            shot dark dark
+            # The splash screen: hold the app before its first screen.
+            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
+            xcrun simctl launch --wait-for-debugger "$UDID" "$BID" > /dev/null 2>&1 &
+            sleep 10
+            xcrun simctl io "$UDID" screenshot "$OUT/splash.png" || true
+            kill $! 2>/dev/null || true
+            xcrun simctl shutdown "$UDID" || true
+          done
+          sips -g pixelWidth -g pixelHeight shots/*/*.png
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-store-shots
+          path: shots/
+          retention-days: 14
