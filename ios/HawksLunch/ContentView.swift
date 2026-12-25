@@ -8,7 +8,6 @@ struct ContentView: View {
     @EnvironmentObject var m: AppModel
     @StateObject private var nav = Nav()
     @Environment(\.accessibilityReduceMotion) private var calm
-    @GestureState private var finger = false
     @State private var open: CGFloat = 0          // the opening: 0 = all green, 1 = the logo is in its tile
     @State private var covered = true
     @State private var started = false
@@ -26,11 +25,10 @@ struct ContentView: View {
                         .padding(.bottom, 24)
                         .frame(maxWidth: .infinity)
                         .contentShape(Rectangle())
-                        .simultaneousGesture(swipe)
+                        .background(Swipes(nav: nav))
                         .coordinateSpace(name: "page")
                         .id("top")
                 }
-                .scrollDisabled(nav.dragging)
                 .refreshable { await m.refresh() }
                 .onChange(of: nav.toTop) { _ in withAnimation(calm ? nil : .easeOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) } }
                 .task { await stage(proxy) }
@@ -45,7 +43,6 @@ struct ContentView: View {
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .tint(Theme.greenLine)
         .onPreferenceChange(LogoFrame.self) { logoFrame = $0 }
-        .onChange(of: finger) { if !$0 { nav.cancelled() } }
         .onReceive(m.$menu.combineLatest(m.$now).receive(on: DispatchQueue.main)) { menu, now in
             guard let menu else { return }
             // A new day (or 2 PM) starts over on the day shown first; a fresh copy of the menu doesn't.
@@ -54,13 +51,6 @@ struct ContentView: View {
             shownFor = key
         }
         .task { await opening() }
-    }
-
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 8, coordinateSpace: .named("page"))
-            .updating($finger) { _, down, _ in down = true }
-            .onChanged { nav.drag($0) }
-            .onEnded { nav.letGo($0) }
     }
 
     private func page(_ width: CGFloat, _ half: CGFloat) -> some View {
@@ -682,7 +672,7 @@ struct RowWords: View {
                         Text(d == m.now.day ? "Today" : d3(d)).font(.hl(13, .medium)).foregroundColor(green ? .white : Theme.muted).fixedSize()
                         Text("\(School.dayOfMonth(d))").font(.hl(27, .heavy)).tracking(-1).foregroundColor(green ? .white : Theme.ink).fixedSize()
                     }
-                    .frame(width: 36, alignment: .leading)
+                    .frame(width: 36 * Font.more, alignment: .leading)
                     .line(pane, 0, width: width)
                     VStack(alignment: .leading, spacing: 2) {
                         Name(text: y.main, size: 19.5, color: green ? .white : y.off ? Theme.muted : Theme.ink, weight: y.off ? .medium : .heavy)

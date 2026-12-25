@@ -100,10 +100,18 @@ final class HLCheck: XCTestCase {
 
     func test6Below() {
         open()
-        app.swipeUp(); sleep(1); snap("below-1")
-        app.swipeUp(); sleep(1); snap("below-2")
+        // A finger going up the page scrolls it, wherever it starts: on lunch, on breakfast, on a button.
+        for (y, what) in [(0.6, "lunch"), (0.36, "breakfast"), (0.17, "the logo")] {
+            let glance = app.staticTexts["Week At A Glance"], before = glance.frame.minY
+            at(0.7, y).press(forDuration: 0.02, thenDragTo: at(0.7, max(0.05, y - 0.3)), withVelocity: 700, thenHoldForDuration: 0); sleep(1)
+            XCTAssertLessThan(glance.frame.minY, before - 40, "scrolls from \(what)")
+            XCTAssertTrue(text("Wednesday, Today").exists, "and stays on the same day")
+            if what == "lunch" { snap("below-1") }
+            app.swipeDown(); sleep(1)
+        }
+        app.swipeUp(); app.swipeUp(); app.swipeUp(); sleep(1); snap("below-2")
         let chip = app.buttons["Show Breakfast @ Break"]
-        XCTAssertTrue(app.links["Privacy"].exists || app.buttons["Privacy"].exists, "the page scrolls to its end")
+        XCTAssertTrue(app.links["Privacy"].isHittable || app.buttons["Privacy"].isHittable, "the page scrolls to its end")
         XCTAssertTrue(chip.isHittable, "Meals to show")
         chip.tap(); usleep(900_000)
         app.swipeDown(); app.swipeDown(); sleep(1); snap("below-3-no-break")

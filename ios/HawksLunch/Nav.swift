@@ -2,6 +2,7 @@
 // The same rules as web/app.js. A change of day slides the words across their tiles; a finger can hold it half way.
 import Combine
 import SwiftUI
+import UIKit
 
 @MainActor
 final class Nav: ObservableObject {
@@ -138,47 +139,103 @@ final class Nav: ObservableObject {
 
     // MARK: Fingers
 
-    private enum Track { case idle, ignored, on(Screen) }
-    private var track = Track.idle
     private var swiped = Date.distantPast
 
     /// Not the end of a swipe: a button under a swiping finger must stay quiet.
     var tapOK: Bool { !dragging && Date().timeIntervalSince(swiped) > 0.12 }
 
-    func drag(_ v: DragGesture.Value) {
-        let w = v.translation.width, h = v.translation.height
-        if case .ignored = track { return }
-        if case .idle = track {
-            if abs(h) > 12, abs(h) > abs(w) { track = .ignored; return }
-            guard abs(w) >= 9, abs(w) > abs(h) * 1.3 else { return }
-            // On Week At A Glance a swipe is a whole week.
-            let unit: Screen = screen == .day && glance.contains(v.startLocation) ? .week : screen
-            track = .on(unit)
-            finish()
-            let x = step(day, w < 0 ? 1 : -1, unit)
-            quiet { dragging = true }
-            if x != day { start(x) }
-        }
-        guard to != nil, !calm else { return }
-        p = max(0, min(1, -dir * w / (width * 0.85)))
+    /// A finger starts going sideways at this place on the page. On Week At A Glance a swipe is a whole week.
+    func grab(_ at: CGPoint, left: Bool) {
+        finish()
+        let x = step(day, left ? 1 : -1, screen == .day && glance.contains(at) ? .week : screen)
+        quiet { dragging = true }
+        if x != day { start(x) }
     }
 
-    func letGo(_ v: DragGesture.Value) {
-        defer { track = .idle }
-        guard case .on = track else { return }
+    /// It has gone this far (points, to the right).
+    func drag(_ x: CGFloat) {
+        guard dragging, to != nil, !calm else { return }
+        p = max(0, min(1, -dir * x / (width * 0.85)))
+    }
+
+    /// It lets go: on to the next day if it went far or fast enough, otherwise back.
+    func letGo(_ x: CGFloat, speed: CGFloat) {
+        guard dragging else { return }
         swiped = Date()
         guard to != nil else { return quiet { dragging = false } }
         if arrows { arrows(true) }
-        let far = -dir * v.translation.width / (width * 0.85)
-        let push = -dir * (v.predictedEndTranslation.width - v.translation.width) / (width * 0.85)
-        let ok = far + push * 0.5 > 0.4
-        if calm { quiet { dragging = false; p = ok ? 1 : 0 }; finish() } else { settle(ok, velocity: max(-6, min(6, push * 4))) }
+        let far = -dir * x / (width * 0.85), push = -dir * speed / (width * 0.85)
+        let ok = far + push * 0.16 > 0.4
+        if calm { quiet { dragging = false; p = ok ? 1 : 0 }; finish() } else { settle(ok, velocity: max(-6, min(6, push))) }
+    }
+}
+
+/// Sideways swipes, listened for on the page's own scroll view. (A SwiftUI DragGesture there keeps the page from
+/// scrolling.) It gives up at once unless the finger is clearly going sideways, and the page scrolls as usual.
+struct Swipes: UIViewRepresentable {
+    let nav: Nav
+
+    func makeCoordinator() -> Finger { Finger(nav) }
+    func makeUIView(context: Context) -> Page {
+        let v = Page()
+        v.isUserInteractionEnabled = false
+        v.finger = context.coordinator
+        context.coordinator.page = v
+        return v
+    }
+    func updateUIView(_ v: Page, context: Context) {}
+
+    /// Lies behind the page, exactly as big, so it can find the scroll view and tell where on the page a finger is.
+    final class Page: UIView {
+        var finger: Finger?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil, let finger else { return }
+            var v = superview
+            while let x = v, !(x is UIScrollView) { v = x.superview }
+            if let v, finger.pan.view !== v { v.addGestureRecognizer(finger.pan) }
+        }
     }
 
-    /// The phone took the finger away (a call, scrolling).
-    func cancelled() {
-        if case .on = track { if to != nil { settle(false) } else { quiet { dragging = false } } }
-        track = .idle
+    @MainActor
+    final class Finger: NSObject, UIGestureRecognizerDelegate {
+        let nav: Nav
+        let pan = UIPanGestureRecognizer()
+        weak var page: UIView?
+
+        init(_ nav: Nav) {
+            self.nav = nav
+            super.init()
+            pan.maximumNumberOfTouches = 1
+            pan.delegate = self
+            pan.addTarget(self, action: #selector(moved))
+        }
+
+        @objc private func moved() {
+            let x = pan.translation(in: page).x, speed = pan.velocity(in: page).x
+            switch pan.state {
+            case .began: nav.grab(pan.location(in: page), left: speed < 0); nav.drag(x)
+            case .changed: nav.drag(x)
+            case .ended: nav.letGo(x, speed: speed)
+            case .cancelled, .failed: nav.letGo(0, speed: 0)     // a call came in, say: back to where it was
+            default: break
+            }
+        }
+
+        func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+            let v = pan.velocity(in: page)
+            return abs(v.x) > abs(v.y) * 1.3
+        }
+        /// Scrolling waits the few points it takes to see which way the finger goes.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            other === (g.view as? UIScrollView)?.panGestureRecognizer
+        }
+        /// The reminder switch has its own sideways drag.
+        func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            var v = touch.view
+            while let x = v, x !== g.view { if x is UIControl { return false }; v = x.superview }
+            return true
+        }
     }
 }
 
