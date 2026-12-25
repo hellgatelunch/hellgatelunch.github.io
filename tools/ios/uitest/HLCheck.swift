@@ -74,7 +74,10 @@ final class HLCheck: XCTestCase {
         button("Friday, Dec 11").tap(); usleep(900_000); expectDate("Friday, Dec 11", "a tap in Week At A Glance")
         let y = Double(button("Friday, Dec 11").frame.midY / app.windows.firstMatch.frame.height)
         swipe(y); expectDate("Friday, Dec 18", "a swipe on Week At A Glance is a whole week"); snap("glance-1-next-week")
-        swipe(y); swipe(y); expectDate("January, 2027", "past the last menu"); snap("glance-2-january")
+        // The posted menus end on Thursday, December 31: that's as far as it goes, like the website.
+        swipe(y); swipe(y); expectDate("Thursday, Dec 31", "the last day posted"); snap("glance-2-last-day")
+        swipe(y); expectDate("Thursday, Dec 31", "nothing after the last day")
+        swipe(y, back: true); expectDate("Thursday, Dec 24", "and a week back")
     }
 
     func test4Week() {
