@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hawks Lunch</title>
 <meta name="description" content="Today's breakfast and lunch, plus this week's menus, at Hellgate Elementary K-8, straight from the school's monthly menus.">
-<meta name="theme-color" content="#29610B" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1F4A08" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#29610B" data-then="#F2F3F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#29610B" data-then="#0F110F" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hawks Lunch">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -18,87 +18,69 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<main class="wrap">
-  <header class="top">
-    <h1 class="brand-band">
-      <img class="b-logo" src="img/hawks-logo.png" width="774" height="448" alt="Hellgate Hawks">
-      <span class="b-sub">Breakfast<br>and lunch</span>
-    </h1>
-  </header>
-
-  <section id="install" class="install" aria-labelledby="install-title" hidden>
-    <div class="install-row">
-      <img class="install-icon" src="icons/apple-touch-icon.png" width="44" height="44" alt="">
-      <div class="install-text">
-        <h2 id="install-title">Add to your home screen</h2>
-        <p>Opens like an app, one tap away.</p>
+<div id="intro" class="intro" aria-hidden="true"><i></i><img src="img/hawks-logo.png" width="774" height="448" alt=""><p>Loading the menu…</p></div>
+<main id="app" class="app">
+  <h1 class="sr">Hawks Lunch: Hellgate K-8 breakfast and lunch</h1>
+  <p id="say" class="sr" aria-live="polite"></p>
+  <div id="g" class="g v-day">
+    <section id="install" class="t w2 card install day-only" data-k="in" aria-labelledby="install-title" hidden>
+      <div class="install-row">
+        <img class="install-icon" src="icons/apple-touch-icon.png" width="44" height="44" alt="">
+        <div class="install-text">
+          <h2 id="install-title">Add to your home screen</h2>
+          <p>Opens like an app, one tap away.</p>
+        </div>
+        <button id="install-go" class="btn" type="button" aria-expanded="false" aria-controls="install-steps">Add</button>
+        <button id="install-close" class="install-close" type="button" aria-label="Don't show this again">×</button>
       </div>
-      <button id="install-go" class="btn" type="button" aria-expanded="false" aria-controls="install-steps">Add</button>
-      <button id="install-close" type="button" aria-label="Don't show this again">×</button>
-    </div>
-    <ol id="install-steps" class="install-steps" hidden></ol>
-  </section>
+      <ol id="install-steps" class="install-steps" hidden></ol>
+    </section>
 
-  <section id="hero" class="hero" aria-live="polite">
-    <p class="when">Loading…</p>
-  </section>
+    <!-- app.js puts the date, the logo, Day / Week / Month and the menu here -->
 
-  <div class="show-row">
-    <div id="toggles" class="toggles" role="group" aria-label="Meals to show"></div>
-  </div>
-
-  <section id="reminder" class="reminder" aria-labelledby="reminder-title" hidden>
-    <div class="reminder-row">
-      <span class="reminder-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
-      <div class="reminder-text">
-        <h2 id="reminder-title">Evening reminder</h2>
-        <p id="reminder-status">7:30 PM on school nights, with tomorrow's lunch.</p>
+    <section id="reminder" class="t mini day-only" data-k="rm" aria-labelledby="reminder-title" hidden>
+      <div class="row">
+        <span class="reminder-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+        <button id="reminder-go" class="tog" type="button" role="switch" aria-checked="false" aria-labelledby="reminder-title" aria-describedby="reminder-status"></button>
       </div>
-      <button id="reminder-go" class="btn" type="button">Turn on</button>
-    </div>
-  </section>
+      <h2 id="reminder-title">Reminder</h2>
+      <p id="reminder-status" class="s" role="status">7:30 PM, school nights</p>
+    </section>
 
-  <section class="week" aria-labelledby="week-title">
-    <div class="week-head">
-      <h2 id="week-title">This week</h2>
-      <div class="nav">
-        <button id="prev" type="button" aria-label="Previous week">‹</button>
-        <button id="today" type="button" hidden>Back to today</button>
-        <button id="next" type="button" aria-label="Next week">›</button>
-      </div>
-    </div>
-    <div id="days" class="days"></div>
-  </section>
+    <section class="t w2 card day-only" data-k="ml" aria-labelledby="meals-title">
+      <h2 id="meals-title">Meals to show</h2>
+      <div id="toggles" class="chips" role="group" aria-labelledby="meals-title"></div>
+    </section>
 
-  <section class="cal" aria-labelledby="cal-title">
-    <h2 id="cal-title">Get it in your calendar</h2>
-    <p>Shows each day's lunch in your phone's calendar and its widgets. Updates on its own.</p>
-    <div class="cal-buttons">
-      <a id="cal-apple" class="btn btn-quiet" href="webcal://hawkslunch.netlify.app/calendar.ics">iPhone</a>
-      <button id="cal-google" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="cal-google-help">Android / Google</button>
-    </div>
-    <div id="cal-google-help" class="cal-help" hidden>
-      <p class="cal-help-lead">Google only lets you add a calendar from a computer. It's a one-time setup:</p>
-      <ol>
-        <li>On a computer signed in to Google, go to <strong>hawkslunch.netlify.app/google</strong> and click <em>Add</em>.</li>
-        <li>On your Android phone, open the <strong>Google Calendar</strong> app › <strong>☰</strong> › <strong>Settings</strong>. Under your account (tap <strong>Show more</strong> if needed), tap <strong>Hawks Lunch</strong> (it may be called <strong>Hellgate Lunch</strong> or <strong>hawkslunch.netlify.app</strong>) and turn on <strong>Sync</strong>.</li>
-        <li>Back in <strong>☰</strong>, make sure that calendar is ticked, then tap <strong>Refresh</strong>. Events can take a few minutes to appear.</li>
-      </ol>
+    <section class="t w2 card day-only" data-k="cl" aria-labelledby="cal-title">
+      <h2 id="cal-title">Get it in your calendar</h2>
+      <p>Lunch in your phone's calendar, updated on its own.</p>
       <div class="cal-buttons">
-        <a id="cal-google-direct" class="btn btn-quiet" href="google/" target="_blank" rel="noopener">On a computer? Add it now</a>
-        <button id="cal-copy" class="btn btn-quiet" type="button">Copy calendar link</button>
+        <a id="cal-apple" class="btn btn-quiet" href="webcal://hawkslunch.netlify.app/calendar.ics">iPhone</a>
+        <button id="cal-google" class="btn btn-quiet" type="button" aria-expanded="false" aria-controls="cal-google-help">Android / Google</button>
       </div>
-      <p class="cal-help-fine">Samsung Calendar, Outlook or another app: copy the calendar link and add it as a subscribed calendar ("add from URL").</p>
-    </div>
-  </section>
+      <div id="cal-google-help" class="cal-help" hidden>
+        <p class="cal-help-lead">Google only lets you add a calendar from a computer. It's a one-time setup:</p>
+        <ol>
+          <li>On a computer signed in to Google, go to <strong>hawkslunch.netlify.app/google</strong> and click <em>Add</em>.</li>
+          <li>On your Android phone, open the <strong>Google Calendar</strong> app › <strong>☰</strong> › <strong>Settings</strong>. Under your account (tap <strong>Show more</strong> if needed), tap <strong>Hawks Lunch</strong> (it may be called <strong>Hellgate Lunch</strong> or <strong>hawkslunch.netlify.app</strong>) and turn on <strong>Sync</strong>.</li>
+          <li>Back in <strong>☰</strong>, make sure that calendar is ticked, then tap <strong>Refresh</strong>. Events can take a few minutes to appear.</li>
+        </ol>
+        <div class="cal-buttons">
+          <a id="cal-google-direct" class="btn btn-quiet" href="google/" target="_blank" rel="noopener">On a computer? Add it now</a>
+          <button id="cal-copy" class="btn btn-quiet" type="button">Copy calendar link</button>
+        </div>
+        <p class="cal-help-fine">Samsung Calendar, Outlook or another app: copy the calendar link and add it as a subscribed calendar ("add from URL").</p>
+      </div>
+    </section>
 
-  <p id="install-again" class="install-again" hidden>
-    <button id="install-again-btn" type="button"><img src="icons/favicon-32.png" width="20" height="20" alt="">Add to your home screen</button>
-  </p>
-
-  <p class="foot"><a href="privacy/">Privacy</a></p>
-
+    <p id="install-again" class="w2 install-again day-only" hidden>
+      <button id="install-again-btn" type="button"><img src="icons/favicon-32.png" width="20" height="20" alt="">Add to your home screen</button>
+    </p>
+    <p class="w2 foot day-only" data-k="ft"><a href="privacy/">Privacy</a></p>
+  </div>
 </main>
+<script src="motion.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

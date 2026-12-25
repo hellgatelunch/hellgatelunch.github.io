@@ -1,5 +1,5 @@
-/* Hellgate Hawks meals. A small palette: Hawks green (header and lunch), yellow (breakfast,
-   and everything you tap or choose), and grays. Break is gray, told apart by its icon.
+/* Hawks Lunch. Color tiles: Hawks green for lunch and the logo, yellow for breakfast, plain cards for the rest.
+   One yellow everywhere (--hi), in light and dark. Today is green; School is a yellow cap, Home a white house.
    Font: Roboto (web/fonts, SIL Open Font License), bundled so nothing loads from elsewhere. */
 @font-face { font-family: "Roboto"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/roboto-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: "Roboto"; font-style: normal; font-weight: 500; font-display: swap; src: url(fonts/roboto-latin-500-normal.woff2) format("woff2"); }
@@ -9,22 +9,19 @@
   --bg: #F2F3F1;
   --card: #FFFFFF;
   --ink: #161A15;
-  --muted: #6A7066;
-  --line: #E6E8E4;
-  --band: #29610B;          /* header band (Hawks green) */
-  --brand: #29610B;         /* green accents: links, small icons */
-  --hi: #F2C200;            /* yellow: buttons, chosen School/Home, filled hearts */
+  --mut: #5F655B;
+  --soft: #E7EAE4;          /* the days in Week At A Glance and the month */
+  --track: #DDE1DA;         /* behind Day, Week, Month */
+  --line: #DFE2DC;
+  --green: #29610B;         /* lunch, the logo, today */
+  --gtext: #29610B;         /* green on a card: the ring in the month, a switch that is on */
+  --hi: #F2C200;            /* the one yellow: breakfast, School, filled hearts, buttons */
   --on-hi: #161A15;
-  --breakfast: #7A5E00;     /* label text (yellow, darkened to read on white) */
-  --breakfast-bar: #F2C200;
-  --break: #6A7066;
-  --break-bar: #6A7066;
-  --lunch: #29610B;
-  --lunch-bar: #29610B;
-  --school-fill: #F2C200;   /* Week At A Glance: School */
-  --school-on: #161A15;
-  --home-fill: #161A15;     /* Week At A Glance: Home */
-  --home-on: #FFFFFF;
+  --heart-line: #7A5E00;    /* the outline of a filled heart on a white card */
+  --sel: #161A15;           /* behind the chosen one of Day, Week, Month */
+  --chip: #29610B;          /* behind the small caps and houses, so white and yellow show on a light card */
+  --tiny: #29610B;          /* behind the small School and Home buttons in the week */
+  --pick: 34px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -32,300 +29,268 @@
     --bg: #0F110F;
     --card: #1A1D19;
     --ink: #EEF0EC;
-    --muted: #9DA399;
+    --mut: #9DA399;
+    --soft: #242823;
+    --track: #1A1D19;
     --line: #2A2E29;
-    --band: #29610B;
-    --brand: #43961A;       /* the Hawks green, a touch brighter so small text reads on black */
-    --hi: #F2CC3D;
-    --on-hi: #0F110F;
-    --breakfast: #F2CC3D;
-    --breakfast-bar: #F2CC3D;
-    --break: #9DA399;
-    --break-bar: #9DA399;
-    --lunch: #43961A;
-    --lunch-bar: #29610B;
-    --school-fill: #F2CC3D;
-    --school-on: #0F110F;
-    --home-fill: #EEF0EC;
-    --home-on: #0F110F;
+    --gtext: #5DB52C;
+    --heart-line: #F2C200;
+    --sel: #454C42;
+    --chip: transparent;
+    --tiny: #242823;
     color-scheme: dark;
   }
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-anchor: none; }
 body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--ink);
-  font: 16px/1.4 "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  margin: 0; overflow-x: hidden; overflow-x: clip;
+  background: var(--bg); color: var(--ink);
+  font: 16px/1.35 "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 p, h1, h2, h3 { margin: 0; }
-.wrap {
-  max-width: 560px;
-  margin: 0 auto;
-  padding: max(20px, env(safe-area-inset-top)) 16px max(40px, env(safe-area-inset-bottom));
-}
-a { color: var(--brand); }
+button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.lu button:focus-visible, .now:focus-visible { outline-color: #FFFFFF; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Header: a slim Hawks-green band, so the brand is there but today's answer still comes first */
-.top { margin: 0 0 12px; }
-.brand-band {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 8px 18px 8px 12px;
-  border-radius: 16px;
-  background: var(--band);
+.app {
+  position: relative; max-width: 480px; margin: 0 auto;
+  padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
-.brand-band .b-logo { display: block; height: 64px; width: auto; }
-.brand-band .b-sub {
-  color: #FFFFFF;
-  font-size: 13px; font-weight: 700; letter-spacing: .1em; line-height: 1.25; text-transform: uppercase;
-  text-align: right;
-}
+/* While things move: copies of the tiles, above the real ones */
+.fx { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.mbox { position: absolute; left: 0; top: 0; overflow: hidden; }
 
-/* Meal toggles, under the top card */
-.show-row { margin: 0 0 22px; }
-.show-row .toggles { margin: 0; }
+/* ---------- tiles ---------- */
+.g { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.w2 { grid-column: 1 / -1; }
+.t { position: relative; display: block; min-width: 0; width: 100%; padding: 14px 16px; border-radius: 26px; background: var(--card); text-align: left; }
+.ic { display: block; flex: none; width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.n { font-weight: 900; letter-spacing: -.028em; line-height: 1.03; overflow-wrap: anywhere; }
+.s { color: var(--mut); font-size: 14.5px; line-height: 1.25; }
+/* Every label, name and side starts on the same left edge, so the icons give back their built-in margin */
+.lab { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 700; line-height: 1.1; }
+.lab .ic { font-size: 21px; margin-left: -1px; }
+.lab.ik .ic { margin-left: -3px; }
+.lab.il .ic { margin-left: -4px; font-size: 22px; }
+.heart { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; margin: -9px; border-radius: 22px; color: var(--mut); font-size: 21px; }
+.heart[aria-pressed="true"] { color: var(--hi); }
+.heart[aria-pressed="true"] .ic { fill: currentColor; stroke: var(--heart-line); }
 
-/* Meal colors, by class */
-.m-breakfast { --meal: var(--breakfast); --meal-bar: var(--breakfast-bar); --meal-icon: var(--breakfast-bar); }
-.m-break { --meal: var(--break); --meal-bar: var(--break-bar); --meal-icon: var(--break); }
-.m-lunch { --meal: var(--lunch); --meal-bar: var(--lunch-bar); --meal-icon: var(--lunch); }
-.icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* The date. It sits in the middle; a tap lifts it and shows two plain arrows, each half the tile wide to tap. */
+.dt { height: 106px; padding: 0 14px; }
+.dt[data-ars] { cursor: pointer; }
+.ti { display: block; padding-top: 12px; color: var(--ink); translate: 0 17px; transition: translate .28s cubic-bezier(.2, .9, .25, 1); }
+.show .ti { translate: 0 0; }
+.ti b { display: block; font-size: clamp(21px, 7.03vw, 27px); font-weight: 900; letter-spacing: -.035em; line-height: 1.02; white-space: nowrap; }
+.ti span { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.2; color: var(--mut); white-space: nowrap; }
+.ars { position: absolute; left: 0; right: 0; bottom: 0; height: 47px; display: grid; grid-template-columns: 1fr 1fr; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
+.show .ars { opacity: 1; visibility: inherit; }
+.arr { display: flex; align-items: center; justify-content: flex-start; padding: 0 6px 5px; font-size: 28px; color: var(--ink); }
+.arr + .arr { justify-content: flex-end; }
+.arr .ic { stroke-width: 2.6; }
+.arr:disabled { opacity: .28; cursor: default; }
+/* The logo */
+.lo { display: grid; place-items: center; height: 106px; padding: 0; background: #29610B; }
+.logo { display: block; width: min(152px, 89%); height: auto; }
 
-/* Meal on/off chips */
-.toggles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 16px; }
-/* Equal tiles: food icon on top, meal name below */
-.chip {
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  min-height: 60px;
-  border: 1.5px solid var(--line);
-  border-radius: 14px;
-  padding: 6px 4px;
-  background: transparent;
-  color: var(--muted);
-  font: inherit; font-size: 14px; font-weight: 700;
-  cursor: pointer;
-}
-.chip .icon { font-size: 24px; color: var(--meal-icon); }
-.chip[aria-pressed="true"] { background: var(--card); border-color: var(--card); color: var(--ink); }
-.chip[aria-pressed="false"] .icon { color: var(--muted); }
-.chip:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+/* Day, Week, Month */
+.vw { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); height: 46px; padding: 4px; border-radius: 16px; background: var(--track); }
+.vw button { position: relative; border-radius: 12px; color: var(--mut); font-size: 15.5px; font-weight: 700; text-align: center; }
+.vw [aria-pressed="true"] { color: #FFFFFF; }
+.th { position: absolute; }
+.vw .th { top: 4px; bottom: 4px; left: calc(4px + var(--n) * (100% - 8px) / 3); width: calc((100% - 8px) / 3); border-radius: 12px; background: var(--sel); }
 
-/* Shared meal label: icon + small caps word in the meal's color */
-.label {
-  display: flex; align-items: center; gap: 6px;
-  color: var(--meal);
-  font-size: 12px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase;
-}
-.label .icon { font-size: 16px; }
-.ms {
-  padding: 1px 7px; border-radius: 999px;
-  background: var(--line); color: var(--muted);
-  font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none;
-}
-.main { font-weight: 700; }
-.sides { color: var(--muted); }
-.none { color: var(--muted); }
+/* Breakfast and break */
+.sm { min-height: 164px; }
+.sm .row, .lu > .row { height: 26px; }
+.sm .n { margin-top: 9px; font-size: clamp(17px, 5.08vw, 19.5px); }
+.sm .sds { margin-top: 4px; }
+.sm .s { font-size: clamp(13px, 3.65vw, 14px); }
+.sm.b { background: var(--hi); color: var(--on-hi); }
+.sm.b .s, .sm.b .heart { color: var(--on-hi); }
+.sm.b .heart .ic, .lu .heart .ic { stroke: currentColor !important; }
 
-/* A picture from the school's menu (only when its words couldn't be read): drawn in ink, no box. */
+/* Lunch */
+.lu { display: flex; flex-direction: column; background: var(--green); color: #FFFFFF; }
+.lu .s { color: #FFFFFF; }
+.lu .heart { color: #FFFFFF; font-size: 24px; }
+.lu .heart[aria-pressed="true"] { color: var(--hi); }
+.lu .n { margin-top: 7px; font-size: clamp(31px, 9.9vw, 38px); line-height: .98; }
+.big { min-height: 284px; padding-bottom: 14px; }
+.lu .sds { margin: 6px 0 16px; }
+.lu .sds .s { font-size: 16.5px; line-height: 1.2; }
+.sal { margin-top: 2px; color: #D5E3CC; font-size: 14px; line-height: 1.3; }
+.lu .seg { margin-top: auto; }
+/* A meal with no food to name (not posted, nothing listed), and days off */
+.sm .say { margin-top: 9px; font-size: 16px; font-weight: 700; line-height: 1.2; }
+.lu .say { margin: 8px 0 12px; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.say a, .off a { text-underline-offset: 3px; }
+.of { display: flex; flex-direction: column; justify-content: center; min-height: 458px; }
+.off { font-size: 33px; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; }
+.of .s { margin-top: 10px; font-size: 16px; }
+.of .btn { align-self: flex-start; margin-top: 18px; }
+/* A picture from the school's menu (only when its words couldn't be read): drawn in the text color, no box */
 .pic {
-  display: block; max-width: 100%; height: auto;
-  background: currentColor;
-  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  -webkit-mask-size: contain; mask-size: contain;
+  display: block; max-width: 100%; margin: 10px 0 12px; background: currentColor;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-size: contain; mask-size: contain;
   -webkit-mask-position: left center; mask-position: left center;
 }
 
-/* Today / next school day */
-.hero {
-  background: var(--card);
-  border-radius: 22px;
-  padding: 16px 18px 6px;
-  margin-bottom: 28px;
+/* School or Home */
+.seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 16px; background: var(--soft); }
+.seg button { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border-radius: 12px; font-size: 15px; font-weight: 700; }
+.seg .ic { font-size: 21px; }
+.seg .school .ic { color: var(--hi); }
+.seg .home .ic { color: #FFFFFF; }
+.seg button[aria-pressed="true"], .seg button[aria-pressed="true"] .ic { color: #161A15; }
+.seg .th { top: 4px; bottom: 4px; left: calc(4px + var(--n) * (100% - 8px) / 2); width: calc((100% - 8px) / 2); border-radius: 12px; background: var(--hi); }
+.seg .th.home { background: #FFFFFF; }
+.lu .seg { background: rgba(0, 0, 0, .26); color: #FFFFFF; }
+.seg.tiny { flex: none; width: 98px; padding: 3px; border-radius: 15px; margin: 0; background: var(--tiny); }
+.seg.tiny button { min-height: 44px; }
+.seg.tiny .th { top: 3px; bottom: 3px; left: calc(3px + var(--n) * (100% - 6px) / 2); width: calc((100% - 6px) / 2); }
+
+/* One day, in Week At A Glance and in the month: plain, with a small cap or house. Today is green. */
+.gw { padding: 11px 12px 12px; }
+.h { display: block; margin: 0 4px 8px; font-size: 15.5px; font-weight: 700; line-height: 1.2; }
+.five { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.gl { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 16px; background: var(--soft); color: var(--mut); line-height: 1.1; text-align: center; }
+.gl span { font-size: 12.5px; font-weight: 500; }
+.gl b { font-size: 18px; font-weight: 900; }
+.gl em { display: grid; place-items: center; border-radius: 8px; background: var(--chip); color: #FFFFFF; font-style: normal; }
+.gl.school em { color: var(--hi); }
+.gl.no b { font-weight: 500; }
+.five .gl { height: 72px; justify-content: flex-start; padding-top: 5px; }
+.five em, .five .gap { width: 34px; height: 22px; margin-top: 7px; }
+.five .ic { font-size: 22px; }
+.five .home .ic { font-size: 20px; }
+.gl[aria-pressed="true"] { color: var(--ink); }
+.five .gl[aria-pressed="true"] span { font-weight: 900; }
+
+/* Month */
+.mt { padding: 11px 12px 12px; }
+.mh, .mb { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0 6px; }
+.mh span { padding-bottom: 5px; color: var(--mut); font-size: 13px; font-weight: 500; text-align: center; }
+.mb { position: relative; grid-auto-rows: 50px; gap: 6px; }
+.mb .gl { flex-direction: row; gap: 4px; border-radius: 15px; color: var(--ink); }
+.mb em { width: 28px; height: 25px; }
+.mb .ic { font-size: 19px; }
+.mb .gl.no { background: none; color: var(--mut); }
+.mb .th {
+  top: calc(var(--r) * 56px - 4px); height: 58px; left: calc(var(--c) * (100% + 6px) / 5 - 4px); width: calc((100% - 24px) / 5 + 8px);
+  border: 3px solid var(--gtext); border-radius: 18px; pointer-events: none;
 }
-.when { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-.date { margin-top: 1px; font-size: 25px; font-weight: 700; letter-spacing: -.01em; }
-.hero .meal {
-  border-left: 4px solid var(--meal-bar);
-  border-radius: 0;
-  padding: 2px 0 2px 12px;
-  margin: 16px 0;
-}
-.hero .main { margin-top: 3px; font-size: 22px; line-height: 1.2; }
-.hero .sides { margin-top: 3px; font-size: 16px; }
-.hero .none { margin-top: 3px; font-size: 17px; }
-.hero .pic { margin-top: 6px; }
-.salad { margin-top: 5px; font-size: 12.5px; color: var(--muted); }
-.day-off { margin: 10px 0 16px; font-size: 22px; font-weight: 700; color: var(--muted); }
+.g .gl.now { background: var(--green); color: #FFFFFF; }
+.pv { padding: 13px 16px 14px; }
+.pv[data-open] { cursor: pointer; }
+.pv .wh { font-size: 15.5px; font-weight: 700; }
+.pv .n { font-size: 27px; }
+.pv > .s { margin-top: 4px; font-size: 15px; }
+.pls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 9px 0 11px; }
+.pl { display: flex; gap: 7px; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.15; }
+.pl .ic { margin-top: -1px; font-size: 18px; }
+.of.pv { min-height: 200px; }
 
 /* Week */
-.week-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-h2 { font-size: 20px; }
-.nav { display: flex; align-items: center; gap: 4px; }
-.nav button {
-  min-width: 40px; height: 40px;
-  border: 0; border-radius: 20px;
-  background: var(--card);
-  color: var(--ink);
-  font-family: inherit; font-size: 24px; font-weight: 600; line-height: 1;
-  cursor: pointer;
-}
-.nav #today { font-size: 14px; padding: 0 14px; }
-.nav button:disabled { opacity: .3; cursor: default; }
-.nav button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wr { display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 10px 12px 10px 16px; cursor: pointer; }
+.wr.lu { flex-direction: row; }
+.wr .ds { flex: 1; min-width: 0; }
+.wr .n { margin: 0; font-size: 19.5px; line-height: 1.07; }
+.wr .s { margin-top: 3px; font-size: 13.5px; }
+.dd { flex: none; width: 36px; color: var(--mut); font-size: 13px; font-weight: 500; line-height: 1.2; }
+.dd b { display: block; color: var(--ink); font-size: 27px; font-weight: 900; letter-spacing: -.04em; line-height: 1; }
+.dd span { white-space: nowrap; }
+.lu .dd, .lu .dd b { color: #FFFFFF; }
+.wr.no .n { color: var(--mut); font-weight: 500; letter-spacing: -.01em; }
 
-.days { display: grid; gap: 10px; }
-.card { background: var(--card); border-radius: 16px; padding: 12px 14px 8px; }
-.card.hl { box-shadow: inset 0 0 0 2px var(--hi); }
-.card.off { padding-bottom: 12px; }
-.head { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
-.off .head { color: var(--muted); }
-.pill { padding: 2px 8px; border-radius: 999px; background: var(--hi); color: var(--on-hi); font-size: 11px; font-weight: 700; }
-/* One row per meal: label column, then what's served. Labels line up down the whole week. */
-.row {
-  display: grid;
-  grid-template-columns: 118px minmax(0, 1fr);
-  gap: 10px;
-  padding: 7px 0;
-  border-top: 1px solid var(--line);
-  font-size: 15px;
-  line-height: 1.35;
-}
-.head + .row { margin-top: 6px; }
-.label-col { display: flex; flex-direction: column; gap: 1px; padding-top: 2px; }
-/* The meal word is the same size as the dish in bold next to it */
-.row .label { font-size: 15px; gap: 5px; letter-spacing: .03em; line-height: 1.35; }
-.row .label .icon { font-size: 16px; }
-.label-sub { padding-left: 21px; font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.2; }
-.row .main { font-weight: 700; }
-.row .sides::before { content: " · "; }
-.row .none { font-size: 14px; }
-.card .none-day { margin-top: 4px; font-size: 16px; font-weight: 600; color: var(--muted); }
+/* ---------- below the menu ---------- */
+.mini { display: flex; flex-direction: column; min-height: 104px; }
+.mini b, .mini h2 { font-size: 16px; font-weight: 700; line-height: 1.2; }
+.mini .s { margin-top: 2px; }
+.mini .row { margin-bottom: 9px; }
+.solo .mini { grid-column: 1 / -1; min-height: 0; }
+.reminder-icon { display: block; font-size: 24px; margin-left: -2px; }
+.reminder-icon svg { display: block; width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tog { position: relative; flex: none; width: 50px; height: 30px; border-radius: 15px; background: var(--mut); transition: background .15s; }
+.tog::before { content: ""; position: absolute; inset: -8px; }  /* easier to hit */
+.tog::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 12px; background: #FFFFFF; transition: transform .15s; }
+.tog[aria-checked="true"] { background: var(--gtext); }
+.tog[aria-checked="true"]::after { transform: translateX(20px); }
+.tog:disabled { opacity: .5; }
 
-/* Add to your home screen (iPhone: steps, since Safari can't install from a button; Android: real Install) */
-/* Sits just under the header, above today's menu. */
-.install { margin: 0 0 14px; padding: 12px; border-radius: 16px; background: var(--card); }
-.install-row { display: flex; align-items: center; gap: 12px; }
-.install-icon { width: 44px; height: 44px; border-radius: 10px; flex: none; }
-.install-text { flex: 1; min-width: 0; }
-.install-text h2 { font-size: 15px; }
-.install-text p { font-size: 13px; color: var(--muted); }
-.install-steps { margin: 12px 0 2px; padding: 12px 4px 0 26px; border-top: 1px solid var(--line); font-size: 15px; }
-.install-steps li { margin: 8px 0; padding-left: 2px; }
-.install-steps .glyph { display: inline-flex; vertical-align: -4px; width: 22px; height: 22px; align-items: center; justify-content: center;
-  border-radius: 6px; background: var(--bg); color: var(--brand); }
-.install-steps .glyph svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.install-steps .tip { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
-.btn {
-  border: 0; border-radius: 999px;
-  padding: 9px 16px;
-  background: var(--hi); color: var(--on-hi);
-  font: inherit; font-size: 14px; font-weight: 700;
-  cursor: pointer;
-}
-.install .btn { flex: none; padding: 9px 18px; }
-/* After "×": a small way back to the card, at the bottom of the page */
-.install-again { margin: 18px 0 0; text-align: center; }
-.install-again button {
-  display: inline-flex; align-items: center; gap: 8px;
-  padding: 8px 14px; border: 0; border-radius: 999px;
-  background: var(--card); color: var(--ink);
-  font: inherit; font-size: 14px; font-weight: 650; cursor: pointer;
-}
-.install-again img { border-radius: 5px; }
-.foot { margin: 22px 0 8px; text-align: center; font-size: 13px; color: var(--muted); }
-.foot a { color: inherit; }
-#install-close {
-  flex: none; width: 32px; height: 32px; margin-right: -4px;
-  border: 0; background: none;
-  color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer;
-}
-
-/* Favorites (heart on every meal) and School / Home for each lunch */
-.meal-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-.main-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.fav-btn {
-  flex: none; width: 40px; height: 40px; margin: -6px -8px -6px 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 12px; background: transparent;
-  color: var(--muted); font-size: 20px; cursor: pointer;
-}
-.fav-btn:focus-visible, .plan-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
-.fav-btn[aria-pressed="true"] { color: var(--hi); }
-.fav-btn[aria-pressed="true"] .icon { fill: currentColor; }
-/* Week rows: heart first, in its own column, then the food */
-.row .food-line { display: flex; align-items: flex-start; gap: 4px; }
-.row .food-text { min-width: 0; }
-.row .fav-btn { width: 28px; height: 28px; margin: -4px 0 -4px -6px; font-size: 16px; }
-.icon.filled { fill: currentColor; }
-
-.plan-line { display: block; margin-top: 10px; }
-/* School / Home spans the whole row, centered */
-.row .plan-line { grid-column: 1 / -1; justify-self: center; margin-top: 2px; }
-.plan { display: inline-flex; border-radius: 999px; background: var(--bg); padding: 3px; gap: 2px; }
-.plan-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 36px; padding: 0 14px;
-  border: 0; border-radius: 999px; background: transparent;
-  color: var(--muted); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer;
-}
-.plan-btn .icon { font-size: 16px; }
-.plan-btn[aria-pressed="true"] { background: var(--hi); color: var(--on-hi); font-weight: 700; }
-.plan-sm .plan-btn { min-height: 30px; padding: 0 11px; font-size: 13px; }
-.plan-sm .plan-btn .icon { font-size: 14px; }
-
-/* Week At A Glance: two counts, the same size as the School / Home buttons */
-.tally { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 14px 2px 0; }
-.tally-label { flex-basis: 100%; font-size: 15px; font-weight: 700; color: var(--ink); }
-.tally-pill {
-  display: inline-flex; align-items: center; gap: 6px;
-  min-height: 36px; padding: 0 14px; border-radius: 999px;
-  font-size: 14px; font-weight: 700;
-}
-.tally-pill .icon { font-size: 16px; }
-.tally-n { font-size: 14px; font-weight: 700; }
-.tally-pill.school { background: var(--school-fill); color: var(--school-on); }
-.tally-pill.home { background: var(--home-fill); color: var(--home-on); }
-.tally-none { font-size: 14px; color: var(--muted); }
-
-/* Evening reminder card */
-.reminder { margin: -8px 0 22px; padding: 12px; border-radius: 16px; background: var(--card); }
-.reminder-row { display: flex; align-items: center; gap: 12px; }
-.reminder-icon { width: 44px; height: 44px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--band); color: #FFFFFF; }
-.reminder-icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.reminder-text { flex: 1; min-width: 0; }
-.reminder-text h2 { font-size: 15px; }
-.reminder-text p { font-size: 13px; color: var(--muted); }
-.reminder .btn { flex: none; padding: 9px 18px; }
-
-/* First-time hint */
-.hint {
-  display: flex; align-items: center; gap: 8px;
-  margin: 0 0 14px; padding: 10px 12px;
-  border-radius: 12px; background: var(--bg);
-  font-size: 13.5px; color: var(--muted);
-}
-.hint .icon { font-size: 16px; color: var(--brand); flex: none; }
-.hint span { flex: 1; }
-.hint button {
-  flex: none; border: 0; border-radius: 999px; padding: 6px 12px;
-  background: var(--card); color: var(--ink);
-  font: inherit; font-size: 13px; font-weight: 650; cursor: pointer;
-}
-
-/* Get it in your calendar */
-.cal { margin-top: 22px; padding: 16px; border-radius: 16px; background: var(--card); }
-.cal p { margin-top: 4px; font-size: 14px; color: var(--muted); }
-.cal-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-.cal-buttons .btn { text-decoration: none; display: inline-flex; align-items: center; min-height: 40px; }
-.btn-quiet { background: var(--bg); color: var(--ink); }
-
-/* Android / Google: how-to, since Google only adds calendars from a computer */
-.cal-help { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
-.cal-help-lead { color: var(--ink); font-weight: 600; }
+.card h2 { font-size: 16px; font-weight: 700; line-height: 1.25; }
+.card p { margin-top: 2px; color: var(--mut); font-size: 13.5px; }
+.chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.chip { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 14px; background: var(--soft); color: var(--mut); font-size: 14.5px; font-weight: 700; }
+.chip .ic { font-size: 19px; }
+.chip[aria-pressed="true"] { background: var(--sel); color: #FFFFFF; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 14px; background: var(--hi); color: var(--on-hi); font-size: 14px; font-weight: 700; text-decoration: none; }
+.btn-quiet { background: var(--soft); color: var(--ink); }
+.cal-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cal-help { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; -webkit-user-select: text; user-select: text; }
+.cal-help .cal-help-lead { color: var(--ink); font-size: 14px; font-weight: 500; }
 .cal-help ol { margin: 8px 0 4px; padding-left: 20px; }
 .cal-help li { margin: 6px 0; }
-.cal-help-fine { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
-button.btn-quiet { font-weight: 650; }
-.install-steps .open-chrome { display: table; margin-top: 8px; padding: 7px 14px; font-size: 14px; text-decoration: none; }
+.cal-help .cal-help-fine { margin-top: 10px; font-size: 12.5px; }
+.foot { padding-top: 4px; color: var(--mut); font-size: 13px; text-align: center; }
+.foot a { display: inline-block; padding: 6px 10px; }
+
+/* First-time tip */
+.hint { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 16px; color: var(--mut); font-size: 14px; }
+.hint p { flex: 1; }
+.hint .btn { flex: none; }
+
+/* Add to your home screen */
+.install-row { display: flex; align-items: center; gap: 12px; }
+.install-icon { flex: none; width: 44px; height: 44px; border-radius: 10px; }
+.install-text { flex: 1; min-width: 0; }
+.install .btn { flex: none; }
+.install-steps { margin: 12px 0 2px; padding: 12px 4px 0 26px; border-top: 1px solid var(--line); font-size: 15px; }
+.install-steps li { margin: 8px 0; padding-left: 2px; }
+.install-steps .glyph { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 6px; background: var(--soft); color: var(--gtext); vertical-align: -4px; }
+.install-steps .glyph svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.install-steps .tip { display: block; margin-top: 2px; color: var(--mut); font-size: 13px; }
+.install-steps .open-chrome { display: table; margin-top: 8px; padding: 10px 14px; }
+.install .install-close { flex: none; width: 36px; height: 40px; margin: 0 -8px 0 -4px; color: var(--mut); font-size: 22px; line-height: 1; text-align: center; }
+.install-again { text-align: center; }
+.install-again button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border-radius: 14px; background: var(--card); font-size: 14px; font-weight: 700; }
+.install-again img { border-radius: 5px; }
+
+/* The week and the month are only the menu */
+.v-week .day-only, .v-month .day-only { display: none !important; }
+
+/* Android phones get their own rounder buttons and switch */
+.and .vw, .and .vw .th, .and .vw button, .and .seg, .and .seg .th, .and .seg button, .and .btn, .and .chip, .and .install-again button { border-radius: 99px; }
+.and .tog { width: 52px; height: 32px; border-radius: 16px; background: var(--soft); box-shadow: inset 0 0 0 2px var(--mut); }
+.and .tog::after { left: 8px; top: 8px; width: 16px; height: 16px; background: var(--mut); }
+.and .tog[aria-checked="true"] { background: var(--gtext); box-shadow: none; }
+.and .tog[aria-checked="true"]::after { left: 4px; top: 4px; width: 24px; height: 24px; background: #FFFFFF; }
+
+/* ---------- the opening ---------- */
+.intro { position: fixed; inset: 0; z-index: 9; display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
+.intro.go { animation: none; }
+.intro i { position: absolute; inset: 0; background: #29610B; }
+.intro img { position: relative; width: min(300px, 78vw); height: auto; transform-origin: 0 0; }
+.intro p { position: absolute; left: 0; right: 0; bottom: 18%; color: #FFFFFF; font-weight: 500; text-align: center; opacity: 0; animation: late .3s 2.5s forwards; }
+.intro.go p { display: none; }
+/* From the home screen, the phone's own green screen comes first, with the logo this big */
+@media (display-mode: standalone) { .intro img { width: 240px; } }
+@keyframes late { to { opacity: 1; } }
+@keyframes gone { to { visibility: hidden; } }
+
+@media (prefers-reduced-motion: reduce) { .ti, .ars, .tog, .tog::after { transition: none; } }
+/* The narrowest phones */
+@media (max-width: 350px) {
+  .sm { padding: 14px 13px; }
+  .lab { gap: 5px; font-size: 14px; }
+  .sm .lab .ic { font-size: 17px; }
+  .sm .row { gap: 2px; }
+  .chip { gap: 4px; font-size: 12.5px; }
+}

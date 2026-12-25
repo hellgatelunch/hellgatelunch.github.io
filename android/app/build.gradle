@@ -28,10 +28,10 @@ def twaManifest = [
     launcherName: 'Hawks Lunch', // The name shown on the Android Launcher.
     themeColor: '#29610B', // The color used for the status bar.
     themeColorDark: '#29610B', // The color used for the dark status bar.
-    navigationColor: '#29610B', // The color used for the navigation bar.
-    navigationColorDark: '#29610B', // The color used for the dark navbar.
-    navigationDividerColor: '#29610B', // The navbar divider color.
-    navigationDividerColorDark: '#29610B', // The dark navbar divider color.
+    navigationColor: '#F2F3F1', // The color used for the navigation bar.
+    navigationColorDark: '#0F110F', // The color used for the dark navbar.
+    navigationDividerColor: '#F2F3F1', // The navbar divider color.
+    navigationDividerColorDark: '#0F110F', // The dark navbar divider color.
     backgroundColor: '#29610B', // The color used for the splash screen background.
     enableNotifications: true, // Set to true to enable notification delegation.
     // Every shortcut must include the following fields:
