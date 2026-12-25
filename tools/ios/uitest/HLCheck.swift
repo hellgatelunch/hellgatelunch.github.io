@@ -141,9 +141,16 @@ final class HLCheck: XCTestCase {
     /// Changing screens at any moment of the opening must never leave half of the old one behind.
     private func race(_ delays: [Double]) {
         var stuck: [Double] = []
+        // Another app first, to tell a slow Mac from a slow app.
+        let other = XCUIApplication(bundleIdentifier: "com.apple.Preferences"), t0 = Date()
+        other.launch()
+        print(String(format: "HLCheck.swift: launch of Settings took %.1f s", Date().timeIntervalSince(t0)))
+        other.terminate()
         for d in delays {
             app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}", "-HLScreen", "week", "-HLDelay", String(d)]
+            let start = Date()
             app.launch()
+            print(String(format: "HLCheck.swift: launch %.2f took %.1f s", d, Date().timeIntervalSince(start)))
             _ = text("This week").waitForExistence(timeout: 12)
             usleep(1_300_000)
             // A slow Mac may still be finishing the switch, so look again for a while: what's stuck stays wrong.

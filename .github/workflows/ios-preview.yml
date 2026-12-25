@@ -121,6 +121,7 @@ jobs:
           case "$PART" in
             taps-1) ONLY="test1Day test2Picks test3Glance test4Week";;
             race) ONLY="test9RaceA test9RaceB";;
+            race-1*) ONLY="test9RaceA";;
             *) ONLY="test5Month test6Below test7DaysOff test8BigText";;
           esac
           ARGS=""; for t in $ONLY; do ARGS="$ARGS -only-testing:HLCheck/HLCheck/$t"; done
@@ -128,7 +129,7 @@ jobs:
           CODE=0
           xcodebuild test -project tools/ios/uitest/HLCheck.xcodeproj -scheme HLCheck -destination "id=$UDID" $ARGS \
             -derivedDataPath "$RUNNER_TEMP/uidd" -resultBundlePath "$RUNNER_TEMP/check.xcresult" > "$RUNNER_TEMP/check.log" 2>&1 || CODE=$?
-          grep -E "error:|HLCheck.swift: race|Test Case .*(passed|failed)|Executed" "$RUNNER_TEMP/check.log" | sed 's/^.*HLCheck.swift/HLCheck.swift/' | tee preview/check.txt
+          grep -E "error:|HLCheck.swift: (race|launch)|Test Case .*(passed|failed)|Executed" "$RUNNER_TEMP/check.log" | sed 's/^.*HLCheck.swift/HLCheck.swift/' | tee preview/check.txt
           mkdir -p "$RUNNER_TEMP/pics" && xcrun xcresulttool export attachments --path "$RUNNER_TEMP/check.xcresult" --output-path "$RUNNER_TEMP/pics" || true
           python3 - "$RUNNER_TEMP/pics" <<'PY'
           import json, os, shutil, sys
@@ -139,6 +140,12 @@ jobs:
                   if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big", "race"):
                       shutil.copy(os.path.join(d, a["exportedFileName"]), f"preview/steps/{n}.png")
           PY
+          cp "$RUNNER_TEMP/check.log" preview/check.log
+          if [ "$CODE" != 0 ]; then
+            xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "HawksLunch" OR eventMessage CONTAINS "com.l33dot.hawkslunch"' 2>/dev/null | tail -20000 > preview/phone.log || true
+            cp ~/Library/Logs/DiagnosticReports/HawksLunch* preview/ 2>/dev/null || true
+            uptime | tee -a preview/check.txt
+          fi
           exit $CODE
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
