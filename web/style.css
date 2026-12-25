@@ -231,6 +231,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .chip { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border-radius: 14px; background: var(--soft); color: var(--mut); font-size: 14.5px; font-weight: 700; }
 .chip .ic { font-size: 19px; }
 .chip[aria-pressed="true"] { background: var(--sel); color: #FFFFFF; }
+@media (max-width: 380px) { .chip { gap: 5px; font-size: 13.5px; } .chip .ic { font-size: 18px; } }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 14px; background: var(--hi); color: var(--on-hi); font-size: 14px; font-weight: 700; text-decoration: none; }
 .btn-quiet { background: var(--soft); color: var(--ink); }
 .cal-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

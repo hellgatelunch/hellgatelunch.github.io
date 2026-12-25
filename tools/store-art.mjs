@@ -116,6 +116,8 @@ try {
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); } };
   await send("Page.enable");
+  // Android phones get rounder buttons, so the pictures should too.
+  await send("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 16; Pixel 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36", platform: "Android" });
   // As it is inside the Play app: installed, so no "Add to your home screen" card; with favorites and School/Home picked.
   await send("Page.addScriptToEvaluateOnNewDocument", { source: `
     Object.defineProperty(navigator, "standalone", { get: () => true });
