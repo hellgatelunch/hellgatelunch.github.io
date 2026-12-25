@@ -338,7 +338,7 @@ struct Opening: UIViewRepresentable {
     func updateUIView(_ v: Cover, context: Context) { v.show(p, tile, logo) }
 
     final class Cover: UIView {
-        private static let big = CGSize(width: 250, height: 250 * 448 / 774)     // the launch screen's logo, so the first frame matches
+        private var big = CGSize(width: 250, height: 434.0 / 3)
         private static let p3 = CGColorSpace(name: CGColorSpace.displayP3)!
         /// For the simulator pictures only: "-HLSlow 8" makes the opening take eight times as long.
         static var slow: Double {
@@ -356,9 +356,10 @@ struct Opening: UIViewRepresentable {
         init() {
             before = after
             super.init(frame: .zero)
-            let picture = UIImage(named: "LaunchLogo")?.cgImage
+            let launch = UIImage(named: "LaunchLogo"), picture = launch?.cgImage
+            if let launch { big = launch.size }      // the launch screen's own logo, to the pixel, so the first frame matches
             bird.contents = picture
-            bird.bounds.size = Self.big
+            bird.bounds.size = big
             bird.minificationFilter = .trilinear
             // Since iOS 18 the phone shows the launch picture too bright: it takes our colors for Display P3 ones.
             // The app starts out just as bright and gets to the real green while the logo moves, so nothing jumps.
@@ -408,7 +409,7 @@ struct Opening: UIViewRepresentable {
             green.cornerRadius = 26 * p
             green.backgroundColor = p == 0 ? before : after
             bird.position = CGPoint(x: mix(W / 2, t.midX), y: mix(H / 2, t.midY))
-            let k = mix(1, logo / Self.big.width)
+            let k = mix(1, logo / big.width)
             bird.transform = CATransform3DMakeScale(k, k, 1)
             bright.opacity = p == 0 ? 1 : 0
             CATransaction.commit()
