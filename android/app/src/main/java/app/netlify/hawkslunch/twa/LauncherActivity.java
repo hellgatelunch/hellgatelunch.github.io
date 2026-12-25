@@ -19,6 +19,13 @@ import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 
 
@@ -42,6 +49,34 @@ public class LauncherActivity
         } else {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         }
+    }
+
+    /**
+     * The green opening screen. The library centers its logo on the whole phone screen, but the website centers its own
+     * between the status bar and the navigation bar, so the logo jumped a little when one took over from the other.
+     * This one gets the same place from the start.
+     */
+    @Override
+    public void setContentView(View screen) {
+        final ImageView logo = findLogo(screen);
+        if (logo != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(screen, (v, insets) -> {
+                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                logo.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return ViewCompat.onApplyWindowInsets(v, insets);
+            });
+        }
+        super.setContentView(screen);
+    }
+
+    private static ImageView findLogo(View v) {
+        if (v instanceof ImageView) return (ImageView) v;
+        if (!(v instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
+            ImageView found = findLogo(((ViewGroup) v).getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
     }
 
     @Override

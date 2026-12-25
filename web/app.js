@@ -582,9 +582,10 @@
     if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); return bars(); }
     window.scrollTo(0, 0);
     // In the app, the phone's own green screen is still fading out on top of this one (0.3 seconds from the first
-    // picture). Nothing moves until that's over, or there would be two logos for a moment.
-    var app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (app ? 600 : 250) - performance.now())); }); });
+    // picture). Nothing moves until that's over, or there would be two logos for a moment. Asked only once the logo is
+    // on the screen: the Android app loads the page before showing it, and until then it doesn't count as an app.
+    var inApp = function () { return navigator.standalone || matchMedia("(display-mode: standalone)").matches || document.referrer.indexOf("android-app://") === 0; };
+    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (inApp() ? 600 : 250) - performance.now())); }); });
     closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; });
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";

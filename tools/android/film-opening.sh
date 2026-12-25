@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Films the app's opening for each website copy (old = main, new = this branch). See android-opening.yml.
+# Films the app's opening. old = main's website and app, web = this branch's website with main's app, new = both from here. See android-opening.yml.
 ADB="$ANDROID_HOME/platform-tools/adb"; PKG=app.netlify.hawkslunch.twa
 mkdir -p film; exec > >(tee film/run.txt) 2>&1
 "$ADB" root; sleep 3; "$ADB" wait-for-device
@@ -9,11 +9,11 @@ FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-c
 "$ADB" shell "echo '$FLAGS' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line"
 "$ADB" shell settings put global development_settings_enabled 1
 "$ADB" shell cmd uimode night yes
+"$ADB" shell settings put system font_scale "${TEXT:-1.0}"
 "$ADB" shell settings put system screen_off_timeout 1800000
 "$ADB" shell input keyevent 82
-"$ADB" install -r android/app/build/outputs/apk/debug/app-debug.apk
+"$ADB" install -r "$RUNNER_TEMP/app.apk"
 "$ADB" shell pm grant $PKG android.permission.POST_NOTIFICATIONS
-git worktree add -q "$RUNNER_TEMP/old" origin/main
 film() {  # name
   "$ADB" shell am force-stop $PKG
   "$ADB" shell input keyevent HOME; sleep 2
@@ -25,7 +25,7 @@ film() {  # name
   "$ADB" exec-out screencap -p > "film/$V-$1-end.png"
 }
 for V in ${VARIANTS:-old}; do
-  D="$RUNNER_TEMP/old/web"; [ "$V" = new ] && D="$PWD/web"
+  D="$RUNNER_TEMP/old/web"; [ "$V" = old ] || D="$PWD/web"
   node tools/android/opening-server.mjs "$D" 8443 "film/$V-page.txt" "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & S=$!
   sleep 1; "$ADB" reverse tcp:8443 tcp:8443
   "$ADB" shell pm clear com.android.chrome
