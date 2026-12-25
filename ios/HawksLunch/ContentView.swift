@@ -73,7 +73,7 @@ struct ContentView: View {
             }
             ScreenPicker().modifier(Arrive(p: open, lag: 0.1))
             if let menu = m.menu {
-                MenuTiles(menu: menu, width: width, open: open)
+                MenuTiles(menu: menu, screen: nav.screen, shown: nav.shown, width: width, open: open)
             } else {
                 Waiting().modifier(Arrive(p: open, lag: 0.3))
             }
@@ -387,6 +387,9 @@ struct MenuTiles: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Nav
     let menu: LunchMenu
+    // Handed in rather than read from nav here, so a switch while the opening is still settling can't be missed.
+    let screen: Nav.Screen
+    let shown: Date
     let width: CGFloat
     let open: CGFloat
 
@@ -397,26 +400,26 @@ struct MenuTiles: View {
     }
 
     var body: some View {
-        let d = nav.shown, school = menu.isSchoolDay(d), small = smalls(d)
+        let d = shown, school = menu.isSchoolDay(d), small = smalls(d)
         let at = max(0, min(4, School.weekday(d) - 1))
-        let hub = nav.screen != .day || !school || m.shows(.lunch)
-        let layout = "\(school)\(small.count)\(hub)\(nav.screen == .week ? at : 9)"
+        let hub = screen != .day || !school || m.shows(.lunch)
+        let layout = "\(school)\(small.count)\(hub)\(screen == .week ? at : 9)"
         VStack(spacing: 10) {
-            if nav.screen == .day && !small.isEmpty {
+            if screen == .day && !small.isEmpty {
                 SmallTiles(menu: menu, meals: small, width: width)
                     .modifier(Arrive(p: open, lag: 0.3)).transition(.tiles)
             }
-            if nav.screen == .month { MonthTile(menu: menu, width: width).transition(.tiles) }
-            if nav.screen == .week {
+            if screen == .month { MonthTile(menu: menu, width: width).transition(.tiles) }
+            if screen == .week {
                 ForEach(Array(0..<at), id: \.self) { WeekRow(menu: menu, at: $0, width: width).transition(.tiles) }
             }
             if hub {
                 Hub(menu: menu, at: at, width: width).modifier(Arrive(p: open, lag: 0.55)).zIndex(1).transition(.tiles)
             }
-            if nav.screen == .week {
+            if screen == .week {
                 ForEach(Array((at + 1)..<5), id: \.self) { WeekRow(menu: menu, at: $0, width: width).transition(.tiles) }
             }
-            if nav.screen == .day {
+            if screen == .day {
                 VStack(spacing: 10) {
                     if !m.hintDone && m.likes.isEmpty { HintTile() }
                     GlanceTile(menu: menu, width: width)
@@ -501,7 +504,7 @@ struct SmallTile: View {
     /// Break has three sides, so its last two share a line and both tiles stay level.
     private func lines(_ s: Serving) -> [String] {
         let a = s.sides
-        return a.count > 2 ? [a[0], a.dropFirst().joined(separator: " · ")] : a
+        return a.count > 2 ? [a[0], a.dropFirst().joined(separator: "\u{00A0}· ")] : a
     }
 
     var body: some View {
@@ -636,7 +639,7 @@ struct Hub: View {
         return VStack(alignment: .leading, spacing: 0) {
             Text((d == m.now.day ? "Today, " : "") + d3(d) + " " + date(d)).font(.hl(15.5, .bold)).line(pane, 0, width: width)
             Name(text: y.main, size: 27, color: .white).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5).line(pane, 1, width: width)
-            if !y.sides.isEmpty { Text(y.sides.joined(separator: " · ")).font(.hl(15)).padding(.top, 3).line(pane, 2, width: width) }
+            if !y.sides.isEmpty { Text(y.sides.joined(separator: "\u{00A0}· ")).font(.hl(15)).padding(.top, 3).line(pane, 2, width: width) }
             if !others.isEmpty {
                 HStack(alignment: .top, spacing: 10) {
                     ForEach(others) { id in
@@ -679,7 +682,7 @@ struct RowWords: View {
                     .line(pane, 0, width: width)
                     VStack(alignment: .leading, spacing: 2) {
                         Name(text: y.main, size: 19.5, color: green ? .white : y.off ? Theme.muted : Theme.ink, weight: y.off ? .medium : .heavy)
-                        if !y.sides.isEmpty { Text(y.sides.joined(separator: " · ")).font(.hl(13.5)).foregroundColor(green ? .white : Theme.muted) }
+                        if !y.sides.isEmpty { Text(y.sides.joined(separator: "\u{00A0}· ")).font(.hl(13.5)).foregroundColor(green ? .white : Theme.muted) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .line(pane, 1, width: width)

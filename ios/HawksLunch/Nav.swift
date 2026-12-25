@@ -289,8 +289,8 @@ struct Opening: View, Animatable {
                     .offset(x: mix((W - big) / 2, tile.midX - logo / 2), y: mix((H - big * shape) / 2, tile.midY - logo * shape / 2))
             }
         }
+        .contentShape(Rectangle())     // no taps on what's still hidden behind it
         .ignoresSafeArea()
-        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
