@@ -2,3 +2,5 @@ node_modules/
 test/out/
 .netlify/
 tools/store-raw/android/
+__pycache__/
+design-previews/

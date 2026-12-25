@@ -1,7 +1,7 @@
 # The Android app (android/): the website in a Play Store wrapper, plus home-screen widgets.
 #   On a push that changes android/: build it and run the widget's tests (no secrets).
-#   By hand:  gh workflow run android.yml   → also builds the signed bundle for Google Play
-#             (needs the upload-key secrets below), then  gh run download <id> -n play-bundle
+#   By hand:  gh workflow run android.yml   → also builds the signed bundle for Google Play and an APK
+#             to install by hand (needs the upload-key secrets below), then  gh run download <id> -n play-bundle
 # Secrets (set by the owner, never in the repo):
 #   HL_ANDROID_KEYSTORE_B64       the upload keystore from the PWABuilder zip, base64
 #   HL_ANDROID_KEYSTORE_PASSWORD  HL_ANDROID_KEY_ALIAS  HL_ANDROID_KEY_PASSWORD   (signing-key-info.txt)
@@ -30,7 +30,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_17_X64"
           ./gradlew --no-daemon testDebugUnitTest assembleDebug
-      - name: Signed bundle for Google Play
+      - name: Signed bundle for Google Play, and an APK
         if: github.event_name == 'workflow_dispatch'
         working-directory: android
         env:
@@ -47,12 +47,16 @@ jobs:
           trap 'rm -f "$HL_KEYSTORE"' EXIT   # the key file never outlives this step
           echo "$KEYSTORE_B64" | base64 -d > "$HL_KEYSTORE"
           export HL_VERSION_CODE=$((GITHUB_RUN_NUMBER + 10))   # always higher than the last upload
-          ./gradlew --no-daemon bundleRelease
+          ./gradlew --no-daemon bundleRelease assembleRelease
           AAB=app/build/outputs/bundle/release/app-release.aab
           # Must be signed with the upload key Play knows (02:6C:...), or Play rejects it.
           "$JAVA_HOME/bin/keytool" -printcert -jarfile "$AAB" | grep -q "02:6C:42:48:6C:39:75:A8:76:F8:6A:88:98:B9:CB:EC:A8:A3:55:44:7B:A6:0E:BF:C7:21:C6:89:F4:89:57:42" \
             || { echo "::error::The bundle isn't signed with the Play upload key."; exit 1; }
-          mkdir -p "$RUNNER_TEMP/out" && cp "$AAB" "$RUNNER_TEMP/out/Hawks Lunch.aab"
+          # The APK carries the same key, which the website's assetlinks.json lists, so it opens with no address bar.
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | grep -qi "SHA-256 digest: 026c42486c3975a876f86a8898b9cbeca8a355447ba60ebfc721c689f4895742" \
+            || { echo "::error::The APK isn't signed with the upload key."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/out" && cp "$AAB" "$RUNNER_TEMP/out/Hawks Lunch 1.0.$HL_VERSION_CODE.aab" && cp "$APK" "$RUNNER_TEMP/out/Hawks Lunch 1.0.$HL_VERSION_CODE.apk"
           echo "Signed bundle ready (version $HL_VERSION_CODE): download the play-bundle artifact and upload it in Play Console." >> "$GITHUB_STEP_SUMMARY"
           echo "Version code $HL_VERSION_CODE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
