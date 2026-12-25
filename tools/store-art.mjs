@@ -23,13 +23,13 @@ const PLAN = { "2026-12-07": "school", "2026-12-08": "home", "2026-12-09": "scho
 
 const CAPTIONS = {
   today: ["Know what's for lunch", "Hellgate K-8 breakfast and lunch"],
-  week: ["See the whole week", "Straight from the school's menus"],
-  plan: ["School lunch or home?", "Plan each day of the week"],
+  week: ["School lunch or home?", "Plan each day of the week"],
+  month: ["The whole month", "Straight from the school's menus"],
   reminder: ["A nightly reminder", "Tomorrow's lunch, at 7:30 PM"],
   dark: ["Easy on the eyes", "Light mode and dark mode"],
   widgets: ["On your home screen", "Widgets in four sizes"],
 };
-const ORDER = ["today", "week", "plan", "reminder", "dark"];
+const ORDER = ["today", "week", "month", "reminder", "dark"];
 
 const CHROME = [process.env.CHROME, "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
@@ -71,7 +71,7 @@ function send(method, params = {}) {
 const run = async js => (await send("Runtime.evaluate", { expression: js, awaitPromise: true, returnByValue: true })).result.value;
 const view = (w, h, scale, scheme = "light") => Promise.all([
   send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: scale, mobile: w < 600 }),
-  send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] })]);
+  send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }, { name: "prefers-reduced-motion", value: "reduce" }] })]);
 const grab = async () => Buffer.from((await send("Page.captureScreenshot", { format: "png" })).data, "base64");
 
 /** Saves a picture without transparency, checking its size. */
@@ -125,15 +125,8 @@ try {
   const P = path.join(KIT, "Google Play");
   fs.rmSync(path.join(P, "screenshots"), { recursive: true, force: true });
   const W = 1080, H = 1920, appW = Math.round(W * 0.88), appH = H - Math.round(H * 0.175), css = 360, scale = appW / css;
-  const top = sel => `window.scrollTo(0, document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect().top + scrollY - 14)`;
-  const SCENES = {
-    today: "window.scrollTo(0,0)",
-    week: `(function(){var e=document.getElementById('week-title').closest('section')||document.getElementById('week-title'); window.scrollTo(0,e.getBoundingClientRect().top+scrollY-14)})()`,
-    // The end of the week and the School/Home count, ending just above the calendar card.
-    plan: `(function(){var e=document.getElementById('cal-title').closest('section'); window.scrollTo(0,e.getBoundingClientRect().top+scrollY-innerHeight-2)})()`,
-    reminder: top("#toggles"),
-    dark: "window.scrollTo(0,0)",
-  };
+  const tap = name => `[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "${name}").click()`;
+  const SCENES = { today: "0", week: tap("Week"), month: tap("Month"), reminder: "window.scrollTo(0, 1e6)", dark: "0" };
   const tmp = path.join(RAW, "android"); fs.mkdirSync(tmp, { recursive: true });
   for (const name of ORDER) {
     await view(css, Math.ceil(appH / scale), scale, name === "dark" ? "dark" : "light");

@@ -1,0 +1,15 @@
+# A small test project of its own (made with XcodeGen by the ios-preview workflow), so the app's project stays plain.
+name: HLCheck
+targets:
+  HLCheck:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources: [HLCheck.swift]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: com.l33dot.hawkslunch.check
+schemes:
+  HLCheck:
+    build: { targets: { HLCheck: [test] } }
+    test: { targets: [HLCheck] }

@@ -1,0 +1,121 @@
+// Uses the iPhone app the way a parent would, in the simulator: swipes, taps, the arrows, School and Home, the month.
+// The date is set to Wednesday, December 9, 2026, 9 AM. Run by .github/workflows/ios-preview.yml.
+import XCTest
+
+final class HLCheck: XCTestCase {
+    let app = XCUIApplication(bundleIdentifier: "com.l33dot.hawkslunch")
+
+    override func setUp() { continueAfterFailure = true }
+
+    private func open(_ extra: [String] = []) {
+        app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}"] + extra
+        app.launch()
+        XCTAssertTrue(text("Wednesday").waitForExistence(timeout: 40), "the menu didn't show up")
+        sleep(3)
+    }
+    private func text(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
+    private func button(_ s: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
+    private func at(_ x: Double, _ y: Double) -> XCUICoordinate { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+    /// A finger moving across the page at height y.
+    private func swipe(_ y: Double, back: Bool = false) {
+        at(back ? 0.2 : 0.8, y).press(forDuration: 0.02, thenDragTo: at(back ? 0.75 : 0.25, y), withVelocity: 900, thenHoldForDuration: 0)
+        usleep(900_000)
+    }
+    private func snap(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name; a.lifetime = .keepAlways
+        add(a)
+    }
+    private func expect(_ s: String, _ why: String) { XCTAssertTrue(text(s).waitForExistence(timeout: 3), "\(why): expected \(s)") }
+
+    func test1Day() {
+        open()
+        snap("day-1-open")
+        swipe(0.6); expect("Thursday, Tomorrow", "swipe left on lunch"); snap("day-2-thursday")
+        swipe(0.6, back: true); expect("Wednesday, Today", "swipe right on lunch")
+        swipe(0.3, back: true); expect("Tuesday", "swipe right on breakfast")
+        // A short, slow pull goes back to where it was.
+        at(0.6, 0.6).press(forDuration: 0.05, thenDragTo: at(0.45, 0.6), withVelocity: 120, thenHoldForDuration: 0.4)
+        usleep(900_000); expect("Tuesday", "a short pull stays")
+        // The arrows: hidden, shown by a tap on the date, gone again after a while.
+        XCTAssertFalse(app.buttons["Next day"].exists && app.buttons["Next day"].isHittable, "arrows should start hidden")
+        text("Tuesday").tap()
+        XCTAssertTrue(app.buttons["Next day"].waitForExistence(timeout: 2), "arrows after a tap on the date")
+        usleep(700_000); snap("day-3-arrows")
+        app.buttons["Next day"].tap(); usleep(900_000); expect("Wednesday, Today", "next arrow")
+        app.buttons["Previous day"].tap(); usleep(900_000); expect("Tuesday", "previous arrow")
+        sleep(5)
+        XCTAssertFalse(app.buttons["Next day"].exists && app.buttons["Next day"].isHittable, "arrows should leave")
+        // The logo goes back to today.
+        button("Hellgate Hawks").tap(); usleep(900_000); expect("Wednesday, Today", "the logo")
+    }
+
+    func test2Picks() {
+        open()
+        let school = app.buttons["School"].firstMatch, home = app.buttons["Home"].firstMatch
+        school.tap(); usleep(500_000); XCTAssertTrue(school.isSelected, "School is chosen"); snap("pick-1-school")
+        home.tap(); usleep(500_000); XCTAssertTrue(home.isSelected && !school.isSelected, "Home is chosen"); snap("pick-2-home")
+        home.tap(); usleep(500_000); XCTAssertFalse(home.isSelected, "tapping again clears it")
+        school.tap()
+        let heart = button("Favorite:"); heart.tap(); usleep(600_000); XCTAssertTrue(heart.isSelected, "the heart fills")
+        snap("pick-3-heart")
+    }
+
+    func test3Glance() {
+        open()
+        let glance = app.staticTexts["Week At A Glance"]
+        XCTAssertTrue(glance.exists, "Week At A Glance is on the page")
+        if !button("Friday, December 11").isHittable { at(0.5, 0.7).press(forDuration: 0.02, thenDragTo: at(0.5, 0.45)); sleep(1) }
+        button("Friday, December 11").tap(); usleep(900_000); expect("Friday, Dec 11", "a tap in Week At A Glance")
+        let y = Double(button("Friday, December 11").frame.midY / app.windows.firstMatch.frame.height)
+        swipe(y); expect("Friday, Dec 18", "a swipe on Week At A Glance is a whole week"); snap("glance-1-next-week")
+        swipe(y); swipe(y); expect("Friday, Jan", "two weeks on"); snap("glance-2-january")
+    }
+
+    func test4Week() {
+        open(["-hl-plan", "{\"2026-12-07\"=school;\"2026-12-08\"=home;}"])
+        app.buttons["Week"].tap(); sleep(1); expect("This week", "Week"); snap("week-1")
+        swipe(0.5); expect("Next week", "a swipe in the week"); snap("week-2-next")
+        swipe(0.5, back: true); expect("This week", "and back")
+        text("Thu, 10").tap(); sleep(1); expect("Thursday, Tomorrow", "a tap on a day opens it")
+        app.buttons["Week"].tap(); usleep(900_000)
+        app.buttons["Day"].tap(); sleep(1); expect("Thursday, Tomorrow", "back to the same day")
+    }
+
+    func test5Month() {
+        open(["-hl-plan", "{\"2026-12-07\"=school;\"2026-12-08\"=home;\"2026-12-09\"=school;}"])
+        app.buttons["Month"].tap(); sleep(1); expect("December, 2026", "Month"); snap("month-1")
+        button("Tuesday, December 15").tap(); usleep(900_000); XCTAssertTrue(button("Tuesday, December 15").isSelected, "a day in the month"); snap("month-2-tapped")
+        button("Friday, December 25").tap(); usleep(900_000); snap("month-3-day-off")
+        swipe(0.4, back: true); expect("November, 2026", "a swipe in the month"); snap("month-4-november")
+        swipe(0.4); expect("December, 2026", "and back")
+        button("Tuesday, December 15").tap(); usleep(900_000)
+        text("Tue Dec 15").tap(); sleep(1); expect("Tuesday, Dec 15", "a tap on the menu opens the day"); snap("month-5-opened")
+    }
+
+    func test6Below() {
+        open()
+        app.swipeUp(); sleep(1); snap("below-1")
+        app.swipeUp(); sleep(1); snap("below-2")
+        let chip = app.buttons["Show Breakfast @ Break"]
+        XCTAssertTrue(app.links["Privacy"].exists || app.buttons["Privacy"].exists, "the page scrolls to its end")
+        XCTAssertTrue(chip.isHittable, "Meals to show")
+        chip.tap(); usleep(900_000)
+        app.swipeDown(); app.swipeDown(); sleep(1); snap("below-3-no-break")
+        app.swipeUp(); app.swipeUp(); sleep(1); chip.tap(); usleep(600_000)
+    }
+
+    func test7DaysOff() {
+        app.launchArguments = ["-HLNow", "2026-12-24-09", "-hl-likes-hint", "NO", "-hl-likes", "()", "-hl-plan", "{}"]
+        app.launch(); sleep(8); snap("off-1-break")
+        app.buttons["Week"].tap(); sleep(1); snap("off-2-week")
+        app.buttons["Month"].tap(); sleep(1); snap("off-3-month")
+    }
+
+    func test8BigText() {
+        open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL", "-hl-plan", "{\"2026-12-07\"=school;\"2026-12-08\"=home;}"])
+        snap("big-1-day")
+        app.buttons["Week"].tap(); sleep(1); snap("big-2-week")
+        app.buttons["Month"].tap(); sleep(1); snap("big-3-month")
+    }
+}

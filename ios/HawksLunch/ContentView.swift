@@ -427,7 +427,7 @@ struct MenuTiles: View {
                     MealsTile()
                     CalendarTile()
                     Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
-                        .font(.hl(13)).foregroundColor(Theme.muted).padding(.vertical, 6)
+                        .font(.hl(13)).foregroundColor(Theme.muted).padding(.vertical, 6).id("bottom")
                 }
                 .modifier(Arrive(p: open, lag: 1)).transition(.tiles)
             }

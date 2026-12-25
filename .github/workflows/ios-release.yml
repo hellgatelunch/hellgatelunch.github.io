@@ -1,0 +1,36 @@
+# Gets a new App Store version ready from store-kit/ (words and screenshots) with a build already on TestFlight:
+#   gh workflow run ios-release.yml -f version=1.1 -f build=8
+# It only goes to Apple for review with  -f submit=yes  (once approved, it's public).
+name: iOS App Store version
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, like 1.1
+        required: true
+      build:
+        description: Build number (empty = don't change it)
+        default: ''
+      submit:
+        description: Send it to Apple for review? Type yes
+        default: 'no'
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: pip install --quiet pyjwt cryptography
+      - run: python tools/ios/asc_release.py
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build }}
+          SUBMIT: ${{ inputs.submit }}

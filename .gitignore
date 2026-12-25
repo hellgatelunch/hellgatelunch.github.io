@@ -4,3 +4,4 @@ test/out/
 tools/store-raw/android/
 __pycache__/
 design-previews/
+tools/ios/uitest/*.xcodeproj/

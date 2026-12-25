@@ -58,9 +58,9 @@ jobs:
               xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
             }
             shot today light
-            shot week light -HLScrollTo week
-            shot reminder light -HLScrollTo reminder
-            shot plan light -HLScrollTo calendar
+            shot week light -HLScreen week
+            shot month light -HLScreen month
+            shot reminder light -HLScrollTo bottom
             shot dark dark
             # The splash screen: hold the app before its first screen.
             xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
