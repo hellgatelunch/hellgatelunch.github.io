@@ -110,7 +110,9 @@ struct ContentView: View {
         let d = UserDefaults.standard
         guard d.string(forKey: "HLScreen") != nil || d.string(forKey: "HLScrollTo") != nil else { return }
         for _ in 0..<60 where m.menu == nil { try? await Task.sleep(nanoseconds: 250_000_000) }
-        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        // "-HLDelay 1.2": switch that long after the menu is there, even in the middle of the opening.
+        let wait = d.object(forKey: "HLDelay") == nil ? 2.5 : d.double(forKey: "HLDelay")
+        try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
         if let s = d.string(forKey: "HLScreen").flatMap(Nav.Screen.init), s != .day { nav.show(s) }
         if let id = d.string(forKey: "HLScrollTo") { proxy.scrollTo(id, anchor: .bottom) }
         #endif

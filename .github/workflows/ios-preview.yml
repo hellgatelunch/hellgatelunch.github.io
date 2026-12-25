@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || '["pictures","taps-1","taps-2"]') }}
+        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || '["pictures","taps-1","taps-2","race"]') }}
     runs-on: macos-latest
     timeout-minutes: 50
     permissions:
@@ -90,7 +90,7 @@ jobs:
           xcrun simctl io "$UDID" recordVideo --codec h264 --force "$OUT/opening.mp4" & REC=$!
           sleep 4
           xcrun simctl launch "$UDID" "$BID" $ON -hl-plan "$PLAN"
-          sleep 8
+          sleep 22
           kill -INT $REC; wait $REC || true
           for look in light dark; do
             shot 1-day-$look $look $ON -hl-plan "$PLAN"
@@ -114,6 +114,7 @@ jobs:
           brew install --quiet xcodegen
           case "$PART" in
             taps-1) ONLY="test1Day test2Picks test3Glance test4Week";;
+            race) ONLY="test9RaceA test9RaceB";;
             *) ONLY="test5Month test6Below test7DaysOff test8BigText";;
           esac
           ARGS=""; for t in $ONLY; do ARGS="$ARGS -only-testing:HLCheck/HLCheck/$t"; done
@@ -129,7 +130,7 @@ jobs:
           for t in json.load(open(os.path.join(d, "manifest.json"))):
               for a in t["attachments"]:
                   n = a["suggestedHumanReadableName"].rsplit("_", 2)[0]
-                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big"):
+                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big", "race"):
                       shutil.copy(os.path.join(d, a["exportedFileName"]), f"preview/steps/{n}.png")
           PY
           exit $CODE

@@ -27,6 +27,11 @@ final class HLCheck: XCTestCase {
         add(a)
     }
     private func expect(_ s: String, _ why: String) { XCTAssertTrue(text(s).waitForExistence(timeout: 3), "\(why): expected \(s)") }
+    /// The day named in the date tile (the small days in Week At A Glance and the month are buttons, not text).
+    private func expectDate(_ s: String, _ why: String) {
+        let t = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", s, XCUIElement.ElementType.button.rawValue)).firstMatch
+        XCTAssertTrue(t.waitForExistence(timeout: 3), "\(why): expected \(s) in the date tile")
+    }
 
     func test1Day() {
         open()
@@ -65,11 +70,11 @@ final class HLCheck: XCTestCase {
         open()
         let glance = app.staticTexts["Week At A Glance"]
         XCTAssertTrue(glance.exists, "Week At A Glance is on the page")
-        if !button("Friday, December 11").isHittable { at(0.5, 0.7).press(forDuration: 0.02, thenDragTo: at(0.5, 0.45)); sleep(1) }
-        button("Friday, December 11").tap(); usleep(900_000); expect("Friday, Dec 11", "a tap in Week At A Glance")
-        let y = Double(button("Friday, December 11").frame.midY / app.windows.firstMatch.frame.height)
-        swipe(y); expect("Friday, Dec 18", "a swipe on Week At A Glance is a whole week"); snap("glance-1-next-week")
-        swipe(y); swipe(y); expect("Friday, Jan", "two weeks on"); snap("glance-2-january")
+        if !button("Friday, Dec 11").isHittable { at(0.5, 0.7).press(forDuration: 0.02, thenDragTo: at(0.5, 0.45)); sleep(1) }
+        button("Friday, Dec 11").tap(); usleep(900_000); expectDate("Friday, Dec 11", "a tap in Week At A Glance")
+        let y = Double(button("Friday, Dec 11").frame.midY / app.windows.firstMatch.frame.height)
+        swipe(y); expectDate("Friday, Dec 18", "a swipe on Week At A Glance is a whole week"); snap("glance-1-next-week")
+        swipe(y); swipe(y); expectDate("January, 2027", "past the last menu"); snap("glance-2-january")
     }
 
     func test4Week() {
@@ -85,12 +90,12 @@ final class HLCheck: XCTestCase {
     func test5Month() {
         open(["-hl-plan", "{\"2026-12-07\"=school;\"2026-12-08\"=home;\"2026-12-09\"=school;}"])
         app.buttons["Month"].tap(); sleep(1); expect("December, 2026", "Month"); snap("month-1")
-        button("Tuesday, December 15").tap(); usleep(900_000); XCTAssertTrue(button("Tuesday, December 15").isSelected, "a day in the month"); snap("month-2-tapped")
-        button("Friday, December 25").tap(); usleep(900_000); snap("month-3-day-off")
+        button("Tuesday, Dec 15").tap(); usleep(900_000); XCTAssertTrue(button("Tuesday, Dec 15").isSelected, "a day in the month"); snap("month-2-tapped")
+        button("Friday, Dec 25").tap(); usleep(900_000); snap("month-3-day-off")
         swipe(0.4, back: true); expect("November, 2026", "a swipe in the month"); snap("month-4-november")
         swipe(0.4); expect("December, 2026", "and back")
-        button("Tuesday, December 15").tap(); usleep(900_000)
-        text("Tue Dec 15").tap(); sleep(1); expect("Tuesday, Dec 15", "a tap on the menu opens the day"); snap("month-5-opened")
+        button("Tuesday, Dec 15").tap(); usleep(900_000)
+        text("Tue Dec 15").tap(); sleep(1); expectDate("Tuesday, Dec 15", "a tap on the menu opens the day"); snap("month-5-opened")
     }
 
     func test6Below() {
@@ -118,4 +123,19 @@ final class HLCheck: XCTestCase {
         app.buttons["Week"].tap(); sleep(1); snap("big-2-week")
         app.buttons["Month"].tap(); sleep(1); snap("big-3-month")
     }
+
+    /// Changing screens at any moment of the opening must never leave half of the old one behind.
+    private func race(_ delays: [Double]) {
+        var stuck: [Double] = []
+        for d in delays {
+            app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}", "-HLScreen", "week", "-HLDelay", String(d)]
+            app.launch()
+            let week = text("This week").waitForExistence(timeout: 12)
+            usleep(1_300_000)
+            if !week || app.staticTexts["Week At A Glance"].exists || !text("Mon, 7").exists { stuck.append(d); snap("race-stuck-\(Int(d * 100))") }
+        }
+        XCTAssertEqual(stuck, [], "stuck after these delays")
+    }
+    func test9RaceA() { race(stride(from: 0.0, to: 1.4, by: 0.1).map { $0 }) }
+    func test9RaceB() { race([1.4, 1.45, 1.5, 1.52, 1.54, 1.56, 1.58, 1.6, 1.65, 1.7, 1.8, 1.9, 2.0, 2.3]) }
 }
