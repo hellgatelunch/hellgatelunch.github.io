@@ -327,32 +327,102 @@ extension View {
 // MARK: - The opening
 
 /// The full-screen green logo gets smaller and lands in its own tile. It never turns.
-struct Opening: View, Animatable {
-    var p: CGFloat
+/// Core Animation moves it, outside the app: however busy the app is at that moment (it is just getting going),
+/// the logo can't stop or skip.
+struct Opening: UIViewRepresentable {
+    let p: CGFloat          // 0 = the whole screen, 1 = in its tile (it springs there by itself)
     let tile: CGRect        // the logo's tile, on the screen
     let logo: CGFloat       // how wide the logo is in it
 
-    var animatableData: CGFloat { get { p } set { p = newValue } }
-    private let big: CGFloat = 250                 // the launch screen's logo, so the first frame matches
-    private let shape: CGFloat = 448 / 774
+    func makeUIView(context: Context) -> Cover { Cover() }
+    func updateUIView(_ v: Cover, context: Context) { v.show(p, tile, logo) }
 
-    var body: some View {
-        GeometryReader { g in
-            let W = g.size.width, H = g.size.height
-            let mix = { (a: CGFloat, b: CGFloat) in a + (b - a) * p }
-            let w = mix(big, logo)
-            ZStack(alignment: .topLeading) {
-                RoundedRectangle(cornerRadius: 26 * clamp(p), style: .continuous).fill(Theme.green)
-                    .frame(width: max(1, mix(W, tile.width)), height: max(1, mix(H, tile.height)))
-                    .offset(x: mix(0, tile.minX), y: mix(0, tile.minY))
-                Image("HawksLogo").resizable().interpolation(.high)
-                    .frame(width: w, height: w * shape)
-                    .offset(x: mix((W - big) / 2, tile.midX - logo / 2), y: mix((H - big * shape) / 2, tile.midY - logo * shape / 2))
-            }
+    final class Cover: UIView {
+        private static let big = CGSize(width: 250, height: 250 * 448 / 774)     // the launch screen's logo, so the first frame matches
+        private static let p3 = CGColorSpace(name: CGColorSpace.displayP3)!
+        /// For the simulator pictures only: "-HLSlow 8" makes the opening take eight times as long.
+        static var slow: Double {
+            #if DEBUG
+            return max(1, UserDefaults.standard.double(forKey: "HLSlow"))
+            #else
+            return 1
+            #endif
         }
-        .contentShape(Rectangle())     // no taps on what's still hidden behind it
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
+        private let green = CALayer(), bird = CALayer(), bright = CALayer()
+        private let after = UIColor(Theme.green).cgColor.converted(to: p3, intent: .defaultIntent, options: nil) ?? UIColor(Theme.green).cgColor
+        private var before: CGColor
+        private var p: CGFloat = 0, tile = CGRect.zero, logo: CGFloat = 250, moving = false
+
+        init() {
+            before = after
+            super.init(frame: .zero)
+            let picture = UIImage(named: "LaunchLogo")?.cgImage
+            bird.contents = picture
+            bird.bounds.size = Self.big
+            bird.minificationFilter = .trilinear
+            // Since iOS 18 the phone shows the launch picture too bright: it takes our colors for Display P3 ones.
+            // The app starts out just as bright and gets to the real green while the logo moves, so nothing jumps.
+            if #available(iOS 18, *) {
+                before = CGColor(colorSpace: Self.p3, components: [0x29 / 255, 0x61 / 255, 0x0B / 255, 1]) ?? after
+                bright.contents = picture?.copy(colorSpace: Self.p3)
+                bright.frame = bird.bounds
+                bright.minificationFilter = .trilinear
+                bird.addSublayer(bright)
+            }
+            green.cornerCurve = .continuous
+            layer.addSublayer(green)
+            layer.addSublayer(bird)
+            accessibilityElementsHidden = true      // and it keeps taps off what's still hidden behind it
+        }
+        required init?(coder: NSCoder) { nil }
+
+        func show(_ p: CGFloat, _ tile: CGRect, _ logo: CGFloat) {
+            guard !moving else { return }
+            let go = p == 1 && self.p == 0 && window != nil && bounds.width > 0
+            (self.p, self.tile, self.logo) = (p, tile, logo)
+            guard go else { return place() }
+            moving = true
+            layer.speed = Float(1 / Self.slow)
+            let was = (green.bounds, green.position, green.cornerRadius, bird.position, bird.transform)
+            place()
+            spring(green, "bounds", from: was.0)
+            spring(green, "position", from: was.1)
+            spring(green, "cornerRadius", from: was.2)
+            spring(green, "backgroundColor", from: before)
+            spring(bird, "position", from: was.3)
+            spring(bird, "transform", from: NSValue(caTransform3D: was.4))
+            spring(bright, "opacity", from: 1)
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            if !moving { place() }
+        }
+
+        private func place() {
+            let t = convert(tile, from: nil), W = bounds.width, H = bounds.height, p = self.p
+            func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * p }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            green.frame = CGRect(x: mix(0, t.minX), y: mix(0, t.minY), width: mix(W, t.width), height: mix(H, t.height))
+            green.cornerRadius = 26 * p
+            green.backgroundColor = p == 0 ? before : after
+            bird.position = CGPoint(x: mix(W / 2, t.midX), y: mix(H / 2, t.midY))
+            let k = mix(1, logo / Self.big.width)
+            bird.transform = CATransform3DMakeScale(k, k, 1)
+            bright.opacity = p == 0 ? 1 : 0
+            CATransaction.commit()
+        }
+
+        /// The same spring as the tiles that come up around it.
+        private func spring(_ l: CALayer, _ key: String, from: Any) {
+            let a = CASpringAnimation(keyPath: key)
+            a.mass = 1; a.stiffness = 74; a.damping = 17.2
+            a.fromValue = from
+            a.toValue = l.value(forKeyPath: key)
+            a.duration = 1.25
+            l.add(a, forKey: key)
+        }
     }
 }
 
@@ -363,6 +433,7 @@ struct Arrive: ViewModifier, Animatable {
     var animatableData: CGFloat { get { p } set { p = newValue } }
     func body(content: Content) -> some View {
         let u = p >= 1 ? 1 : ease((clamp(p) - 0.1 - 0.34 * lag) / 0.4)
-        return content.opacity(Double(u)).offset(y: (1 - u) * 16)
+        // Never quite zero: tiles that are only just there are already drawn when the logo starts to move.
+        return content.opacity(max(0.015, Double(u))).offset(y: (1 - u) * 16)
     }
 }

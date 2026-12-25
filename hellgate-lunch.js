@@ -11,8 +11,6 @@ const SWITCH_HOUR = 14; // after 2 PM, show the next school day
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const MON_LONG = ["January", "February", "March", "April", "May", "June", "July",
-  "August", "September", "October", "November", "December"];
 // In the order they're served. Colors match the website (light, dark).
 const MEALS = [
   { id: "breakfast", label: "BREAKFAST", color: ["#7A5E00", "#F2CC3D"] },
@@ -85,7 +83,7 @@ function pick(menu, now) {
 
 // One meal as text for the widget: { main, sides } or { note }.
 function mealText(l, id, day) {
-  if (!l) return { note: id === "break" ? "Not on the menu" : `${MON_LONG[day.getMonth()]} menu not posted` };
+  if (!l) return { note: id === "break" ? "Not on the menu" : "Menu not posted" };
   if (l.off) return { note: l.off };
   if (l.pic) return { note: "See the menu" };
   return { main: l.items[0], sides: l.items.slice(1).join(" · ") };
@@ -151,7 +149,7 @@ function buildWidget(menu, now, meals, family) {
     const t = body.addText("Can't reach the menu. Check your connection.");
     t.font = Font.semiboldSystemFont(13); t.textColor = C.muted;
   } else if (!p.ok) {
-    const t = body.addText(`${MON_LONG[p.day.getMonth()]} menu not posted yet`);
+    const t = body.addText("Menu not posted");
     t.font = Font.boldSystemFont(15); t.textColor = C.ink; t.lineLimit = 3;
   } else {
     const shown = MEALS.filter(m => meals.includes(m.id));

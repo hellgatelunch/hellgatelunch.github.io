@@ -116,6 +116,9 @@ final class HLCheck: XCTestCase {
         let chip = app.buttons["Show Breakfast @ Break"]
         XCTAssertTrue(app.links["Privacy"].isHittable || app.buttons["Privacy"].isHittable, "the page scrolls to its end")
         XCTAssertTrue(chip.isHittable, "Meals to show")
+        let bell = app.switches["Evening reminder"]
+        XCTAssertTrue(bell.exists && bell.frame.minY > chip.frame.maxY && bell.frame.minX > app.windows.firstMatch.frame.midX, "the reminder is one long tile under Meals to show")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thu, Dec 10'")).firstMatch.exists, "no tile for the next day")
         chip.tap(); usleep(900_000)
         app.swipeDown(); app.swipeDown(); sleep(1); snap("below-3-no-break")
         app.swipeUp(); app.swipeUp(); sleep(1); chip.tap(); usleep(600_000)
@@ -123,7 +126,7 @@ final class HLCheck: XCTestCase {
 
     func test7DaysOff() {
         app.launchArguments = ["-HLNow", "2026-12-24-09", "-hl-likes-hint", "NO", "-hl-likes", "()", "-hl-plan", "{}"]
-        app.launch(); sleep(8); snap("off-1-break")
+        app.launch(); sleep(8); expect("Menu not posted", "January"); snap("off-1-break")
         app.buttons["Week"].tap(); sleep(1); snap("off-2-week")
         app.buttons["Month"].tap(); sleep(1); snap("off-3-month")
     }
@@ -148,5 +151,5 @@ final class HLCheck: XCTestCase {
         XCTAssertEqual(stuck, [], "stuck after these delays")
     }
     func test9RaceA() { race(stride(from: 0.0, to: 1.4, by: 0.1).map { $0 }) }
-    func test9RaceB() { race([1.4, 1.45, 1.5, 1.52, 1.54, 1.56, 1.58, 1.6, 1.65, 1.7, 1.8, 1.9, 2.0, 2.3]) }
+    func test9RaceB() { race([1.4, 1.5, 1.6, 1.7, 1.75, 1.8, 1.83, 1.86, 1.89, 1.92, 1.95, 2.0, 2.1, 2.3]) }
 }

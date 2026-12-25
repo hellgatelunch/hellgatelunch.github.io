@@ -388,7 +388,7 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
 
   await testAsync("December not posted yet", async () => {
     const f = await runWidget({ now: new Date(2026, 10, 30, 15), param: "", family: "small" });
-    assert.deepEqual(f.texts.map(x => x.text), ["NEXT SCHOOL DAY", "December menu not posted yet"]);
+    assert.deepEqual(f.texts.map(x => x.text), ["NEXT SCHOOL DAY", "Menu not posted"]);
   });
 
   await testAsync("run in the Scriptable app: shows a preview", async () => {
@@ -789,7 +789,7 @@ test("every iPhone icon is the website's drawing, character for character", () =
     school: app.match(/var SCHOOL = '([^']*)'/)[1],
     home: app.match(/var HOME = '([^']*)'/)[1],
     heart: app.match(/var HEART = '([^']*)'/)[1],
-    bell: html.match(/class="reminder-icon" aria-hidden="true"><svg viewBox="0 0 24 24">(.*?)<\/svg>/)[1],
+    bell: html.match(/id="reminder"[^]*?<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">(.*?)<\/svg>/)[1],
   };
   for (const [name, svg] of Object.entries(web)) {
     const m = swift.match(new RegExp(`case \\.${name}: return #"(.*)"#`));

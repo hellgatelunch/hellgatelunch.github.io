@@ -268,7 +268,7 @@ struct LunchMenu {
         let L = serving(.lunch, d), B = serving(.breakfast, d)
         if let off = L?.offText ?? B?.offText, off != "Nothing listed" { return (off, nil) }
         if let n = L?.picture ?? B?.picture, n.note { return (nil, n) }
-        if L == nil && B == nil { return ("\(School.monLong[School.month(d) - 1]) menu not posted yet", nil) }
+        if L == nil && B == nil { return (Self.notPosted, nil) }
         return ("No meals listed", nil)
     }
 
@@ -289,18 +289,16 @@ struct LunchMenu {
     func offText(_ d: Date) -> String { offDay(d).text ?? "See the school's note" }
 
     /// Why a meal has no food to name.
-    static func whyNot(_ id: MealID, _ d: Date, _ s: Serving?) -> String {
+    static func whyNot(_ s: Serving?) -> String {
         switch s {
         case .off(let t)?: return t
         case .unreadable?: return "Couldn't read this menu"
         case .picture?: return "See the school's menu"
-        default: return notPosted(id, d)
+        default: return notPosted
         }
     }
 
-    static func notPosted(_ id: MealID, _ d: Date) -> String {
-        "\(School.monLong[School.month(d) - 1]) \(id == .brk ? "Breakfast @ Break" : id.long.lowercased()) menu not posted yet"
-    }
+    static let notPosted = "Menu not posted"
 
     static func salad(_ wd: Int) -> String {
         let b3 = wd == 1 || wd == 5, b4 = wd != 2

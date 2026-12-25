@@ -180,35 +180,56 @@ window.HawksMotion = (function () {
   }
 
   // The opening: the full-screen green logo gets smaller and lands in its own tile. It never turns.
-  // cover: the green screen that is there from the first paint. Returns a function that ends it at once.
-  function opening(cover, root, wait, done) {
-    const [green, big] = cover.children, tile = root.querySelector('[data-k="lo"]');
+  // The whole path is worked out first and handed to the browser as transforms and opacity, so it stays
+  // smooth even when the phone is busy with something else.
+  // cover: the green screen that is there from the first paint. start: a promise for when to go.
+  // leave: called when the green leaves the edges of the screen. Returns a function that ends it at once.
+  function opening(cover, root, start, leave, done) {
+    const big = cover.querySelector("img"), tile = root.querySelector('[data-k="lo"]'), R = 26;
     const r = e => { const a = e.getBoundingClientRect(); return { x: a.left, y: a.top, w: a.width, h: a.height }; };
     const all = [...root.querySelectorAll("[data-k]")].filter(t => t !== tile);
-    let T, L, B, W, H, rest, far, k, sp = null, timer = 0, over = false;
+    let timer = 0, over = false, moves = [];
+    const left = () => { if (leave) leave(); leave = null; };
     const end = () => {
       if (over) return;
-      over = true; clearTimeout(timer); if (sp) sp.stop();
+      over = true; clearTimeout(timer); moves.forEach(m => m.cancel());
       cover.remove(); tile.style.visibility = "";
-      all.forEach(t => { t.style.opacity = t.style.transform = ""; });
-      done();
+      all.forEach(t => { t.style.opacity = t.style.willChange = ""; });
+      left(); done();
     };
-    const set = p => {
-      const c = clamp(p), px = v => Math.max(0, v).toFixed(2) + "px";
-      green.style.clipPath = "inset(" + [T.y * p, (W - T.x - T.w) * p, (H - T.y - T.h) * p, T.x * p].map(px).join(" ") + " round " + 26 * c + "px)";
-      big.style.transform = "translate(" + mix(0, L.x - B.x, p) + "px," + mix(0, L.y - B.y, p) + "px) scale(" + mix(1, k, p) + ")";
-      rest.forEach(({ t, d }) => { const u = ease((c - 0.1 - 0.34 * d / far) / 0.4); t.style.opacity = u; t.style.transform = u < 1 ? "translateY(" + (1 - u) * 16 + "px)" : ""; });
+    // How far along it is, 60 times a second: a spring that starts gently and settles without a bounce.
+    const path = [0];
+    for (let x = 0, v = 0; 1 - x > 0.0008;) { for (let i = 0; i < 4; i++) { v += ((1 - x) * 74 - v * 17.2) / 240; x += v / 240; } path.push(x); }
+    path.push(1);
+    const go = () => {
+      if (over) return;
+      // Measured at the last moment, once the fonts are in and the page has settled.
+      const T = r(tile), L = r(tile.querySelector(".logo")), B = r(big), W = innerWidth, H = innerHeight, k = L.w / B.w;
+      const run = (e, at) => { const m = e.animate(path.map(at), { duration: (path.length - 1) * 1000 / 60, fill: "both" }); moves.push(m); return m; };
+      const px = (x, y) => "translate(" + x.toFixed(2) + "px," + y.toFixed(2) + "px)";
+      // The green: it starts a corner's size bigger than the screen, so its round corners come in from outside.
+      const box = p => ({ x: mix(-R, T.x, p), y: mix(-R, T.y, p), w: mix(W + 2 * R, T.w, p), h: mix(H + 2 * R, T.h, p) });
+      const piece = (w, h, round, at) => {
+        const e = document.createElement("i");
+        e.style.width = w + "px"; e.style.height = h + "px"; if (round) e.style.borderRadius = "50%";
+        cover.insertBefore(e, big);
+        run(e, p => ({ transform: at(box(p)) }));
+      };
+      cover.classList.add("go"); cover.querySelector("i").remove();
+      piece(T.w - 2 * R, T.h, false, b => px(b.x + R, b.y) + " scale(" + (b.w - 2 * R) / (T.w - 2 * R) + "," + b.h / T.h + ")");
+      piece(T.w, T.h - 2 * R, false, b => px(b.x, b.y + R) + " scale(" + b.w / T.w + "," + (b.h - 2 * R) / (T.h - 2 * R) + ")");
+      [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => piece(2 * R, 2 * R, true, b => px(b.x + i * (b.w - 2 * R), b.y + j * (b.h - 2 * R)) + " scale(1,1)"));
+      const last = run(big, p => ({ transform: px((L.x - B.x) * p, (L.y - B.y) * p) + " scale(" + mix(1, k, p) + ")" }));
+      // The other tiles come up while it lands, the nearest ones first.
+      const rest = all.map(t => { const a = r(t); return { t, d: Math.hypot(a.x + a.w / 2 - T.x - T.w / 2, a.y + a.h / 2 - T.y - T.h / 2) }; });
+      const far = Math.max(1, Math.min(H * 1.2, Math.max(...rest.map(q => q.d))));
+      rest.forEach(({ t, d }) => run(t, p => { const u = ease((p - 0.1 - 0.34 * d / far) / 0.4); return { opacity: u, transform: "translateY(" + ((1 - u) * 16).toFixed(2) + "px)" }; }));
+      timer = setTimeout(left, 130);
+      last.onfinish = end;
     };
     tile.style.visibility = "hidden";
-    all.forEach(t => { t.style.opacity = 0; });
-    timer = setTimeout(() => {
-      // Measured at the last moment, once the fonts are in and the page has settled.
-      T = r(tile); L = r(tile.querySelector(".logo")); B = r(big); W = innerWidth; H = innerHeight; k = L.w / B.w;
-      rest = all.map(t => { const a = r(t); return { t, d: Math.hypot(a.x + a.w / 2 - T.x - T.w / 2, a.y + a.h / 2 - T.y - T.h / 2) }; });
-      far = Math.max(1, Math.min(H * 1.2, Math.max(...rest.map(q => q.d))));
-      cover.classList.add("go");
-      sp = spring({ from: 0, to: 1, k: 74, c: 17.2, on: set, done: end });
-    }, wait);
+    all.forEach(t => { t.style.opacity = 0; t.style.willChange = "transform, opacity"; });
+    start.then(go);
     return end;
   }
 

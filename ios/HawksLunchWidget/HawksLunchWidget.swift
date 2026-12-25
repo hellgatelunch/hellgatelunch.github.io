@@ -104,7 +104,7 @@ struct Shown {
         ok = p.ok
         title = p.ok ? (p.label == "Today" || p.label == "Tomorrow" ? p.label! : "Next school day") : "Next school day"
         date = School.shortLabel(p.day)
-        note = p.ok ? nil : "\(School.monLong[School.month(p.day) - 1]) menu not posted yet"
+        note = p.ok ? nil : LunchMenu.notPosted
         lunch = p.ok ? menu.serving(.lunch, p.day) : nil
         breakfast = p.ok ? menu.serving(.breakfast, p.day) : nil
     }
@@ -115,7 +115,7 @@ struct Shown {
         case .off(let t)?: return (t, "")
         case .picture?: return ("See the menu in the app", "")
         case .unreadable?: return ("See the school's menu", "")
-        case .none: return ("Not posted yet", "")
+        case .none: return (LunchMenu.notPosted, "")
         }
     }
 }

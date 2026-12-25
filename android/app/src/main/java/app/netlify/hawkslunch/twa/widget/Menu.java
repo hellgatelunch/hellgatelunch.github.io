@@ -33,8 +33,7 @@ public final class Menu {
 
     static final String[] DOW = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
     static final String[] MON = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    static final String[] MON_LONG = {"January", "February", "March", "April", "May", "June", "July", "August",
-            "September", "October", "November", "December"};
+    static final String NOT_POSTED = "Menu not posted";
 
     public static ZonedDateTime now() { return ZonedDateTime.now(TZ); }
     static String key(LocalDate d) { return d.toString(); }                       // 2026-12-08
@@ -250,13 +249,13 @@ public final class Menu {
         if (off != null && !off.equals("Nothing listed")) return off;
         if ((l != null && l.kind == Serving.PICTURE && l.note) || (b != null && b.kind == Serving.PICTURE && b.note))
             return "See the school's note in the app";
-        if (l == null && b == null) return MON_LONG[d.getMonthValue() - 1] + " menu not posted yet";
+        if (l == null && b == null) return NOT_POSTED;
         return "No meals listed";
     }
 
     /** What a widget line says for one meal: the main dish, and the sides joined with " · ". */
     public static String[] text(Serving s) {
-        if (s == null) return new String[]{"Not posted yet", ""};
+        if (s == null) return new String[]{NOT_POSTED, ""};
         switch (s.kind) {
             case Serving.ITEMS: {
                 StringBuilder sides = new StringBuilder();

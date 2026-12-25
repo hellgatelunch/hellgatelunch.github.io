@@ -184,7 +184,7 @@ public abstract class MenuWidget extends AppWidgetProvider {
             ok = p.ok;
             title = ok && ("Today".equals(p.label) || "Tomorrow".equals(p.label)) ? p.label : "Next school day";
             date = Menu.shortLabel(p.day);
-            note = ok ? null : Menu.MON_LONG[p.day.getMonthValue() - 1] + " menu not posted yet";
+            note = ok ? null : Menu.NOT_POSTED;
             lunch = ok ? menu.serving(Menu.Meal.LUNCH, p.day) : null;
             breakfast = ok ? menu.serving(Menu.Meal.BREAKFAST, p.day) : null;
         }

@@ -38,18 +38,18 @@
 
     <!-- app.js puts the date, the logo, Day / Week / Month and the menu here -->
 
-    <section id="reminder" class="t mini day-only" data-k="rm" aria-labelledby="reminder-title" hidden>
-      <div class="row">
-        <span class="reminder-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
-        <button id="reminder-go" class="tog" type="button" role="switch" aria-checked="false" aria-labelledby="reminder-title" aria-describedby="reminder-status"></button>
-      </div>
-      <h2 id="reminder-title">Reminder</h2>
-      <p id="reminder-status" class="s" role="status">7:30 PM, school nights</p>
-    </section>
-
-    <section class="t w2 card day-only" data-k="ml" aria-labelledby="meals-title">
+    <section id="meals" class="t w2 card day-only" data-k="ml" aria-labelledby="meals-title">
       <h2 id="meals-title">Meals to show</h2>
       <div id="toggles" class="chips" role="group" aria-labelledby="meals-title"></div>
+    </section>
+
+    <section id="reminder" class="t w2 card rem day-only" data-k="rm" aria-labelledby="reminder-title" hidden>
+      <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <div>
+        <h2 id="reminder-title">Reminder</h2>
+        <p id="reminder-status" role="status">7:30 PM, school nights</p>
+      </div>
+      <button id="reminder-go" class="tog" type="button" role="switch" aria-checked="false" aria-labelledby="reminder-title" aria-describedby="reminder-status"></button>
     </section>
 
     <section class="t w2 card day-only" data-k="cl" aria-labelledby="cal-title">

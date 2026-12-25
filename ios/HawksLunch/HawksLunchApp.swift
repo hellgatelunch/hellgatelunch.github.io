@@ -55,6 +55,7 @@ final class AppModel: ObservableObject {
 
     private let defaults = UserDefaults.standard
     private var lastFetch: Date?
+    var opening = true                               // the logo is still on its way to its tile
 
     init() {
         let d = UserDefaults.standard
@@ -76,7 +77,10 @@ final class AppModel: ObservableObject {
         loading = true
         now = School.now()
         do {
-            menu = try await MenuLoader.fetch()
+            let fresh = try await MenuLoader.fetch()
+            // Every tile is drawn again for a new menu, so that waits until the logo has landed.
+            for _ in 0..<80 where opening && menu != nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+            menu = fresh
             loadFailed = false
             lastFetch = Date()
         } catch {
@@ -91,7 +95,7 @@ final class AppModel: ObservableObject {
     func refreshIfStale() async {
         let n = School.now()
         if School.key(n.day) != School.key(now.day) || n.hour != now.hour { now = n }
-        if lastFetch.map({ Date().timeIntervalSince($0) > 30 * 60 }) ?? true { await refresh() }
+        if !loading && lastFetch.map({ Date().timeIntervalSince($0) > 30 * 60 }) ?? true { await refresh() }
     }
 
     // MARK: Favorites and School/Home

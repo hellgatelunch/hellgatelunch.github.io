@@ -34,7 +34,7 @@ struct ContentView: View {
                 .task { await stage(proxy) }
             }
             .onAppear { nav.width = width }
-            .overlay { if covered { Opening(p: open, tile: logoFrame, logo: logoWidth(half)) } }
+            .overlay { if covered { Opening(p: open, tile: logoFrame, logo: logoWidth(half)).ignoresSafeArea().accessibilityHidden(true) } }
         }
         // A solid band behind the status bar, so the clock and battery never sit on top of scrolled content.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.bg.opacity(covered ? 0 : 1)) }
@@ -42,7 +42,7 @@ struct ContentView: View {
         .environmentObject(nav)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .tint(Theme.greenLine)
-        .onPreferenceChange(LogoFrame.self) { logoFrame = $0 }
+        .onPreferenceChange(LogoFrame.self) { if covered { logoFrame = $0 } }
         .onReceive(m.$menu.combineLatest(m.$now).receive(on: DispatchQueue.main)) { menu, now in
             guard let menu else { return }
             // A new day (or 2 PM) starts over on the day shown first; a fresh copy of the menu doesn't.
@@ -83,12 +83,17 @@ struct ContentView: View {
         // For the simulator pictures: "-HLOpenAt 0.4" holds the opening there.
         if let at = UserDefaults.standard.string(forKey: "HLOpenAt").flatMap(Double.init) { open = at; return }
         #endif
-        if calm || staged("HLStill") { open = 1; covered = false; return }
-        try? await Task.sleep(nanoseconds: 350_000_000)
-        withAnimation(.interpolatingSpring(mass: 1, stiffness: 74, damping: 17.2)) { open = 1 }
-        try? await Task.sleep(nanoseconds: 1_150_000_000)
-        covered = false
+        if calm || staged("HLStill") { open = 1; return landed() }
+        // The phone is still fading its own launch picture out on top of this one. Nothing moves until that's
+        // over, or there would be two logos for a moment.
+        while UIApplication.shared.applicationState != .active && Date().timeIntervalSince(t) < 4 { try? await Task.sleep(nanoseconds: 50_000_000) }
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        let slow = Opening.Cover.slow
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 74, damping: 17.2).speed(1 / slow)) { open = 1 }
+        try? await Task.sleep(nanoseconds: UInt64(1_250_000_000 * slow))
+        landed()
     }
+    private func landed() { covered = false; m.opening = false }
 
     private func staged(_ key: String) -> Bool {
         #if DEBUG
@@ -201,7 +206,7 @@ extension AppModel {
         let id = order.first { shows($0) && ($0 != .brk || menu.serving(.brk, d) != nil) } ?? .lunch
         let s = menu.serving(id, d)
         if let food = s?.main { return Lead(main: food, sides: s?.sides ?? [], off: false) }
-        return Lead(main: LunchMenu.whyNot(id, d, s), sides: [], off: false)
+        return Lead(main: LunchMenu.whyNot(s), sides: [], off: false)
     }
     /// A lunch to pick School or Home for.
     func lunchReal(_ menu: LunchMenu, _ d: Date) -> Bool {
@@ -417,13 +422,8 @@ struct MenuTiles: View {
                 VStack(spacing: 10) {
                     if !m.hintDone && m.likes.isEmpty { HintTile() }
                     GlanceTile(menu: menu, width: width)
-                    HStack(spacing: 10) {
-                        if nav.step(d, 1, .day) != d { NextTile(menu: menu, width: (width - 10) / 2) }
-                        ReminderTile()
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                    .id("reminder")
                     MealsTile()
+                    ReminderTile().id("reminder")
                     CalendarTile()
                     Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
                         .font(.hl(13)).foregroundColor(Theme.muted).padding(.vertical, 6).id("bottom")
@@ -460,7 +460,7 @@ struct NoFood: View {
             PictureView(picture: p, alt: "\(meal.long) for \(School.longLabel(day)), from the school's menu", color: color)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                Text(LunchMenu.whyNot(meal, day, serving)).font(.hl(size, .bold))
+                Text(LunchMenu.whyNot(serving)).font(.hl(size, .bold))
                 if case .unreadable(let src?)? = serving { Link("Open the school's menu", destination: src).font(.hl(14, .bold)).underline() }
             }
             .foregroundColor(color)
@@ -971,50 +971,25 @@ struct HintTile: View {
     }
 }
 
-/// Tomorrow's lunch (or the next weekday's), one tap away.
-struct NextTile: View {
-    @EnvironmentObject var m: AppModel
-    @EnvironmentObject var nav: Nav
-    let menu: LunchMenu
-    let width: CGFloat
-    var body: some View {
-        Button { if nav.tapOK { nav.advance(1); nav.scrollUp() } } label: {
-            Slide { pane in
-                let d = nav.step(pane.day, 1, .day)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(d3(d) + ", " + date(d)).font(.hl(16, .bold)).foregroundColor(Theme.ink).line(pane, 0, width: width)
-                    Text(breakable(m.lead(menu, d).main)).font(.hl(14.5)).foregroundColor(Theme.muted).multilineTextAlignment(.leading).line(pane, 1, width: width)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .frame(maxHeight: .infinity, alignment: .top)
-            .tile()
-        }
-        .buttonStyle(.plain)
-    }
-}
-
 struct ReminderTile: View {
     @EnvironmentObject var m: AppModel
     @State private var asking = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                GlyphView(.bell, size: 24).foregroundColor(Theme.ink).padding(.leading, -2)
-                Spacer(minLength: 4)
-                Toggle("Evening reminder", isOn: Binding(get: { m.reminderOn || asking }, set: { on in
-                    asking = on
-                    Task { if on { await m.turnReminderOn() } else { await m.turnReminderOff() }; asking = false }
-                }))
-                .labelsHidden()
-                .tint(Theme.greenLine)
+        HStack(spacing: 12) {
+            GlyphView(.bell, size: 24).foregroundColor(Theme.ink).padding(.leading, -2)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Reminder").font(.hl(16, .bold)).foregroundColor(Theme.ink)
+                Text(m.reminderNote ?? "7:30 PM, school nights").font(.hl(13.5)).foregroundColor(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(.bottom, 6)
-            Text("Reminder").font(.hl(16, .bold)).foregroundColor(Theme.ink)
-            Text(m.reminderNote ?? "7:30 PM, school nights").font(.hl(14.5)).foregroundColor(Theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Toggle("Evening reminder", isOn: Binding(get: { m.reminderOn || asking }, set: { on in
+                asking = on
+                Task { if on { await m.turnReminderOn() } else { await m.turnReminderOff() }; asking = false }
+            }))
+            .labelsHidden()
+            .tint(Theme.greenLine)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
         .tile()
     }
 }

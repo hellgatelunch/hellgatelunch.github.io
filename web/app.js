@@ -196,7 +196,7 @@
   }
 
   function mealName(id) { return id === "lunch" ? "Lunch" : id === "breakfast" ? "Breakfast" : "Breakfast @ Break"; }
-  function notPosted(id, d) { return MONL[d.getMonth()] + " " + (id === "break" ? "Breakfast @ Break" : mealName(id).toLowerCase()) + " menu not posted yet"; }
+  var NOT_POSTED = "Menu not posted";
 
   // ---------- the screens: Day, Week and Month ----------
   // Every tile has a name (data-k), so motion.js can move it from one picture to the next.
@@ -218,21 +218,21 @@
   function where(k) { return lunchReal(k) ? planFor(D(k)) || "" : ""; } // "school", "home" or ""
   function says(k) { var w = where(k); return dow(k) + ", " + short(k) + (w ? ", " + (w === "school" ? "School" : "Home") + " lunch" : ""); }
 
-  // A day off in one line: "Winter break", "No meals listed", "January menu not posted yet".
+  // A day off in one line: "Winter break", "No meals listed", "Menu not posted".
   function offText(d) {
     var L = mealFor("lunch", d), B = mealFor("breakfast", d), off = (L && L.off) || (B && B.off);
     if (off && off !== "Nothing listed") return off;
     if (offNote(d)) return "See the school's note";
-    return !L && !B ? MONL[d.getMonth()] + " menu not posted yet" : "No meals listed";
+    return !L && !B ? NOT_POSTED : "No meals listed";
   }
   function offNote(d) { var L = mealFor("lunch", d), B = mealFor("breakfast", d); return (L && L.pic && L.pic.note && L.pic) || (B && B.pic && B.pic.note && B.pic) || null; }
   // Why a meal has no food to name.
-  function whyNot(id, d, l) { return !l ? notPosted(id, d) : l.off ? l.off : l.unreadable ? "Couldn't read this menu" : "See the school's menu"; }
+  function whyNot(l) { return !l ? NOT_POSTED : l.off ? l.off : l.unreadable ? "Couldn't read this menu" : "See the school's menu"; }
   // The one meal to name for a day in the week and the month: lunch, or the next one when lunch is turned off.
   function lead(d) {
     if (!schoolDay(d)) return { off: true, main: offText(d), sides: [] };
     var id = ["lunch", "breakfast", "break"].filter(function (x) { return show[x] && (x !== "break" || mealFor(x, d)); })[0] || "lunch", l = mealFor(id, d);
-    return l && l.items ? { main: l.items[0], sides: l.items.slice(1) } : { main: whyNot(id, d, l), sides: [] };
+    return l && l.items ? { main: l.items[0], sides: l.items.slice(1) } : { main: whyNot(l), sides: [] };
   }
 
   function lab(m) { return '<h2 class="lab i' + m.c + '">' + icon(m.id) + "<span>" + m.short + "</span></h2>"; }
@@ -279,7 +279,7 @@
     if (l && l.items) return '<p class="n">' + brk(l.items[0]) + '</p><div class="sds">' + sides(l.items, two);
     if (l && l.pic) return pic(l.pic, mealName(m.id) + " for " + DOW[d.getDay()] + ", " + MONL[d.getMonth()] + " " + d.getDate() + ", from the school's menu", 0.95) + '<div class="sds">';
     var src = l && l.unreadable && schoolUrl(l.unreadable.source);
-    return '<p class="say">' + esc(whyNot(m.id, d, l)) + (src ? '. <a href="' + esc(src) + '" rel="noopener">Open the school&#39;s menu</a>' : "") + '</p><div class="sds">';
+    return '<p class="say">' + esc(whyNot(l)) + (src ? '. <a href="' + esc(src) + '" rel="noopener">Open the school&#39;s menu</a>' : "") + '</p><div class="sds">';
   }
   function mealTile(m, k, full) {
     var d = D(k), l = mealFor(m.id, d), lunch = m.id === "lunch", ok = real(l);
@@ -307,12 +307,6 @@
   function glance() {
     var a = weekOf(s.day);
     return '<section class="t gw w2" data-k="gw" data-still="' + a[0] + '"><h2 class="h">Week At A Glance</h2><div class="five">' + a.map(function (x) { return cell(x); }).join("") + "</div></section>";
-  }
-  function nextTile() {
-    var x = step(s.day, 1, "day"), y;
-    if (x === s.day) return "";
-    y = lead(D(x));
-    return '<button type="button" class="t mini" data-k="nx" data-day="' + x + '" data-top><b>' + d3(x) + ", " + short(x) + '</b><span class="s">' + brk(y.main) + "</span></button>";
   }
   function hint() {
     return store("hl-likes-hint") === "1" || Object.keys(likes).length ? "" : '<div class="t hint w2" data-k="ht"><p>Swipe to see another day. Tap the heart on foods your kid loves, and pick School or Home for each lunch.</p><button type="button" class="btn btn-quiet" data-hint>Got it</button></div>';
@@ -343,18 +337,18 @@
       + (y.sides.length ? '<p class="s">' + esc(y.sides.join(" · ")) + "</p>" : "") + "</div>" + (lunchReal(x) ? pair(x, "s" + j) : "") + "</section>";
   }
 
-  // Puts the tiles on the page, before the ones that stay (reminder, meals, calendar).
+  // Puts the tiles on the page, before the ones that stay (meals to show, reminder, calendar).
   function put(html) {
     var g = $("g"), t = document.createElement("template");
     Array.prototype.slice.call(g.children).forEach(function (e) { if (e.hasAttribute("data-live")) e.remove(); });
     t.innerHTML = html;
     Array.prototype.forEach.call(t.content.children, function (e) { e.setAttribute("data-live", ""); });
-    g.insertBefore(t.content, $("reminder"));
+    g.insertBefore(t.content, $("meals"));
     level();
   }
   function draw() {
-    $("g").className = "g v-" + s.view + ($("g").classList.contains("solo") ? " solo" : "");
-    put(dateTile() + logoTile() + viewTile() + (s.view === "week" ? weekOf(s.day).map(weekRow).join("") : s.view === "month" ? monthTiles() : meals(s.day) + hint() + glance() + nextTile()));
+    $("g").className = "g v-" + s.view;
+    put(dateTile() + logoTile() + viewTile() + (s.view === "week" ? weekOf(s.day).map(weekRow).join("") : s.view === "month" ? monthTiles() : meals(s.day) + hint() + glance()));
   }
   // Breakfast and break start their sides on the same line, whichever name is longer.
   function level() {
@@ -521,7 +515,7 @@
     }
     if (a("view")) return setView(a("view"));
     if (b.hasAttribute("data-home")) return s.view === "day" ? goHome() : setView("day", key(picked.day));
-    if (a("day")) return go(a("day"), b.hasAttribute("data-top"));
+    if (a("day")) return go(a("day"));
     if (a("open")) return setView("day", a("open"));
     if (a("go")) { arrows(true); return go(step(s.day, +a("go"))); }
     if (b.hasAttribute("data-ars")) return arrows(!arrowsOn);
@@ -565,17 +559,26 @@
     if (!f || !f.load) return Promise.resolve();
     return Promise.race([Promise.all([500, 700, 900].map(function (w) { return f.load(w + " 20px Roboto"); })), new Promise(function (r) { setTimeout(r, 1500); })]).then(level, level);
   }
+  // When the big logo was first really on the screen (the picture is in, and two frames have gone by).
+  var logoSeen = (function () {
+    var i = document.querySelector("#intro img"), frame = window.requestAnimationFrame;
+    return (i && i.decode ? i.decode() : Promise.resolve()).catch(function () {}).then(function () {
+      return new Promise(function (r) { frame(function () { frame(function () { r(performance.now()); }); }); });
+    });
+  })();
   function play() {
     var cover = $("intro");
     if (!cover) return;
-    var over = function () {
-      closeOpening = null;
-      Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = m.getAttribute("data-then"); }); // the phone's bars match the page again
-    };
+    // The phone's bars match the page again, as soon as the green leaves the edges.
+    var bars = function () { Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = m.getAttribute("data-then"); }); };
     var nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
-    if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); return over(); }
+    if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); return bars(); }
     window.scrollTo(0, 0);
-    closeOpening = HM.opening(cover, $("app"), Math.max(150, 750 - performance.now()), over);
+    // In the app, the phone's own green screen is still fading out on top of this one (0.3 seconds from the first
+    // picture). Nothing moves until that's over, or there would be two logos for a moment.
+    var app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (app ? 600 : 250) - performance.now())); }); });
+    closeOpening = HM.opening(cover, $("app"), start, bars, function () { closeOpening = null; });
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   if (LOCAL) window.HL_TEST = { s: s, go: go, view: setView, draw: draw, finish: finish, plan: plan, likes: likes, show: show, range: function () { return [FIRST, LAST]; } };
@@ -711,8 +714,6 @@
     return fetch("api/reminder", { method: method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
       .then(function (r) { if (!r.ok) throw new Error("server " + r.status); });
   }
-  // With a long message, or no reminder at all, the two small tiles go full width.
-  function wide(on) { $("g").classList.toggle("solo", on); }
   // Draws the card for this phone's situation. note: a message to show instead of the usual line.
   function reminderCard(note) {
     var card = $("reminder"), btn = $("reminder-go"), status = $("reminder-status");
@@ -722,7 +723,6 @@
     if (!pushSupported()) {
       // iPhone: notifications only work from the home-screen app.
       card.hidden = !(ios && !standalone && location.protocol === "https:");
-      wide(true);
       btn.hidden = true;
       status.textContent = OLD_ICON
         ? "Hawks icons added before the move to this address can't get reminders on iPhone. Remove the old icon and add Hawks Lunch again (steps at the top), then turn this on from the new icon."
@@ -730,9 +730,7 @@
       return;
     }
     card.hidden = false;
-    wide(false);
     if (Notification.permission === "denied") {
-      wide(true);
       btn.hidden = true;
       status.textContent = note || "Notifications are blocked for Hawks Lunch. Allow them in your phone's settings to get the reminder.";
       return;
