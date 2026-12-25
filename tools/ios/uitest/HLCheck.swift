@@ -144,9 +144,22 @@ final class HLCheck: XCTestCase {
         for d in delays {
             app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}", "-HLScreen", "week", "-HLDelay", String(d)]
             app.launch()
-            let week = text("This week").waitForExistence(timeout: 12)
+            _ = text("This week").waitForExistence(timeout: 12)
             usleep(1_300_000)
-            if !week || !app.buttons["Week"].isSelected || app.staticTexts["Week At A Glance"].exists || !text("Mon, 7").exists { stuck.append(d); snap("race-stuck-\(Int(d * 100))") }
+            // A slow Mac may still be finishing the switch, so look again for a while: what's stuck stays wrong.
+            var wrong = [String]()
+            let t = Date()
+            repeat {
+                wrong = []
+                if !text("This week").exists { wrong.append("no title") }
+                if !app.buttons["Week"].isSelected { wrong.append("Week isn't chosen") }
+                if app.staticTexts["Week At A Glance"].exists { wrong.append("the day is still there") }
+                if !text("Mon, 7").exists { wrong.append("no Monday") }
+                if wrong.isEmpty { break }
+                print("HLCheck.swift: race \(d): \(wrong.joined(separator: ", ")) after \(Date().timeIntervalSince(t)) s")
+                usleep(300_000)
+            } while Date().timeIntervalSince(t) < 5
+            if !wrong.isEmpty { stuck.append(d); snap("race-stuck-\(Int(d * 100))") }
         }
         XCTAssertEqual(stuck, [], "stuck after these delays")
     }
