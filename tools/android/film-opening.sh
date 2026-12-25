@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Films the app's opening. old = main's website and app, web = this branch's website with main's app, new = both from here. See android-opening.yml.
+# Films the app's opening. old = website and app from before, app = only the app new, web = only the website new, new = both. See android-opening.yml.
 ADB="$ANDROID_HOME/platform-tools/adb"; PKG=app.netlify.hawkslunch.twa
 mkdir -p film; exec > >(tee film/run.txt) 2>&1
 "$ADB" root; sleep 3; "$ADB" wait-for-device
@@ -19,6 +19,13 @@ FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-c
 "$ADB" shell settings put global development_settings_enabled 1
 "$ADB" shell cmd uimode night yes
 "$ADB" shell settings put system font_scale "${TEXT:-1.0}"
+if [ "$BARS" = buttons ]; then
+  "$ADB" shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
+  "$ADB" shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall
+  sleep 5
+fi
+"$ADB" shell cmd overlay list | grep -E 'navbar|cutout'
+"$ADB" shell dumpsys window | grep -m6 -E 'InsetsSource.*(statusBars|navigationBars|displayCutout)'
 "$ADB" shell settings put system screen_off_timeout 1800000
 "$ADB" shell input keyevent 82
 "$ADB" install -r "$RUNNER_TEMP/app.apk"
@@ -34,7 +41,7 @@ film() {  # name
   "$ADB" exec-out screencap -p > "film/$V-$1-end.png"
 }
 for V in ${VARIANTS:-old}; do
-  D="$RUNNER_TEMP/old/web"; [ "$V" = old ] || D="$PWD/web"
+  D="$RUNNER_TEMP/old/web"; case "$V" in web|new) D="$PWD/web";; esac
   node tools/android/opening-server.mjs "$D" 8443 "film/$V-page.txt" "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & SRV=$!
   sleep 1; "$ADB" reverse tcp:8443 tcp:8443
   "$ADB" shell pm clear com.android.chrome

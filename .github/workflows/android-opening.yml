@@ -1,10 +1,15 @@
 # Films the Android app's opening (the phone's green screen, the page, the logo in its corner) in an emulator.
 # Runs only by hand:  gh workflow run android-opening.yml --ref <branch>   then   gh run download <run id>
-# It films three pairs, with normal and large phone text: main's website and app, the branch's website with main's app,
-# and both from the branch. It never fails, so it never sends an email: read the films and page.txt it leaves.
+# "Before" is main, or any commit:  gh workflow run android-opening.yml --ref <branch> -f before=<commit>
+# It films four pairs, on a phone with the thin gesture line and on one with a tall camera bar and three buttons: website
+# and app from before, only the app new, only the website new, and both new. It never fails, so it never sends an email: read the films and page.txt it leaves.
 name: Android opening film
 on:
   workflow_dispatch:
+    inputs:
+      before:
+        description: The commit to compare with
+        default: origin/main
 permissions: {}
 jobs:
   film:
@@ -14,8 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        web: [old, web, new]   # today's site and app; the new site with today's app; both new
-        text: ["1.0", "1.3"]   # the phone's font size setting
+        web: [old, app, web, new]   # both from before; only the app new; only the website new; both new
+        bars: [line, buttons]       # the phone's own bars: they decide where the middle of the page is
     permissions:
       contents: read
     steps:
@@ -24,6 +29,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Build the app and start an emulator
+        env:
+          BEFORE: ${{ inputs.before }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -38,8 +45,8 @@ jobs:
           printf 'hw.lcd.width=640\nhw.lcd.height=1428\nhw.lcd.density=240\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel on > "$RUNNER_TEMP/emu.log" 2>&1 &
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          git worktree add -q "$RUNNER_TEMP/old" origin/main
-          APP="$RUNNER_TEMP/old/android"; [ "${{ matrix.web }}" = new ] && APP="$PWD/android"
+          git worktree add -q --detach "$RUNNER_TEMP/old" "$BEFORE"
+          APP="$RUNNER_TEMP/old/android"; case "${{ matrix.web }}" in app|new) APP="$PWD/android";; esac
           (cd "$APP" && ./gradlew --no-daemon -q assembleDebug) && cp "$APP/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/app.apk"
           ADB="$ANDROID_HOME/platform-tools/adb"
           for i in $(seq 1 120); do [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 5; done
@@ -48,11 +55,11 @@ jobs:
       - name: Film it
         env:
           VARIANTS: ${{ matrix.web }}
-          TEXT: ${{ matrix.text }}
+          BARS: ${{ matrix.bars }}
         run: bash tools/android/film-opening.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: opening-${{ matrix.web }}-${{ matrix.text }}
+          name: opening-${{ matrix.web }}-${{ matrix.bars }}
           path: film/
           retention-days: 7
