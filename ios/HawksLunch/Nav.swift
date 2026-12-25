@@ -1,18 +1,23 @@
 // What's on screen (day, week or month, and which day) and how it moves: swipes, taps, arrows.
 // The same rules as web/app.js. A change of day slides the words across their tiles; a finger can hold it half way.
+import Combine
 import SwiftUI
 
 @MainActor
 final class Nav: ObservableObject {
     enum Screen: String, CaseIterable { case day, week, month }
 
-    @Published private(set) var screen: Screen = .day
-    @Published private(set) var day = School.now().day
-    @Published private(set) var to: Date?            // the day sliding in, while something moves
-    @Published private(set) var p: CGFloat = 0       // 0 = `day` is in place, 1 = `to` is
-    @Published private(set) var arrows = false       // the date tile's arrows
-    @Published private(set) var dragging = false
-    @Published private(set) var toTop = 0            // goes up when the page should scroll to its top
+    // Not @Published: that tells the screen before the new value is there, and when two changes come close
+    // together a part that redraws in between keeps the old one. These tell it afterwards. For the same
+    // reason, what one tap or swipe changes goes into one withAnimation (or quiet).
+    let objectWillChange = ObservableObjectPublisher()
+    private(set) var screen: Screen = .day { didSet { objectWillChange.send() } }
+    private(set) var day = School.now().day { didSet { objectWillChange.send() } }
+    private(set) var to: Date? { didSet { objectWillChange.send() } }          // the day sliding in, while something moves
+    private(set) var p: CGFloat = 0 { didSet { objectWillChange.send() } }     // 0 = `day` is in place, 1 = `to` is
+    private(set) var arrows = false { didSet { objectWillChange.send() } }     // the date tile's arrows
+    private(set) var dragging = false { didSet { objectWillChange.send() } }
+    private(set) var toTop = 0 { didSet { objectWillChange.send() } }          // goes up when the page should scroll to its top
     private(set) var dir: CGFloat = 1                // 1 = forward
     private(set) var fade = false                    // another day of the same month: fade instead of slide
 
@@ -93,7 +98,7 @@ final class Nav: ObservableObject {
         run += 1
         let mine = run, goal: CGFloat = ok ? 1 : 0, left = goal - p
         let v = abs(left) > 0.08 ? max(-8, min(8, velocity / left)) : 0
-        withAnimation(.interpolatingSpring(mass: 1, stiffness: 165, damping: 24, initialVelocity: v)) { p = goal }
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 165, damping: 24, initialVelocity: v)) { dragging = false; p = goal }
         Task { try? await Task.sleep(nanoseconds: 520_000_000); if mine == run { finish() } }
     }
 
@@ -112,13 +117,13 @@ final class Nav: ObservableObject {
     func show(_ s: Screen, _ d: Date? = nil) {
         finish()
         if s == screen && d == nil { scrollUp(); return go(home) }   // tapping the chosen one again: back to today
-        if s != screen { scrollUp() }
-        let change = { self.screen = s; if let d { self.day = d } }
+        let up = s != screen
+        let change = { self.screen = s; if let d { self.day = d }; if up { self.toTop += 1 } }
         if calm { quiet(change) } else { withAnimation(.interpolatingSpring(mass: 1, stiffness: 125, damping: 21), change) }
     }
 
     /// The logo: back to today's menu.
-    func goHome() { finish(); scrollUp(); if screen == .day { go(home) } else { show(.day, home) } }
+    func goHome() { finish(); if screen == .day { scrollUp(); go(home) } else { show(.day, home) } }
     func scrollUp() { toTop += 1 }
 
     // MARK: The date tile's arrows
@@ -126,7 +131,7 @@ final class Nav: ObservableObject {
     /// A tap shows them, and they leave on their own once nobody has used them for a while.
     func arrows(_ on: Bool) {
         tip?.cancel()
-        withAnimation(calm ? nil : .timingCurve(0.2, 0.9, 0.25, 1, duration: 0.28)) { arrows = on }
+        if arrows != on { withAnimation(calm ? nil : .timingCurve(0.2, 0.9, 0.25, 1, duration: 0.28)) { arrows = on } }
         guard on else { return }
         tip = Task { try? await Task.sleep(nanoseconds: 4_000_000_000); if !Task.isCancelled { arrows(false) } }
     }
@@ -162,18 +167,17 @@ final class Nav: ObservableObject {
         defer { track = .idle }
         guard case .on = track else { return }
         swiped = Date()
-        quiet { dragging = false }
-        guard to != nil else { return }
+        guard to != nil else { return quiet { dragging = false } }
         if arrows { arrows(true) }
         let far = -dir * v.translation.width / (width * 0.85)
         let push = -dir * (v.predictedEndTranslation.width - v.translation.width) / (width * 0.85)
         let ok = far + push * 0.5 > 0.4
-        if calm { quiet { p = ok ? 1 : 0 }; finish() } else { settle(ok, velocity: max(-6, min(6, push * 4))) }
+        if calm { quiet { dragging = false; p = ok ? 1 : 0 }; finish() } else { settle(ok, velocity: max(-6, min(6, push * 4))) }
     }
 
     /// The phone took the finger away (a call, scrolling).
     func cancelled() {
-        if case .on = track { quiet { dragging = false }; if to != nil { settle(false) } }
+        if case .on = track { if to != nil { settle(false) } else { quiet { dragging = false } } }
         track = .idle
     }
 }

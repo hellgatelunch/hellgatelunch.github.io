@@ -132,7 +132,7 @@ final class HLCheck: XCTestCase {
             app.launch()
             let week = text("This week").waitForExistence(timeout: 12)
             usleep(1_300_000)
-            if !week || app.staticTexts["Week At A Glance"].exists || !text("Mon, 7").exists { stuck.append(d); snap("race-stuck-\(Int(d * 100))") }
+            if !week || !app.buttons["Week"].isSelected || app.staticTexts["Week At A Glance"].exists || !text("Mon, 7").exists { stuck.append(d); snap("race-stuck-\(Int(d * 100))") }
         }
         XCTAssertEqual(stuck, [], "stuck after these delays")
     }

@@ -46,7 +46,7 @@ struct ContentView: View {
         .tint(Theme.greenLine)
         .onPreferenceChange(LogoFrame.self) { logoFrame = $0 }
         .onChange(of: finger) { if !$0 { nav.cancelled() } }
-        .onReceive(m.$menu.combineLatest(m.$now)) { menu, now in
+        .onReceive(m.$menu.combineLatest(m.$now).receive(on: DispatchQueue.main)) { menu, now in
             guard let menu else { return }
             // A new day (or 2 PM) starts over on the day shown first; a fresh copy of the menu doesn't.
             let pick = menu.pick(now).day, key = School.key(pick) + School.key(now.day)

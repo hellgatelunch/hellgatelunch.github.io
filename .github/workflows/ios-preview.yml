@@ -9,6 +9,9 @@ on:
         description: Only the splash screen
         type: boolean
         default: false
+      parts:
+        description: 'Only these parts, like ["race"]'
+        default: ''
 permissions: {}
 jobs:
   preview:
@@ -16,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || '["pictures","taps-1","taps-2","race"]') }}
+        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","race"]') }}
     runs-on: macos-latest
     timeout-minutes: 50
     permissions:
