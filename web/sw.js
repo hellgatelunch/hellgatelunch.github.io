@@ -51,6 +51,8 @@ self.addEventListener("fetch", function (e) {
   if (url.pathname.endsWith("/data/menu.json")) return e.respondWith(networkFirst(req, DATA));
   // Day pictures: fresh when online too (a re-cut month reuses the same names), saved copy offline.
   if (url.pathname.indexOf("/data/cells") >= 0) return e.respondWith(networkFirst(req, DATA));
+  // Pictures and letters: the saved copy, so the logo is there at once when the app opens. They only change with VERSION.
+  if (/\/(img|fonts|icons)\//.test(url.pathname)) return e.respondWith(caches.open(SHELL).then(function (c) { return c.match(req); }).then(function (hit) { return hit || networkFirst(req, SHELL); }));
   // The app's own files: fresh when online (so a new page never meets an old script), saved copy offline.
   e.respondWith(networkFirst(req, SHELL));
 });

@@ -274,6 +274,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 /* Green from the very first moment: a phone may take its own green screen away just before this page has drawn anything */
 .op, .op body { background: #29610B; animation: ground 0s 15s forwards; }
 .intro { position: fixed; inset: 0; z-index: 9; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
+/* In the Android app, Chrome first measures the page as if its address bar were there, and takes it away a moment later.
+   lvh is the height without it, so the logo is in its final place from the first picture. */
+@media (display-mode: standalone) { .intro { bottom: auto; height: 100lvh; } }
+/* Nothing but the logo at first. The phone's own green screen goes away as soon as this page shows a picture or some words,
+   so words that arrived before the logo left the green empty for a moment. */
+.bare .app { display: none; }
 .intro.go { animation: none; }
 .intro i { position: absolute; inset: 0; background: #29610B; }
 /* The shrinking green tile: two bars and four round corners, so the phone can move it without redrawing anything */

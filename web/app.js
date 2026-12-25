@@ -339,6 +339,7 @@
 
   // Puts the tiles on the page, before the ones that stay (meals to show, reminder, calendar).
   function put(html) {
+    document.documentElement.classList.remove("bare");
     var g = $("g"), t = document.createElement("template");
     Array.prototype.slice.call(g.children).forEach(function (e) { if (e.hasAttribute("data-live")) e.remove(); });
     t.innerHTML = html;
@@ -568,10 +569,16 @@
     if (!f || !f.load) return Promise.resolve();
     return Promise.race([Promise.all([500, 700, 900].map(function (w) { return f.load(w + " 20px Roboto"); })), new Promise(function (r) { setTimeout(r, 1500); })]).then(level, level);
   }
-  // When the big logo was first really on the screen: its picture is in, and the browser says it has drawn something.
+  // When the big logo's picture is in (or isn't coming).
+  var logoIn = (function () {
+    var i = document.querySelector("#intro img");
+    return Promise.race([i && i.decode ? i.decode() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {});
+  })();
+  setTimeout(function () { document.documentElement.classList.remove("bare"); }, 15000); // a menu that takes forever: the rest of the page anyway
+  // When it was first really on the screen: the browser says it has drawn something.
   var logoSeen = (function () {
-    var i = document.querySelector("#intro img"), frame = window.requestAnimationFrame;
-    return (i && i.decode ? i.decode() : Promise.resolve()).catch(function () {}).then(function () {
+    var frame = window.requestAnimationFrame;
+    return logoIn.then(function () {
       return new Promise(function (r) { frame(function () { frame(function () { r(performance.now()); }); }); });
     }).then(function (t) {
       return new Promise(function (r) {
@@ -823,6 +830,7 @@
   fetch("data/menu.json", { cache: "no-cache" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(safeParse)
+    .then(function (data) { return logoIn.then(function () { return data; }); }) // the logo before any words, see .bare in style.css
     .then(function (data) {
       // ?pictures previews how months without typed-in days look (all from the school's pictures).
       var pictures = preview("pictures") !== null;
