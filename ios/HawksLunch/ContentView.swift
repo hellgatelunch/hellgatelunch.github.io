@@ -89,6 +89,10 @@ struct ContentView: View {
         nav.calm = calm
         let t = Date()
         while m.menu == nil && !m.loadFailed && Date().timeIntervalSince(t) < 3 { try? await Task.sleep(nanoseconds: 80_000_000) }
+        #if DEBUG
+        // For the simulator pictures: "-HLOpenAt 0.4" holds the opening there.
+        if let at = UserDefaults.standard.string(forKey: "HLOpenAt").flatMap(Double.init) { open = at; return }
+        #endif
         if calm || staged("HLStill") { open = 1; covered = false; return }
         try? await Task.sleep(nanoseconds: 350_000_000)
         withAnimation(.interpolatingSpring(mass: 1, stiffness: 74, damping: 17.2)) { open = 1 }
