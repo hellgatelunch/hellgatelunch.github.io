@@ -559,11 +559,18 @@
     if (!f || !f.load) return Promise.resolve();
     return Promise.race([Promise.all([500, 700, 900].map(function (w) { return f.load(w + " 20px Roboto"); })), new Promise(function (r) { setTimeout(r, 1500); })]).then(level, level);
   }
-  // When the big logo was first really on the screen (the picture is in, and two frames have gone by).
+  // When the big logo was first really on the screen: its picture is in, and the browser says it has drawn something.
   var logoSeen = (function () {
     var i = document.querySelector("#intro img"), frame = window.requestAnimationFrame;
     return (i && i.decode ? i.decode() : Promise.resolve()).catch(function () {}).then(function () {
       return new Promise(function (r) { frame(function () { frame(function () { r(performance.now()); }); }); });
+    }).then(function (t) {
+      return new Promise(function (r) {
+        var look = function () { var p = performance.getEntriesByName("first-contentful-paint")[0]; if (p) r(Math.max(t, p.startTime)); return p; };
+        if (look()) return;
+        setTimeout(function () { r(performance.now()); }, 700); // a browser that doesn't say
+        try { new PerformanceObserver(look).observe({ type: "paint", buffered: true }); } catch (e) { /* the timer will do */ }
+      });
     });
   })();
   function play() {
