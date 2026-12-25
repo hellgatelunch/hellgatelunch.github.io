@@ -3,7 +3,16 @@
 ADB="$ANDROID_HOME/platform-tools/adb"; PKG=app.netlify.hawkslunch.twa
 mkdir -p film; exec > >(tee film/run.txt) 2>&1
 "$ADB" root; sleep 3; "$ADB" wait-for-device
-openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=hawkslunch.netlify.app" -addext "subjectAltName=DNS:hawkslunch.netlify.app" -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem" 2>/dev/null
+# A test certificate the emulator trusts (Chrome shows its address bar over the app if it doesn't).
+T="$RUNNER_TEMP"
+openssl req -x509 -newkey rsa:2048 -nodes -days 5 -subj "/CN=Opening film test CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -keyout "$T/cak.pem" -out "$T/ca.pem" 2>/dev/null
+openssl req -newkey rsa:2048 -nodes -subj "/CN=hawkslunch.netlify.app" -keyout "$T/k.pem" -out "$T/r.pem" 2>/dev/null
+printf 'subjectAltName=DNS:hawkslunch.netlify.app\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > "$T/ext"
+openssl x509 -req -in "$T/r.pem" -CA "$T/ca.pem" -CAkey "$T/cak.pem" -CAcreateserial -days 5 -sha256 -extfile "$T/ext" -out "$T/leaf.pem" 2>/dev/null
+cat "$T/leaf.pem" "$T/ca.pem" > "$T/c.pem"
+H="$(openssl x509 -subject_hash_old -noout -in "$T/ca.pem").0"; D=/data/misc/user/0/cacerts-added
+"$ADB" shell mkdir -p $D; "$ADB" push "$T/ca.pem" $D/$H > /dev/null
+"$ADB" shell "chown -R system:system $D; chmod 755 $D; chmod 644 $D/$H; restorecon -R $D; ls -laZ $D"
 # Chrome: skip its welcome screens, take this machine for the live site, and trust the test-signed app as the Play one.
 FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --host-resolver-rules="MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://hawkslunch.netlify.app"'
 "$ADB" shell "echo '$FLAGS' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line"
@@ -18,7 +27,7 @@ film() {  # name
   "$ADB" shell am force-stop $PKG
   "$ADB" shell input keyevent HOME; sleep 2
   echo "{\"why\":\"== $1\"}" >> "film/$V-page.txt"
-  "$ADB" shell screenrecord --time-limit 14 --bit-rate 12000000 /sdcard/f.mp4 & sleep 2
+  "$ADB" shell screenrecord --time-limit ${S:-16} --bit-rate 12000000 /sdcard/f.mp4 & sleep 2
   "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $PKG/.LauncherActivity | grep -E 'Status|TotalTime'
   wait $!; sleep 1
   "$ADB" pull -q /sdcard/f.mp4 "film/$V-$1.mp4"
@@ -26,14 +35,21 @@ film() {  # name
 }
 for V in ${VARIANTS:-old}; do
   D="$RUNNER_TEMP/old/web"; [ "$V" = old ] || D="$PWD/web"
-  node tools/android/opening-server.mjs "$D" 8443 "film/$V-page.txt" "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & S=$!
+  node tools/android/opening-server.mjs "$D" 8443 "film/$V-page.txt" "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & SRV=$!
   sleep 1; "$ADB" reverse tcp:8443 tcp:8443
   "$ADB" shell pm clear com.android.chrome
   "$ADB" logcat -c
   film 0-first
   for n in 1 2; do "$ADB" shell am force-stop com.android.chrome; film "$n-cold"; done
-  for n in 3 4 5; do film "$n-warm"; done
-  "$ADB" logcat -d | grep -iE 'splash|TWA|preload url|chromium|cr_|hawkslunch' | tail -400 > "film/$V-logcat.txt"
-  kill $S
+  # Chrome already running, the app closed with Back. With the phone's own opening animation slowed down, the app asks
+  # Chrome to load the page before it's on the screen, as it does on a fast phone.
+  shut() { for i in 1 2 3; do "$ADB" shell input keyevent BACK; sleep .4; done; }
+  export S=11
+  shut; film 3-warm
+  "$ADB" shell settings put global transition_animation_scale 5; "$ADB" shell settings put global window_animation_scale 5; "$ADB" shell settings put global animator_duration_scale 1
+  shut; film 4-early; shut; film 5-early
+  "$ADB" shell settings put global transition_animation_scale 1; "$ADB" shell settings put global window_animation_scale 1
+  "$ADB" logcat -d | grep -iE 'splash|TWA|preload|mayLaunch|OriginVerif|hawkslunch' | tail -400 > "film/$V-logcat.txt"
+  kill $SRV
 done
 ls -la film

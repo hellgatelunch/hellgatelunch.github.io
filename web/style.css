@@ -271,6 +271,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .and .tog[aria-checked="true"]::after { left: 4px; top: 4px; width: 24px; height: 24px; background: #FFFFFF; }
 
 /* ---------- the opening ---------- */
+/* Green from the very first moment: a phone may take its own green screen away just before this page has drawn anything */
+.op, .op body { background: #29610B; }
 .intro { position: fixed; inset: 0; z-index: 9; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
 .intro.go { animation: none; }
 .intro i { position: absolute; inset: 0; background: #29610B; }

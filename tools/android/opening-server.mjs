@@ -11,7 +11,7 @@ const PROBE = `(function () {
   var q = [], last = "", T0 = performance.timeOrigin, mq = matchMedia("(display-mode: standalone)");
   function say(o) { o.t = Math.round(performance.now()); q.push(o); }
   function look(why) {
-    var i = document.querySelector("#intro img"), r = i && i.getBoundingClientRect(), c = document.getElementById("intro");
+    var i = document.querySelector("#intro > img"), r = i && i.getBoundingClientRect(), c = document.getElementById("intro");
     var o = { why: why, app: mq.matches, vis: document.visibilityState, win: innerWidth + "x" + innerHeight, out: outerWidth + "x" + outerHeight, dpr: devicePixelRatio,
       logo: r ? [r.x, r.y, r.width, r.height].map(function (v) { return +v.toFixed(1); }) : null, go: !!c && c.classList.contains("go") };
     var k = JSON.stringify([o.app, o.vis, o.win, o.dpr, o.logo, o.go]);

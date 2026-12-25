@@ -190,9 +190,10 @@ window.HawksMotion = (function () {
     const all = [...root.querySelectorAll("[data-k]")].filter(t => t !== tile);
     let timer = 0, over = false, moves = [];
     const left = () => { if (leave) leave(); leave = null; };
+    const ground = () => document.documentElement.classList.remove("op"); // the page's own color again, behind the green
     const end = () => {
       if (over) return;
-      over = true; clearTimeout(timer); moves.forEach(m => m.cancel());
+      over = true; clearTimeout(timer); ground(); moves.forEach(m => m.cancel());
       cover.remove(); tile.style.visibility = "";
       all.forEach(t => { t.style.opacity = t.style.transform = t.style.willChange = ""; });
       left(); done();
@@ -206,6 +207,7 @@ window.HawksMotion = (function () {
     // beforehand, while the logo rests: under the green, which lets through too little to see (0.4%).
     const warm = () => {
       if (over) return;
+      ground();
       const green = cover.querySelector("i"), under = document.createElement("b"), T = r(tile), W = innerWidth, H = innerHeight;
       for (const [x, y, w, h, round] of [[W * 0.3 + 0.4, H * 0.1 + 0.4, W * 0.6, H * 0.5], [T.x - 9.6, T.y + 9.7, 2 * R, 2 * R, 1]]) {
         const e = document.createElement("i");

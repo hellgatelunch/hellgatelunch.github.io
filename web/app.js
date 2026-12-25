@@ -579,7 +579,7 @@
     // The phone's bars match the page again, as soon as the green leaves the edges.
     var bars = function () { Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = m.getAttribute("data-then"); }); };
     var nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
-    if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); return bars(); }
+    if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); document.documentElement.classList.remove("op"); return bars(); }
     window.scrollTo(0, 0);
     // In the app, the phone's own green screen is still fading out on top of this one (0.3 seconds from the first
     // picture). Nothing moves until that's over, or there would be two logos for a moment. Asked only once the logo is
