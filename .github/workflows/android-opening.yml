@@ -5,8 +5,6 @@
 name: Android opening film
 on:
   workflow_dispatch:
-  push:
-    branches: [test/android-opening]
 permissions: {}
 jobs:
   film:
