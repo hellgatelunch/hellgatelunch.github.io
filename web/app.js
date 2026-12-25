@@ -358,7 +358,16 @@
     var h = Math.max(n[0].offsetHeight, n[1].offsetHeight);
     n.forEach(function (e) { e.style.minHeight = h + "px"; });
   }
-  window.addEventListener("resize", function () { finish(); level(); });
+  // The phone was turned, or the window made wider or narrower: whatever is moving lands at once.
+  // The opening only minds that once it's moving, and never a change in height: Chrome takes its address bar away just
+  // after the Android app opens, and the logo used to jump straight into its corner because of it.
+  var across = window.innerWidth;
+  window.addEventListener("resize", function () {
+    var turned = window.innerWidth !== across;
+    across = window.innerWidth;
+    if (!closeOpening || (closeOpening.moving && turned)) finish();
+    level();
+  });
 
   function renderToggles() {
     $("toggles").innerHTML = MEALS.map(function (m) { return '<button type="button" class="chip" data-chip="' + m.id + '" aria-pressed="' + show[m.id] + '">' + icon(m.id) + m.short + "</button>"; }).join("");
