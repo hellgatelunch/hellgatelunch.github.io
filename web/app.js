@@ -585,7 +585,7 @@
     // picture). Nothing moves until that's over, or there would be two logos for a moment.
     var app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
     var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (app ? 600 : 250) - performance.now())); }); });
-    closeOpening = HM.opening(cover, $("app"), start, bars, function () { closeOpening = null; });
+    closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; });
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   if (LOCAL) window.HL_TEST = { s: s, go: go, view: setView, draw: draw, finish: finish, plan: plan, likes: likes, show: show, range: function () { return [FIRST, LAST]; } };

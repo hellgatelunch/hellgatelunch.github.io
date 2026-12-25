@@ -182,9 +182,9 @@ window.HawksMotion = (function () {
   // The opening: the full-screen green logo gets smaller and lands in its own tile. It never turns.
   // The whole path is worked out first and handed to the browser as transforms and opacity, so it stays
   // smooth even when the phone is busy with something else.
-  // cover: the green screen that is there from the first paint. start: a promise for when to go.
+  // cover: the green screen that is there from the first paint. seen: a promise for when it is on the screen. start: one for when to go.
   // leave: called when the green leaves the edges of the screen. Returns a function that ends it at once.
-  function opening(cover, root, start, leave, done) {
+  function opening(cover, root, seen, start, leave, done) {
     const big = cover.querySelector("img"), tile = root.querySelector('[data-k="lo"]'), R = 26;
     const r = e => { const a = e.getBoundingClientRect(); return { x: a.left, y: a.top, w: a.width, h: a.height }; };
     const all = [...root.querySelectorAll("[data-k]")].filter(t => t !== tile);
@@ -194,15 +194,36 @@ window.HawksMotion = (function () {
       if (over) return;
       over = true; clearTimeout(timer); moves.forEach(m => m.cancel());
       cover.remove(); tile.style.visibility = "";
-      all.forEach(t => { t.style.opacity = t.style.willChange = ""; });
+      all.forEach(t => { t.style.opacity = t.style.transform = t.style.willChange = ""; });
       left(); done();
     };
     // How far along it is, 60 times a second: a spring that starts gently and settles without a bounce.
     const path = [0];
     for (let x = 0, v = 0; 1 - x > 0.0008;) { for (let i = 0; i < 4; i++) { v += ((1 - x) * 74 - v * 17.2) / 240; x += v / 240; } path.push(x); }
     path.push(1);
+    // A browser that has only just started needs a moment to get ready to draw all this, up to a third of a second,
+    // and it would stop for that right when the logo starts to move. So it draws a frame from the middle of the move
+    // beforehand, while the logo rests: under the green, which lets through too little to see (0.4%).
+    const warm = () => {
+      if (over) return;
+      const green = cover.querySelector("i"), under = document.createElement("b"), T = r(tile), W = innerWidth, H = innerHeight;
+      for (const [x, y, w, h, round] of [[W * 0.3 + 0.4, H * 0.1 + 0.4, W * 0.6, H * 0.5], [T.x - 9.6, T.y + 9.7, 2 * R, 2 * R, 1]]) {
+        const e = document.createElement("i");
+        e.style.width = w / 2 + "px"; e.style.height = h / 2 + "px"; if (round) e.style.borderRadius = "50%";
+        e.style.transform = "translate(" + x + "px," + y + "px) scale(2,2)";
+        under.appendChild(e);
+      }
+      const bird = big.cloneNode(); bird.style.transform = "translate(9.4px,9.6px) scale(0.7)";
+      under.appendChild(bird);
+      cover.insertBefore(under, green);
+      green.style.opacity = 0.996;
+      all.forEach(t => { t.style.opacity = 0.5; t.style.transform = "translateY(8.4px)"; });
+      return new Promise(ok => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(ok))));
+    };
     const go = () => {
       if (over) return;
+      const under = cover.querySelector("b");
+      if (under) { under.remove(); all.forEach(t => { t.style.opacity = 0; t.style.transform = ""; }); }
       // Measured at the last moment, once the fonts are in and the page has settled.
       const T = r(tile), L = r(tile.querySelector(".logo")), B = r(big), W = innerWidth, H = innerHeight, k = L.w / B.w;
       const run = (e, at) => { const m = e.animate(path.map(at), { duration: (path.length - 1) * 1000 / 60, fill: "both" }); moves.push(m); return m; };
@@ -229,7 +250,7 @@ window.HawksMotion = (function () {
     };
     tile.style.visibility = "hidden";
     all.forEach(t => { t.style.opacity = 0; t.style.willChange = "transform, opacity"; });
-    start.then(go);
+    Promise.all([start, seen.then(warm)]).then(go);
     return end;
   }
 
