@@ -254,7 +254,7 @@
 
   function dateTile() {
     var v = s.view, k = s.day, d = D(k), a = weekOf(k), t1, t2;
-    if (v === "month" || (k === LAST && !mealFor("lunch", d) && !mealFor("breakfast", d))) { t1 = MONL[d.getMonth()]; t2 = d.getFullYear(); }
+    if (v === "month" || (v === "day" && k === LAST && !mealFor("lunch", d) && !mealFor("breakfast", d))) { t1 = MONL[d.getMonth()]; t2 = d.getFullYear(); }
     else if (v === "week") {
       var n = Math.round((D(a[0]) - monday(now.day)) / 6048e5);
       t1 = n === 0 ? "This week" : n === 1 ? "Next week" : n === -1 ? "Last week" : MONL[D(a[0]).getMonth()];
