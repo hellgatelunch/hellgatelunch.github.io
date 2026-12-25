@@ -1,7 +1,8 @@
 """Gets a new App Store version ready: makes the version if it isn't there yet, fills in the description and
 "What's New", picks the build, and swaps the screenshots for the ones in store-kit/App Store.
 It does NOT send the version to Apple for review: that is a separate, deliberate step (SUBMIT=yes).
-Environment: VERSION ("1.1"), BUILD_NUMBER (empty = leave the build alone), SUBMIT. Texts come from store-kit/app-store.json."""
+REPLACE=yes first takes the version back out of review, but only while Apple hasn't started on it.
+Environment: VERSION ("1.1"), BUILD_NUMBER (empty = leave the build alone), SUBMIT, REPLACE. Texts come from store-kit/app-store.json."""
 import hashlib, json, os, sys, time, urllib.request
 import asc
 from asc import ApiError
@@ -9,6 +10,7 @@ from asc import ApiError
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 VERSION, NUM = os.environ["VERSION"], os.environ.get("BUILD_NUMBER", "").strip()
 SUBMIT = os.environ.get("SUBMIT") == "yes"
+REPLACE = os.environ.get("REPLACE") == "yes"
 SIZES = {"APP_IPHONE_67": "6.9-inch iPhone", "APP_IPHONE_61": "6.3-inch iPhone"}
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 summary = []
@@ -25,6 +27,14 @@ def ref(kind, id):
 
 app_id = asc.app()["id"]
 
+# 0. the build has to be there before anything else changes
+build = None
+if NUM:
+    b = asc.get(f"/v1/builds?filter[app]={app_id}&filter[version]={NUM}&filter[preReleaseVersion.version]={VERSION}&limit=1")["data"]
+    if not b or b[0]["attributes"]["processingState"] != "VALID":
+        sys.exit(f"Build {NUM} of version {VERSION} isn't ready at Apple yet.")
+    build = b[0]["id"]
+
 # 1. the version
 versions = asc.get(f"/v1/apps/{app_id}/appStoreVersions?filter[platform]=IOS&limit=20")["data"]
 v = next((x for x in versions if x["attributes"]["versionString"] == VERSION), None)
@@ -37,6 +47,19 @@ if v is None:
                  "relationships": {"app": ref("apps", app_id)}}})["data"]
     say(f"Made version {VERSION}.")
 state = v["attributes"]["appStoreState"]
+if REPLACE and state == "WAITING_FOR_REVIEW":
+    waiting = asc.get(f"/v1/reviewSubmissions?filter[app]={app_id}&filter[platform]=IOS&filter[state]=WAITING_FOR_REVIEW&limit=10")["data"]
+    if len(waiting) != 1:
+        sys.exit(f"Expected one submission waiting for review, found {len(waiting)}. Nothing was changed.")
+    asc.call("PATCH", f"/v1/reviewSubmissions/{waiting[0]['id']}",
+             {"data": {"type": "reviewSubmissions", "id": waiting[0]["id"], "attributes": {"canceled": True}}})
+    for _ in range(40):
+        state = asc.get(f"/v1/appStoreVersions/{v['id']}")["data"]["attributes"]["appStoreState"]
+        sub = asc.get(f"/v1/reviewSubmissions/{waiting[0]['id']}")["data"]["attributes"]["state"]
+        if state in EDITABLE and sub == "COMPLETE":
+            break
+        time.sleep(6)
+    say(f"Took version {VERSION} out of review (now {state}, submission {sub}).")
 if state not in EDITABLE:
     sys.exit(f"Version {VERSION} is {state}, so it can't be changed.")
 vid = v["id"]
@@ -49,11 +72,8 @@ asc.call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}",
 say("Set " + ", ".join(words) + ".")
 
 # 3. the build
-if NUM:
-    b = asc.get(f"/v1/builds?filter[app]={app_id}&filter[version]={NUM}&filter[preReleaseVersion.version]={VERSION}&limit=1")["data"]
-    if not b or b[0]["attributes"]["processingState"] != "VALID":
-        sys.exit(f"Build {NUM} of version {VERSION} isn't ready at Apple yet.")
-    asc.call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", ref("builds", b[0]["id"]))
+if build:
+    asc.call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", ref("builds", build))
     say(f"Picked build {NUM}.")
 
 

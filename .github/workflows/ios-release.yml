@@ -1,6 +1,7 @@
 # Gets a new App Store version ready from store-kit/ (words and screenshots) with a build already on TestFlight:
 #   gh workflow run ios-release.yml -f version=1.1 -f build=8
 # It only goes to Apple for review with  -f submit=yes  (once approved, it's public).
+# A version that is already waiting for review:  -f replace=yes  takes it back out first.
 name: iOS App Store version
 on:
   workflow_dispatch:
@@ -13,6 +14,9 @@ on:
         default: ''
       submit:
         description: Send it to Apple for review? Type yes
+        default: 'no'
+      replace:
+        description: Take the version out of review first, if it's waiting? Type yes
         default: 'no'
 permissions: {}
 jobs:
@@ -34,3 +38,4 @@ jobs:
           VERSION: ${{ inputs.version }}
           BUILD_NUMBER: ${{ inputs.build }}
           SUBMIT: ${{ inputs.submit }}
+          REPLACE: ${{ inputs.replace }}
