@@ -36,3 +36,19 @@ if builds["data"]:
             print(f"  {what}: " + str([x["attributes"] for x in d] if isinstance(d, list) else d and d["attributes"]))
         except asc.ApiError as e:
             print(f"  {what}: HTTP {e.code} {e.body[:400]}")
+
+# The App Store page: each version's state, its build, and the screenshots it has.
+for v in asc.get(f"/v1/apps/{a['id']}/appStoreVersions?limit=5&include=build")["data"]:
+    at = v["attributes"]
+    try:
+        bd = asc.get(f"/v1/appStoreVersions/{v['id']}/build").get("data")
+    except asc.ApiError:
+        bd = None
+    print(f"App Store version {at.get('versionString')}: state={at.get('appStoreState')}/{at.get('appVersionState')} "
+          f"release={at.get('releaseType')} build={bd['attributes']['version'] if bd else 'none'}")
+    for loc in asc.get(f"/v1/appStoreVersions/{v['id']}/appStoreVersionLocalizations").get("data", []):
+        la = loc["attributes"]
+        print(f"  {la['locale']}: " + ", ".join(f"{k}={'set' if la.get(k) else 'empty'}" for k in ("description", "keywords", "supportUrl", "promotionalText", "whatsNew")))
+        for st in asc.get(f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets?include=appScreenshots&limit=50").get("data", []):
+            shots = asc.get(f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get("data", [])
+            print(f"  {st['attributes']['screenshotDisplayType']}: " + ", ".join(f"{s['attributes']['fileName']} ({(s['attributes'].get('assetDeliveryState') or {}).get('state')})" for s in shots))
