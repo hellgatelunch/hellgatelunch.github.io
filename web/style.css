@@ -271,20 +271,29 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .and .tog[aria-checked="true"]::after { left: 4px; top: 4px; width: 24px; height: 24px; background: #FFFFFF; }
 
 /* ---------- the opening ---------- */
+/* Green from the very first moment: a phone may take its own green screen away just before this page has drawn anything */
+.op, .op body { background: #29610B; animation: ground 0s 15s forwards; }
 .intro { position: fixed; inset: 0; z-index: 9; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
+/* In the Android app, Chrome first measures the page as if its address bar were there, and takes it away a moment later.
+   lvh is the height without it, so the logo is in its final place from the first picture. */
+@media (display-mode: standalone) { .intro { bottom: auto; height: 100lvh; } }
+/* Nothing but the logo at first. The phone's own green screen goes away as soon as this page shows a picture or some words,
+   so words that arrived before the logo left the green empty for a moment. */
+.bare .app { display: none; }
 .intro.go { animation: none; }
 .intro i { position: absolute; inset: 0; background: #29610B; }
 /* The shrinking green tile: two bars and four round corners, so the phone can move it without redrawing anything */
 .intro.go i, .intro b i { inset: auto; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .intro b { position: absolute; inset: 0; }
 .intro b img { position: absolute; left: 0; top: 0; }
-.intro img { position: relative; width: min(300px, 78vw); height: auto; transform-origin: 0 0; will-change: transform; }
+/* 240 wide everywhere, like the phone apps' own green screen: the Android app loads the page before it counts as an app,
+   so a size that depends on that would change right in front of you */
+.intro img { position: relative; width: min(240px, 78vw); height: auto; transform-origin: 0 0; will-change: transform; }
 .intro p { position: absolute; left: 0; right: 0; bottom: 18%; color: #FFFFFF; font-weight: 500; text-align: center; opacity: 0; animation: late .3s 2.5s forwards; }
 .intro.go p { display: none; }
-/* From the home screen, the phone's own green screen comes first, with the logo this big */
-@media (display-mode: standalone) { .intro img { width: 240px; } }
 @keyframes late { to { opacity: 1; } }
 @keyframes gone { to { visibility: hidden; } }
+@keyframes ground { to { background: var(--bg); } }
 
 @media (prefers-reduced-motion: reduce) { .ti, .ars, .tog, .tog::after { transition: none; } }
 /* The narrowest phones */

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="op bare">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="intro" class="intro" aria-hidden="true"><i></i><img src="img/hawks-logo.png" width="774" height="448" alt=""><p>Loading the menu…</p></div>
+<div id="intro" class="intro" aria-hidden="true"><i></i><img src="img/hawks-logo.png" width="774" height="448" alt="" decoding="sync" fetchpriority="high"><p>Loading the menu…</p></div>
 <main id="app" class="app">
   <h1 class="sr">Hawks Lunch: Hellgate K-8 breakfast and lunch</h1>
   <p id="say" class="sr" aria-live="polite"></p>

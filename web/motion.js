@@ -183,16 +183,17 @@ window.HawksMotion = (function () {
   // The whole path is worked out first and handed to the browser as transforms and opacity, so it stays
   // smooth even when the phone is busy with something else.
   // cover: the green screen that is there from the first paint. seen: a promise for when it is on the screen. start: one for when to go.
-  // leave: called when the green leaves the edges of the screen. Returns a function that ends it at once.
+  // leave: called when the green leaves the edges of the screen. Returns a function that ends it at once; its "moving" says if the logo has set off.
   function opening(cover, root, seen, start, leave, done) {
     const big = cover.querySelector("img"), tile = root.querySelector('[data-k="lo"]'), R = 26;
     const r = e => { const a = e.getBoundingClientRect(); return { x: a.left, y: a.top, w: a.width, h: a.height }; };
     const all = [...root.querySelectorAll("[data-k]")].filter(t => t !== tile);
     let timer = 0, over = false, moves = [];
     const left = () => { if (leave) leave(); leave = null; };
+    const ground = () => document.documentElement.classList.remove("op"); // the page's own color again, behind the green
     const end = () => {
       if (over) return;
-      over = true; clearTimeout(timer); moves.forEach(m => m.cancel());
+      over = true; clearTimeout(timer); ground(); moves.forEach(m => m.cancel());
       cover.remove(); tile.style.visibility = "";
       all.forEach(t => { t.style.opacity = t.style.transform = t.style.willChange = ""; });
       left(); done();
@@ -206,6 +207,7 @@ window.HawksMotion = (function () {
     // beforehand, while the logo rests: under the green, which lets through too little to see (0.4%).
     const warm = () => {
       if (over) return;
+      ground();
       const green = cover.querySelector("i"), under = document.createElement("b"), T = r(tile), W = innerWidth, H = innerHeight;
       for (const [x, y, w, h, round] of [[W * 0.3 + 0.4, H * 0.1 + 0.4, W * 0.6, H * 0.5], [T.x - 9.6, T.y + 9.7, 2 * R, 2 * R, 1]]) {
         const e = document.createElement("i");
@@ -237,6 +239,9 @@ window.HawksMotion = (function () {
         run(e, p => ({ transform: at(box(p)) }));
       };
       cover.classList.add("go"); cover.querySelector("i").remove();
+      end.moving = true;
+      // Held by its place on the page, not by the middle of the screen, which can still change (see "resize" in app.js).
+      Object.assign(big.style, { position: "absolute", left: B.x + "px", top: B.y + "px", width: B.w + "px" });
       piece(T.w - 2 * R, T.h, false, b => px(b.x + R, b.y) + " scale(" + (b.w - 2 * R) / (T.w - 2 * R) + "," + b.h / T.h + ")");
       piece(T.w, T.h - 2 * R, false, b => px(b.x, b.y + R) + " scale(" + b.w / T.w + "," + (b.h - 2 * R) / (T.h - 2 * R) + ")");
       [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => piece(2 * R, 2 * R, true, b => px(b.x + i * (b.w - 2 * R), b.y + j * (b.h - 2 * R)) + " scale(1,1)"));

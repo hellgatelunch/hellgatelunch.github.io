@@ -202,7 +202,7 @@
   // Every tile has a name (data-k), so motion.js can move it from one picture to the next.
   var HM = window.HawksMotion;
   var ANDROID = /android/i.test(navigator.userAgent);
-  document.documentElement.className = ANDROID ? "and" : "ios"; // rounder buttons on Android
+  document.documentElement.classList.add(ANDROID ? "and" : "ios"); // rounder buttons on Android
   var now, picked, TODAY = "", FIRST = "", LAST = "";
   var s = { view: "day", day: "" };   // what's on screen
   var arrowsOn = false;
@@ -339,6 +339,7 @@
 
   // Puts the tiles on the page, before the ones that stay (meals to show, reminder, calendar).
   function put(html) {
+    document.documentElement.classList.remove("bare");
     var g = $("g"), t = document.createElement("template");
     Array.prototype.slice.call(g.children).forEach(function (e) { if (e.hasAttribute("data-live")) e.remove(); });
     t.innerHTML = html;
@@ -358,7 +359,16 @@
     var h = Math.max(n[0].offsetHeight, n[1].offsetHeight);
     n.forEach(function (e) { e.style.minHeight = h + "px"; });
   }
-  window.addEventListener("resize", function () { finish(); level(); });
+  // The phone was turned, or the window made wider or narrower: whatever is moving lands at once.
+  // The opening only minds that once it's moving, and never a change in height: Chrome takes its address bar away just
+  // after the Android app opens, and the logo used to jump straight into its corner because of it.
+  var across = window.innerWidth;
+  window.addEventListener("resize", function () {
+    var turned = window.innerWidth !== across;
+    across = window.innerWidth;
+    if (!closeOpening || (closeOpening.moving && turned)) finish();
+    level();
+  });
 
   function renderToggles() {
     $("toggles").innerHTML = MEALS.map(function (m) { return '<button type="button" class="chip" data-chip="' + m.id + '" aria-pressed="' + show[m.id] + '">' + icon(m.id) + m.short + "</button>"; }).join("");
@@ -559,10 +569,16 @@
     if (!f || !f.load) return Promise.resolve();
     return Promise.race([Promise.all([500, 700, 900].map(function (w) { return f.load(w + " 20px Roboto"); })), new Promise(function (r) { setTimeout(r, 1500); })]).then(level, level);
   }
-  // When the big logo was first really on the screen: its picture is in, and the browser says it has drawn something.
+  // When the big logo's picture is in (or isn't coming).
+  var logoIn = (function () {
+    var i = document.querySelector("#intro img");
+    return Promise.race([i && i.decode ? i.decode() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {});
+  })();
+  setTimeout(function () { document.documentElement.classList.remove("bare"); }, 15000); // a menu that takes forever: the rest of the page anyway
+  // When it was first really on the screen: the browser says it has drawn something.
   var logoSeen = (function () {
-    var i = document.querySelector("#intro img"), frame = window.requestAnimationFrame;
-    return (i && i.decode ? i.decode() : Promise.resolve()).catch(function () {}).then(function () {
+    var frame = window.requestAnimationFrame;
+    return logoIn.then(function () {
       return new Promise(function (r) { frame(function () { frame(function () { r(performance.now()); }); }); });
     }).then(function (t) {
       return new Promise(function (r) {
@@ -579,12 +595,13 @@
     // The phone's bars match the page again, as soon as the green leaves the edges.
     var bars = function () { Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = m.getAttribute("data-then"); }); };
     var nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
-    if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); return bars(); }
+    if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); document.documentElement.classList.remove("op"); return bars(); }
     window.scrollTo(0, 0);
     // In the app, the phone's own green screen is still fading out on top of this one (0.3 seconds from the first
-    // picture). Nothing moves until that's over, or there would be two logos for a moment.
-    var app = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (app ? 600 : 250) - performance.now())); }); });
+    // picture). Nothing moves until that's over, or there would be two logos for a moment. Asked only once the logo is
+    // on the screen: the Android app loads the page before showing it, and until then it doesn't count as an app.
+    var inApp = function () { return navigator.standalone || matchMedia("(display-mode: standalone)").matches || document.referrer.indexOf("android-app://") === 0; };
+    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (inApp() ? 600 : 250) - performance.now())); }); });
     closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; });
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -813,6 +830,7 @@
   fetch("data/menu.json", { cache: "no-cache" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(safeParse)
+    .then(function (data) { return logoIn.then(function () { return data; }); }) // the logo before any words, see .bare in style.css
     .then(function (data) {
       // ?pictures previews how months without typed-in days look (all from the school's pictures).
       var pictures = preview("pictures") !== null;
