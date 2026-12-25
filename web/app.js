@@ -202,7 +202,7 @@
   // Every tile has a name (data-k), so motion.js can move it from one picture to the next.
   var HM = window.HawksMotion;
   var ANDROID = /android/i.test(navigator.userAgent);
-  document.documentElement.className = ANDROID ? "and" : "ios"; // rounder buttons on Android
+  document.documentElement.classList.add(ANDROID ? "and" : "ios"); // rounder buttons on Android
   var now, picked, TODAY = "", FIRST = "", LAST = "";
   var s = { view: "day", day: "" };   // what's on screen
   var arrowsOn = false;

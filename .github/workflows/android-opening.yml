@@ -1,7 +1,10 @@
-# Films the Android app's opening (phone splash → page → logo in its corner) in an emulator.
-# Runs only on the test/android-opening branch. It never fails, so it never sends an email: read the files it leaves.
+# Films the Android app's opening (the phone's green screen, the page, the logo in its corner) in an emulator.
+# Runs only by hand:  gh workflow run android-opening.yml --ref <branch>   then   gh run download <run id>
+# It films three pairs, with normal and large phone text: main's website and app, the branch's website with main's app,
+# and both from the branch. It never fails, so it never sends an email: read the films and page.txt it leaves.
 name: Android opening film
 on:
+  workflow_dispatch:
   push:
     branches: [test/android-opening]
 permissions: {}

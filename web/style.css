@@ -272,7 +272,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 
 /* ---------- the opening ---------- */
 /* Green from the very first moment: a phone may take its own green screen away just before this page has drawn anything */
-.op, .op body { background: #29610B; }
+.op, .op body { background: #29610B; animation: ground 0s 15s forwards; }
 .intro { position: fixed; inset: 0; z-index: 9; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
 .intro.go { animation: none; }
 .intro i { position: absolute; inset: 0; background: #29610B; }
@@ -287,6 +287,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .intro.go p { display: none; }
 @keyframes late { to { opacity: 1; } }
 @keyframes gone { to { visibility: hidden; } }
+@keyframes ground { to { background: var(--bg); } }
 
 @media (prefers-reduced-motion: reduce) { .ti, .ars, .tog, .tog::after { transition: none; } }
 /* The narrowest phones */
