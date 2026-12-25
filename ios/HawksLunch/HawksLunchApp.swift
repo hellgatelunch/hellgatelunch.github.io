@@ -46,8 +46,6 @@ final class AppModel: ObservableObject {
     @Published private(set) var loadFailed = false
     @Published private(set) var loading = false
     @Published private(set) var now = School.now()
-    /// The week shown below the top card; nil = the week of the day shown on top.
-    @Published var weekStart: Date?
     @Published private(set) var likes: Set<String>
     @Published private(set) var plan: [String: String]
     @Published private(set) var show: [MealID: Bool]
@@ -73,7 +71,6 @@ final class AppModel: ObservableObject {
     // MARK: Menu
 
     var pick: LunchMenu.Pick? { menu?.pick(now) }
-    var week: Date { weekStart ?? School.monday(pick?.day ?? now.day) }
 
     func refresh() async {
         loading = true
@@ -93,11 +90,9 @@ final class AppModel: ObservableObject {
     /// Back in the app: recompute the day, and fetch again if it's been a while.
     func refreshIfStale() async {
         let n = School.now()
-        if School.key(n.day) != School.key(now.day) || n.hour != now.hour { now = n; weekStart = nil }
+        if School.key(n.day) != School.key(now.day) || n.hour != now.hour { now = n }
         if lastFetch.map({ Date().timeIntervalSince($0) > 30 * 60 }) ?? true { await refresh() }
     }
-
-    func goWeek(_ n: Int) { weekStart = n == 0 ? nil : School.add(week, 7 * n) }
 
     // MARK: Favorites and School/Home
 
@@ -147,13 +142,13 @@ final class AppModel: ObservableObject {
         if !granted {
             reminderNote = await Reminders.isDenied()
                 ? "Notifications are off for Hawks Lunch. Turn them on in Settings › Hawks Lunch › Notifications."
-                : "No problem. Tap Turn on again if you change your mind."
+                : "No problem. Turn it on any time."
             return
         }
         reminderOn = true
         defaults.set(true, forKey: Keys.reminder)
         await Reminders.update(menu: menu, on: true)
-        reminderNote = "Done. You'll get it at 7:30 PM on school nights."
+        reminderNote = "Done. 7:30 PM on school nights."
     }
 
     func turnReminderOff() async {

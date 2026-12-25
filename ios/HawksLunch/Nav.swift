@@ -1,0 +1,307 @@
+// What's on screen (day, week or month, and which day) and how it moves: swipes, taps, arrows.
+// The same rules as web/app.js. A change of day slides the words across their tiles; a finger can hold it half way.
+import SwiftUI
+
+@MainActor
+final class Nav: ObservableObject {
+    enum Screen: String, CaseIterable { case day, week, month }
+
+    @Published private(set) var screen: Screen = .day
+    @Published private(set) var day = School.now().day
+    @Published private(set) var to: Date?            // the day sliding in, while something moves
+    @Published private(set) var p: CGFloat = 0       // 0 = `day` is in place, 1 = `to` is
+    @Published private(set) var arrows = false       // the date tile's arrows
+    @Published private(set) var dragging = false
+    @Published private(set) var toTop = 0            // goes up when the page should scroll to its top
+    private(set) var dir: CGFloat = 1                // 1 = forward
+    private(set) var fade = false                    // another day of the same month: fade instead of slide
+
+    var calm = false                                 // the phone is set to reduce motion
+    var width: CGFloat = 361                         // the tiles' full width
+    var glance: CGRect = .zero                       // where Week At A Glance is on the page
+
+    private var menu: LunchMenu?
+    private(set) var home = School.now().day         // the day shown first
+    private(set) var first = School.now().day, last = School.now().day
+    private var run = 0
+    private var tip: Task<Void, Never>?
+
+    /// The day to show as chosen: the new one from half way on.
+    var shown: Date { if let to, p > 0.5 { return to }; return day }
+
+    // MARK: Which day
+
+    /// A new menu, or a new day: remember how far the menus go, and start over on the day shown first.
+    func use(_ menu: LunchMenu, pick: Date, reset: Bool) {
+        self.menu = menu
+        home = School.weekday(pick) == 6 ? School.add(pick, 2) : School.weekday(pick) == 0 ? School.add(pick, 1) : pick
+        let days = (menu.dates.filter { !School.isWeekend($0) } + [home]).sorted()
+        first = days.first ?? home
+        last = days.last ?? home
+        if reset || day < first || day > last { finish(); quiet { day = home; screen = .day; arrows = false } }
+    }
+
+    /// The next or previous day, week or month, skipping weekends and stopping where the menus run out.
+    func step(_ k: Date, _ n: Int, _ unit: Screen? = nil) -> Date {
+        let unit = unit ?? screen
+        if unit == .month {
+            var d = School.monthStart(k, n)
+            guard School.monthKey(d) >= School.monthKey(first), School.monthKey(d) <= School.monthKey(last) else { return k }
+            if School.monthKey(d) == School.monthKey(home) { return home }
+            while School.isWeekend(d) { d = School.add(d, 1) }
+            var x = d
+            while School.monthKey(x) == School.monthKey(d) {
+                if menu?.isSchoolDay(x) == true { d = x; break }
+                x = School.add(x, 1)
+            }
+            return min(max(d, first), last)
+        }
+        var x = School.add(k, unit == .week ? 7 * n : n)
+        while School.isWeekend(x) { x = School.add(x, n) }
+        if x < first { x = unit == .week && School.monday(first) < School.monday(k) ? first : k }
+        if x > last { x = unit == .week && School.monday(last) > School.monday(k) ? last : k }
+        return x
+    }
+
+    // MARK: Moving
+
+    private func quiet(_ change: () -> Void) {
+        var t = Transaction()
+        t.disablesAnimations = true
+        withTransaction(t, change)
+    }
+
+    /// Ends whatever is moving, at once.
+    func finish() {
+        run += 1
+        guard let x = to else { return }
+        quiet { if p > 0.5 { day = x }; to = nil; p = 0 }
+    }
+
+    private func start(_ x: Date) {
+        finish()
+        quiet {
+            dir = x > day ? 1 : -1
+            fade = screen == .month && School.monthKey(x) == School.monthKey(day)
+            p = 0
+            to = x
+        }
+    }
+
+    private func settle(_ ok: Bool, velocity: CGFloat = 0) {
+        guard to != nil else { return }
+        run += 1
+        let mine = run, goal: CGFloat = ok ? 1 : 0, left = goal - p
+        let v = abs(left) > 0.08 ? max(-8, min(8, velocity / left)) : 0
+        withAnimation(.interpolatingSpring(mass: 1, stiffness: 165, damping: 24, initialVelocity: v)) { p = goal }
+        Task { try? await Task.sleep(nanoseconds: 520_000_000); if mine == run { finish() } }
+    }
+
+    func go(_ x: Date) {
+        finish()
+        guard x != day, x >= first, x <= last else { return }
+        if calm { quiet { day = x }; return }
+        start(x)
+        let mine = run
+        DispatchQueue.main.async { if mine == self.run { self.settle(true) } }   // the new day is laid out first, then moves
+    }
+
+    /// Forward or back by one of whatever is on screen.
+    func advance(_ n: Int) { finish(); go(step(day, n)) }
+
+    func show(_ s: Screen, _ d: Date? = nil) {
+        finish()
+        if s == screen && d == nil { scrollUp(); return go(home) }   // tapping the chosen one again: back to today
+        if s != screen { scrollUp() }
+        let change = { self.screen = s; if let d { self.day = d } }
+        if calm { quiet(change) } else { withAnimation(.interpolatingSpring(mass: 1, stiffness: 125, damping: 21), change) }
+    }
+
+    /// The logo: back to today's menu.
+    func goHome() { finish(); scrollUp(); if screen == .day { go(home) } else { show(.day, home) } }
+    func scrollUp() { toTop += 1 }
+
+    // MARK: The date tile's arrows
+
+    /// A tap shows them, and they leave on their own once nobody has used them for a while.
+    func arrows(_ on: Bool) {
+        tip?.cancel()
+        withAnimation(calm ? nil : .timingCurve(0.2, 0.9, 0.25, 1, duration: 0.28)) { arrows = on }
+        guard on else { return }
+        tip = Task { try? await Task.sleep(nanoseconds: 4_000_000_000); if !Task.isCancelled { arrows(false) } }
+    }
+
+    // MARK: Fingers
+
+    private enum Track { case idle, ignored, on(Screen) }
+    private var track = Track.idle
+    private var swiped = Date.distantPast
+
+    /// Not the end of a swipe: a button under a swiping finger must stay quiet.
+    var tapOK: Bool { !dragging && Date().timeIntervalSince(swiped) > 0.12 }
+
+    func drag(_ v: DragGesture.Value) {
+        let w = v.translation.width, h = v.translation.height
+        if case .ignored = track { return }
+        if case .idle = track {
+            if abs(h) > 12, abs(h) > abs(w) { track = .ignored; return }
+            guard abs(w) >= 9, abs(w) > abs(h) * 1.3 else { return }
+            // On Week At A Glance a swipe is a whole week.
+            let unit: Screen = screen == .day && glance.contains(v.startLocation) ? .week : screen
+            track = .on(unit)
+            finish()
+            let x = step(day, w < 0 ? 1 : -1, unit)
+            quiet { dragging = true }
+            if x != day { start(x) }
+        }
+        guard to != nil, !calm else { return }
+        p = max(0, min(1, -dir * w / (width * 0.85)))
+    }
+
+    func letGo(_ v: DragGesture.Value) {
+        defer { track = .idle }
+        guard case .on = track else { return }
+        swiped = Date()
+        quiet { dragging = false }
+        guard to != nil else { return }
+        if arrows { arrows(true) }
+        let far = -dir * v.translation.width / (width * 0.85)
+        let push = -dir * (v.predictedEndTranslation.width - v.translation.width) / (width * 0.85)
+        let ok = far + push * 0.5 > 0.4
+        if calm { quiet { p = ok ? 1 : 0 }; finish() } else { settle(ok, velocity: max(-6, min(6, push * 4))) }
+    }
+
+    /// The phone took the finger away (a call, scrolling).
+    func cancelled() {
+        if case .on = track { quiet { dragging = false }; if to != nil { settle(false) } }
+        track = .idle
+    }
+}
+
+// MARK: - Tiles whose words slide
+
+/// One day's words inside a tile: in place (k = 0) or up to a whole tile to the side (k = ±1).
+struct Pane: Identifiable {
+    let id: String
+    let day: Date
+    var k: CGFloat = 0
+    var coming = false       // on its way in (the other one is on its way out)
+    var alone = true
+    var fade = false
+}
+
+/// Draws a tile's words for the day on screen and, while something moves, for the next one too.
+/// `by` says what the words depend on: a tile that is the same for both days stays still.
+struct Slide<Words: View>: View {
+    @EnvironmentObject var nav: Nav
+    var by: (Date) -> String = School.key
+    var alignment: Alignment = .topLeading
+    @ViewBuilder let words: (Pane) -> Words
+
+    private var panes: [Pane] {
+        guard let to = nav.to, by(to) != by(nav.day) else { return [Pane(id: by(nav.shown), day: nav.shown)] }
+        return [Pane(id: by(nav.day), day: nav.day, k: -nav.dir * nav.p, alone: false, fade: nav.fade),
+                Pane(id: by(to), day: to, k: nav.dir * (1 - nav.p), coming: true, alone: false, fade: nav.fade)]
+    }
+
+    var body: some View {
+        ZStack(alignment: alignment) {
+            // The tile is as tall as the day being shown; the other one hangs over its edge.
+            ForEach(panes) { pane in
+                words(pane)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(height: pane.day == nav.shown || pane.alone ? nil : 0, alignment: .top)
+                    .transition(.opacity)
+            }
+        }
+    }
+}
+
+private func clamp(_ t: CGFloat) -> CGFloat { max(0, min(1, t)) }
+private func ease(_ x: CGFloat) -> CGFloat { let t = clamp(x); return t * t * (3 - 2 * t) }
+
+/// Moves one line of a pane: lines follow each other across the tile, or just fade in place.
+struct Line: ViewModifier, Animatable {
+    enum Way { case slide, date, stay }
+    var k: CGFloat
+    let pane: Pane
+    let way: Way
+    let order: CGFloat
+    let width: CGFloat
+
+    var animatableData: CGFloat { get { k } set { k = newValue } }
+
+    func body(content: Content) -> some View {
+        let p = pane.coming ? 1 - abs(k) : abs(k)               // how far along the change is
+        let side: CGFloat = pane.coming ? (k < 0 ? -1 : 1) : (k > 0 ? 1 : -1)
+        var x: CGFloat = 0, y: CGFloat = 0, seen: CGFloat = 1
+        if pane.fade && way != .stay {
+            seen = pane.coming ? ease((p - 0.24) / 0.42) : 1 - ease(p / 0.4)
+            y = pane.coming ? (1 - ease(p)) * 10 : 0
+        } else {
+            switch way {
+            case .stay:
+                seen = pane.coming ? ease(p * 2 - 1) : 1 - ease(p * 2)
+            case .date:
+                let u = p * 1.12 - order * 0.06
+                x = side * (pane.coming ? 1 - ease(u) : ease(u)) * 52
+                seen = pane.coming ? ease((u - 0.36) / 0.44) : 1 - ease((u - 0.05) / 0.42)
+            case .slide:
+                let u = clamp(p * 1.4 - order * 0.1)
+                x = side * (pane.coming ? 1 - u : u) * width
+                seen = pane.coming ? ease(u * 1.3) : 1 - ease(u * 1.15 - 0.1)
+            }
+        }
+        return content.offset(x: x, y: y).opacity(pane.alone ? 1 : Double(seen))
+    }
+}
+
+extension View {
+    /// This line belongs to a pane and slides (or fades) with it. `order` 0 goes first.
+    func line(_ pane: Pane, _ order: CGFloat = 0, width: CGFloat, way: Line.Way = .slide) -> some View {
+        modifier(Line(k: pane.k, pane: pane, way: way, order: order, width: width))
+    }
+}
+
+// MARK: - The opening
+
+/// The full-screen green logo gets smaller and lands in its own tile. It never turns.
+struct Opening: View, Animatable {
+    var p: CGFloat
+    let tile: CGRect        // the logo's tile, on the screen
+    let logo: CGFloat       // how wide the logo is in it
+
+    var animatableData: CGFloat { get { p } set { p = newValue } }
+    private let big: CGFloat = 250                 // the launch screen's logo, so the first frame matches
+    private let shape: CGFloat = 448 / 774
+
+    var body: some View {
+        GeometryReader { g in
+            let W = g.size.width, H = g.size.height
+            let mix = { (a: CGFloat, b: CGFloat) in a + (b - a) * p }
+            let w = mix(big, logo)
+            ZStack(alignment: .topLeading) {
+                RoundedRectangle(cornerRadius: 26 * clamp(p), style: .continuous).fill(Theme.green)
+                    .frame(width: max(1, mix(W, tile.width)), height: max(1, mix(H, tile.height)))
+                    .offset(x: mix(0, tile.minX), y: mix(0, tile.minY))
+                Image("HawksLogo").resizable().interpolation(.high)
+                    .frame(width: w, height: w * shape)
+                    .offset(x: mix((W - big) / 2, tile.midX - logo / 2), y: mix((H - big * shape) / 2, tile.midY - logo * shape / 2))
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The other tiles come up while the logo lands, the nearest ones first. lag: 0 near the logo, 1 at the bottom.
+struct Arrive: ViewModifier, Animatable {
+    var p: CGFloat
+    let lag: CGFloat
+    var animatableData: CGFloat { get { p } set { p = newValue } }
+    func body(content: Content) -> some View {
+        let u = p >= 1 ? 1 : ease((clamp(p) - 0.1 - 0.34 * lag) / 0.4)
+        return content.opacity(Double(u)).offset(y: (1 - u) * 16)
+    }
+}

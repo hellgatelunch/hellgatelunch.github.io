@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		B2C0FFEE000000000000000C /* HawksLunchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000001 /* HawksLunchApp.swift */; };
+		B2C0FFEE0000000000000032 /* Nav.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000031 /* Nav.swift */; };
 		B2C0FFEE000000000000000D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000002 /* ContentView.swift */; };
 		B2C0FFEE000000000000000E /* Menu.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000006 /* Menu.swift */; };
 		B2C0FFEE000000000000000F /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000007 /* Theme.swift */; };
@@ -46,6 +47,7 @@
 
 /* Begin PBXFileReference section */
 		B2C0FFEE0000000000000001 /* HawksLunchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HawksLunchApp.swift; sourceTree = "<group>"; };
+		B2C0FFEE0000000000000031 /* Nav.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nav.swift; sourceTree = "<group>"; };
 		B2C0FFEE0000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B2C0FFEE0000000000000003 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B2C0FFEE0000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -91,6 +93,7 @@
 			children = (
 				B2C0FFEE0000000000000001 /* HawksLunchApp.swift */,
 				B2C0FFEE0000000000000002 /* ContentView.swift */,
+				B2C0FFEE0000000000000031 /* Nav.swift */,
 				B2C0FFEE0000000000000003 /* Assets.xcassets */,
 				B2C0FFEE0000000000000005 /* PrivacyInfo.xcprivacy */,
 				B2C0FFEE0000000000000004 /* Info.plist */,
@@ -228,6 +231,7 @@
 			files = (
 				B2C0FFEE000000000000000C /* HawksLunchApp.swift in Sources */,
 				B2C0FFEE000000000000000D /* ContentView.swift in Sources */,
+				B2C0FFEE0000000000000032 /* Nav.swift in Sources */,
 				B2C0FFEE000000000000000E /* Menu.swift in Sources */,
 				B2C0FFEE000000000000000F /* Theme.swift in Sources */,
 			);
@@ -266,7 +270,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
@@ -291,7 +295,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;

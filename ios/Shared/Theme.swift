@@ -7,8 +7,8 @@ extension Color {
         self.init(red: Double((hex >> 16) & 0xFF) / 255, green: Double((hex >> 8) & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
     /// One color in light mode, another in dark mode.
-    static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark) : UIColor(rgb: light) })
+    static func adaptive(_ light: UInt32, _ dark: UInt32, darkAlpha: CGFloat = 1) -> Color {
+        Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(rgb: dark).withAlphaComponent(darkAlpha) : UIColor(rgb: light) })
     }
 }
 
@@ -19,33 +19,21 @@ extension UIColor {
 }
 
 enum Theme {
-    static let green = Color(hex: 0x29610B)            // header band, lunch
-    static let gold = Color(hex: 0xF2C200)             // breakfast, highlights, chosen buttons
-    static let goldDark = Color(hex: 0xF2CC3D)
-    static let bg = Color.adaptive(0xF1F1EF, 0x121411)
-    static let card = Color.adaptive(0xFFFFFF, 0x1D201C)
+    static let green = Color(hex: 0x29610B)            // lunch, the logo, today
+    static let gold = Color(hex: 0xF2C200)             // the one yellow: breakfast, School, filled hearts
+    static let onGold = Color(hex: 0x161A15)
+    static let bg = Color.adaptive(0xF2F3F1, 0x0F110F)
+    static let card = Color.adaptive(0xFFFFFF, 0x1A1D19)
     static let ink = Color.adaptive(0x161A15, 0xEEF0EC)
-    static let muted = Color.adaptive(0x6A7066, 0x9DA399)
-    static let soft = Color.adaptive(0xEDEEEA, 0x2A2E28)
-    /// Meal label colors (text on cards).
-    static let lunchText = Color.adaptive(0x29610B, 0x43961A)
-    static let breakfastText = Color.adaptive(0x7A5C00, 0xF2CC3D)
-    static let breakText = Color.adaptive(0x5E645B, 0xB3B9AF)
-
-    static func mealColor(_ id: MealID) -> Color {
-        switch id {
-        case .lunch: return lunchText
-        case .breakfast: return breakfastText
-        case .brk: return breakText
-        }
-    }
-    static func mealBar(_ id: MealID) -> Color {
-        switch id {
-        case .lunch: return green
-        case .breakfast: return gold
-        case .brk: return Color.adaptive(0x6A7066, 0x9DA399)
-        }
-    }
+    static let muted = Color.adaptive(0x5F655B, 0x9DA399)
+    static let soft = Color.adaptive(0xE7EAE4, 0x242823)       // the days in Week At A Glance and the month
+    static let track = Color.adaptive(0xDDE1DA, 0x1A1D19)      // behind Day, Week, Month
+    static let chosen = Color.adaptive(0x161A15, 0x454C42)     // behind the chosen one
+    static let greenLine = Color.adaptive(0x29610B, 0x5DB52C)  // green on a card: the ring in the month, a switch that is on
+    static let chip = Color.adaptive(0x29610B, 0x29610B, darkAlpha: 0)   // behind small caps and houses on a light card
+    static let tiny = Color.adaptive(0x29610B, 0x242823)       // behind the small School and Home buttons in the week
+    static let heartLine = Color.adaptive(0x7A5E00, 0xF2C200)  // around a filled heart on a white card
+    static let salad = Color(hex: 0xD5E3CC)
 }
 
 // MARK: - Icons
@@ -53,7 +41,7 @@ enum Theme {
 /// The website's line icons, copied character for character from web/app.js and web/index.html
 /// (test/run-tests.mjs checks they still match), so the web, Android and iPhone apps draw the same pictures.
 enum Glyph {
-    case breakfast, brk, lunch, school, home, heart, bell
+    case breakfast, brk, lunch, school, home, heart, bell, back, forward
 
     static func meal(_ id: MealID) -> Glyph { id == .breakfast ? .breakfast : id == .brk ? .brk : .lunch }
 
@@ -66,28 +54,38 @@ enum Glyph {
         case .home: return #"<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5v11h13v-11"/><path d="M10 20.5v-6h4v6"/>"#
         case .heart: return #"<path d="M12 20s-7-4.4-9-8.6C1.6 8.4 3.4 5 6.8 5c2 0 3.3 1.1 5.2 3 1.9-1.9 3.2-3 5.2-3 3.4 0 5.2 3.4 3.8 6.4C19 15.6 12 20 12 20z"/>"#
         case .bell: return #"<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>"#
+        case .back: return #"<path d="M14.5 5.5L8 12l6.5 6.5"/>"#
+        case .forward: return #"<path d="M9.5 5.5L16 12l-6.5 6.5"/>"#
         }
     }
+    /// The graduation cap is a solid shape; the others are lines.
+    var solid: Bool { self == .school }
 }
 
 /// One icon at a given size (points at the default text size; grows with Dynamic Type), drawn in the
-/// current foreground color with the website's 2-point lines. `filled` also fills it (a chosen heart).
+/// current foreground color with the website's 2-point lines. `filled` also fills it (a chosen heart),
+/// with `line` as the color of its outline.
 struct GlyphView: View {
     let glyph: Glyph
     var size: CGFloat = 18
     var filled = false
+    var line: Color?
+    var weight: CGFloat = 2
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
-    init(_ glyph: Glyph, size: CGFloat = 18, filled: Bool = false) {
-        self.glyph = glyph; self.size = size; self.filled = filled
+    init(_ glyph: Glyph, size: CGFloat = 18, filled: Bool = false, line: Color? = nil, weight: CGFloat = 2) {
+        self.glyph = glyph; self.size = size; self.filled = filled; self.line = line; self.weight = weight
     }
 
     var body: some View {
         let s = size * scale
         let shape = GlyphShape(svg: glyph.svg)
         ZStack {
-            if filled { shape.fill() }
-            shape.stroke(style: StrokeStyle(lineWidth: 2 * s / 24, lineCap: .round, lineJoin: .round))
+            if filled || glyph.solid { shape.fill() }
+            if !glyph.solid {
+                let pen = StrokeStyle(lineWidth: weight * s / 24, lineCap: .round, lineJoin: .round)
+                if let line { shape.stroke(line, style: pen) } else { shape.stroke(style: pen) }
+            }
         }
         .frame(width: s, height: s)
         .accessibilityHidden(true)

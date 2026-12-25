@@ -47,6 +47,13 @@ enum School {
     static func dayOfMonth(_ d: Date) -> Int { cal.component(.day, from: d) }
     static func isWeekend(_ d: Date) -> Bool { let w = weekday(d); return w == 0 || w == 6 }
     static func monday(_ d: Date) -> Date { add(d, -((weekday(d) + 6) % 7)) }
+    /// The first of the month, n months from d's. And a month as "2026-12", for comparing.
+    static func monthStart(_ d: Date, _ n: Int = 0) -> Date { cal.date(byAdding: .month, value: n, to: day(cal.component(.year, from: d), month(d), 1))! }
+    static func monthKey(_ d: Date) -> String { String(key(d).prefix(7)) }
+    static func date(_ key: String) -> Date? {
+        let a = key.split(separator: "-").compactMap { Int($0) }
+        return a.count == 3 ? day(a[0], a[1], a[2]) : nil
+    }
     static func days(from a: Date, to b: Date) -> Int { Int(((b.timeIntervalSince(a)) / 86400).rounded()) }
 
     /// "Tuesday, Dec 8"
@@ -228,9 +235,9 @@ struct LunchMenu {
         !School.isWeekend(d) && ((serving(.lunch, d)?.isReal ?? false) || (serving(.breakfast, d)?.isReal ?? false))
     }
 
-    /// Any menu at all that week (so the week arrows know where to stop).
-    func hasData(week monday: Date) -> Bool {
-        (0..<5).contains { i in let d = School.add(monday, i); return serving(.lunch, d) != nil || serving(.breakfast, d) != nil }
+    /// Every day the menus say something about (so swiping knows where to stop).
+    var dates: [Date] {
+        Set(Array(typed.keys) + [lunch, breakfast].flatMap { Array($0.days.keys) + Array($0.noLunch) }).compactMap(School.date)
     }
 
     struct Pick { let day: Date; let ok: Bool; let label: String? }
@@ -276,6 +283,19 @@ struct LunchMenu {
         if bReal { parts.append(B?.main.map { "Breakfast: \($0)" } ?? "Breakfast: see the menu") }
         if lReal { parts.append("Tap to pick School or Home") }
         return (String(title.prefix(80)), String(parts.joined(separator: " · ").prefix(120)))
+    }
+
+    /// A day off in one line (the same words as the website).
+    func offText(_ d: Date) -> String { offDay(d).text ?? "See the school's note" }
+
+    /// Why a meal has no food to name.
+    static func whyNot(_ id: MealID, _ d: Date, _ s: Serving?) -> String {
+        switch s {
+        case .off(let t)?: return t
+        case .unreadable?: return "Couldn't read this menu"
+        case .picture?: return "See the school's menu"
+        default: return notPosted(id, d)
+        }
     }
 
     static func notPosted(_ id: MealID, _ d: Date) -> String {
