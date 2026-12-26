@@ -602,7 +602,7 @@
     // on the screen: the Android app loads the page before showing it, and until then it doesn't count as an app.
     var inApp = function () { return navigator.standalone || matchMedia("(display-mode: standalone)").matches || document.referrer.indexOf("android-app://") === 0; };
     var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (inApp() ? 600 : 250) - performance.now())); }); });
-    closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; });
+    closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; if (installEvent) installOffer(); });
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   if (LOCAL) window.HL_TEST = { s: s, go: go, view: setView, draw: draw, finish: finish, plan: plan, likes: likes, show: show, range: function () { return [FIRST, LAST]; } };
@@ -668,7 +668,7 @@
       + addSteps;
   }
 
-  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvent = e; installCard(); });
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvent = e; installOffer(); });
   window.addEventListener("appinstalled", function () { $("install").hidden = true; $("install-again").hidden = true; });
 
   // Can this phone add the app to its home screen, and hasn't it already?
@@ -677,6 +677,14 @@
     var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
     var standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
     return !standalone && (ios || /android/i.test(ua) || !!installEvent);
+  }
+
+  // Chrome offers its installer whenever it likes, and on a computer that's when the card first shows. Not while the logo
+  // moves (the card would push its tile away): once it has landed, the card slides in.
+  function installOffer() {
+    if (closeOpening) return;
+    if ($("intro") || !M || !$("install").hidden) return installCard();
+    release(begin("acc", 1, installCard), true, 0, 170, 24);
   }
 
   // The card at the top. "×" tucks it away into a small link at the bottom of the page,
