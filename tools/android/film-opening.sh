@@ -18,11 +18,16 @@ FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-c
 "$ADB" shell "echo '$FLAGS' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line"
 "$ADB" shell settings put global development_settings_enabled 1
 "$ADB" shell cmd uimode night yes
+"$ADB" shell dumpsys package com.android.chrome | grep -m2 -E 'versionName|targetSdk'; "$ADB" shell getprop ro.build.version.release
 "$ADB" shell settings put system font_scale "${TEXT:-1.0}"
 if [ "$BARS" = buttons ]; then
   "$ADB" shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
-  "$ADB" shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall
-  sleep 5
+  # The camera bar sometimes doesn't take the first time.
+  for i in 1 2 3 4 5; do
+    "$ADB" shell cmd overlay enable-exclusive --category com.android.internal.display.cutout.emulation.tall; sleep 4
+    "$ADB" shell dumpsys window | grep -q 'type=displayCutout' && break
+    "$ADB" shell cmd overlay disable com.android.internal.display.cutout.emulation.tall; sleep 2
+  done
 fi
 "$ADB" shell cmd overlay list | grep -E 'navbar|cutout'
 "$ADB" shell dumpsys window | grep -m6 -E 'InsetsSource.*(statusBars|navigationBars|displayCutout)'

@@ -1,8 +1,9 @@
 # Films the Android app's opening (the phone's green screen, the page, the logo in its corner) in an emulator.
 # Runs only by hand:  gh workflow run android-opening.yml --ref <branch>   then   gh run download <run id>
 # "Before" is main, or any commit:  gh workflow run android-opening.yml --ref <branch> -f before=<commit>
-# It films four pairs, on a phone with the thin gesture line and on one with a tall camera bar and three buttons: website
-# and app from before, only the app new, only the website new, and both new. It never fails, so it never sends an email: read the films and page.txt it leaves.
+# It films on Android 16 with an old Chrome (133) and on Android 17 with a newer one, which puts its copy of the opening
+# screen in another place, with the thin gesture line and with a tall camera bar and three buttons. The cases: old =
+# website and app from before, app = only the app new, web = only the website new, new = both new. It never fails, so it never sends an email: read the films and page.txt it leaves.
 name: Android opening film
 on:
   workflow_dispatch:
@@ -10,6 +11,9 @@ on:
       before:
         description: The commit to compare with
         default: origin/main
+      cases:
+        description: Which cases, as a list
+        default: '["old", "new"]'
 permissions: {}
 jobs:
   film:
@@ -19,8 +23,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        web: [old, app, web, new]   # both from before; only the app new; only the website new; both new
+        web: ${{ fromJSON(inputs.cases) }}
         bars: [line, buttons]       # the phone's own bars: they decide where the middle of the page is
+        android: ["36", "37.2"]     # its image decides which Chrome it is
     permissions:
       contents: read
     steps:
@@ -35,7 +40,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           SDK="$ANDROID_HOME/cmdline-tools/latest/bin"
-          IMG="system-images;android-36;google_apis;x86_64"
+          IMG="system-images;android-${{ matrix.android }};google_apis;x86_64"
           "$SDK/sdkmanager" --list 2>/dev/null | grep -E 'system-images;android-3[6-9].*x86_64' || true
           yes | "$SDK/sdkmanager" "emulator" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "$IMG" > /dev/null
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
@@ -60,6 +65,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: opening-${{ matrix.web }}-${{ matrix.bars }}
+          name: opening-${{ matrix.web }}-${{ matrix.bars }}-${{ matrix.android }}
           path: film/
           retention-days: 7
