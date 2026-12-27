@@ -166,12 +166,11 @@ struct PickerView: View {
             .background(GeometryReader { Color.clear.preference(key: Spots.self, value: [s.id: Spot(tile: $0.frame(in: .global))]) })
             .contentShape(shape)
         }
-        .buttonStyle(.plain)
-        .opacity(full && !on ? 0.38 : 1)
+        .buttonStyle(Still())
+        .opacity(full && !on ? 0.4 : 1)
         .disabled(full && !on)
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(s.name), \(s.town)")
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func foot(_ note: Bool) -> some View {
@@ -184,13 +183,18 @@ struct PickerView: View {
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .background(want.isEmpty ? Theme.card : Theme.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(Still())
             .disabled(want.isEmpty)
         }
-        .padding(.horizontal, 16).padding(.top, 22).padding(.bottom, 10)
+        .padding(.horizontal, 16).padding(.top, note ? 36 : 22).padding(.bottom, 10)     // the note stays clear of the tiles fading out behind it
         .frame(maxWidth: 480).frame(maxWidth: .infinity)
         .background(LinearGradient(stops: [.init(color: Theme.bg.opacity(0), location: 0), .init(color: Theme.bg, location: 0.24)], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
+}
+
+/// Like .plain, but a button that can't be used keeps its own look instead of fading a second time.
+struct Still: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.75 : 1) }
 }
 
 /// The picked school's own tile grows until its color fills the screen, and its logo goes to the middle. Then the
@@ -249,9 +253,8 @@ struct SchoolBar: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(s.name)
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -287,9 +290,8 @@ struct SchoolsTile: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Your school: \(s.name)")
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
             Button { if nav.tapOK { withAnimation(nav.calm ? nil : .easeOut(duration: 0.2)) { m.picking = true } } } label: {
                 Text("Choose schools").font(.hl(15, .bold)).foregroundColor(Theme.ink)
