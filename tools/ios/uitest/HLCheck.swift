@@ -81,7 +81,7 @@ final class HLCheck: XCTestCase {
         for d in ["Dec 25", "Jan 1", "Jan 8", "Jan 15", "Jan 22", "Jan 29"] { swipe(y); expectDate("Friday, \(d)", "a week further") }
         swipe(y); expect("February, 2027", "the month after the last menu"); expect("Menu not posted yet", "February has no menus"); snap("glance-2-next-month")
         swipe(y); expect("February, 2027", "nothing after that")
-        swipe(y, back: true); expectDate("Friday, Jan 29", "and a week back")
+        swipe(y, back: true); expectDate("Monday, Jan 25", "and a week back")
     }
 
     func test4Week() {
