@@ -140,11 +140,11 @@ try {
   }
   let n = 1;
   for (const name of ORDER) await compose(path.join(P, "screenshots", `${n}-${name}.png`), W, H, CAPTIONS[name], { html: `<img src="${SITE}/raw/android/${name}.png">` }), n++;
-  // Widgets, cut out of the emulator picture (1080x2400).
-  const cut = (x, y, w, h, z) => `<div class="w" style="width:${w * z}px;height:${h * z}px;border-radius:${58 * z}px;background:url(${SITE}/raw/android-widgets.png) ${-x * z}px ${-y * z}px/${1080 * z}px auto"></div>`;
+  // The widgets, as the Android tests draw them (android/app/build/widgets, copied to tools/store-raw/widgets).
+  const wid = (name, w) => `<img class="w" src="${SITE}/raw/widgets/${name}.png" style="width:${Math.round(w)}px">`;
   await compose(path.join(P, "screenshots", `${n}-widgets.png`), W, H, CAPTIONS.widgets, {
-    css: ".app{background:linear-gradient(160deg,#E9E9E9,#CFCFCF)}.in{padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:44px}.w{box-shadow:0 10px 30px rgba(0,0,0,.22)}.row{display:flex;gap:40px;align-items:flex-start}",
-    html: `<div class="in">${cut(42, 1130, 946, 446, 0.9)}<div class="row">${cut(42, 574, 446, 446, 0.9)}${cut(42, 296, 446, 168, 0.9)}</div><div style="height:585px;overflow:hidden">${cut(42, 1686, 946, 650, 0.9)}</div></div><img src="${SITE}/raw/android-widgets.png" style="display:none">`,
+    css: ".app{background:linear-gradient(160deg,#E9E9E9,#CFCFCF)}.in{padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:44px}.w{display:block;filter:drop-shadow(0 10px 22px rgba(0,0,0,.28))}.row{display:flex;gap:44px;align-items:flex-start}",
+    html: `<div class="in">${wid("medium", 850)}<div class="row">${wid("small", 403)}${wid("thin", 403)}</div>${wid("large", 850)}</div>`,
   });
 
   // The banner
