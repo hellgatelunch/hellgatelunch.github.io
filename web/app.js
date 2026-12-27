@@ -1,19 +1,44 @@
-// Hawks Lunch — web app. Reads data/menu.json, which a scheduled GitHub Action builds
-// from the school's monthly breakfast and lunch menus (see menu/build.mjs).
+// The lunch menu app. It reads the list of schools (data/schools.json, see menu/schools.mjs) and the menu of each
+// school the family picked. Families only ever choose schools here; schools are added on the add-a-school site.
 (function () {
   "use strict";
 
+  var APP = "Hawks Lunch"; // the app's name, wherever this file says it
   var SWITCH_HOUR = 14; // after 2 PM, show the next school day
   var TZ = "America/Denver"; // the school's time, wherever the viewer is
   var DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var MONL = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   // In the order they're served.
-  var MEALS = [
+  var ALL_MEALS = [
     { id: "breakfast", c: "b", short: "Breakfast" },
-    { id: "break", c: "k", short: "Break", tag: "Middle school" },
+    { id: "break", c: "k", short: "Break" },
     { id: "lunch", c: "l", short: "Lunch" },
   ];
+  var MEALS = ALL_MEALS; // the ones the school on screen serves
+
+  // ---------- schools ----------
+  var FIRST_SCHOOL = "hellgate"; // the first school: what's saved on phones from before there were several belongs to it
+  var MOST = 3;                  // a family can pick this many
+  var LIST = [];                 // every school that is on
+  var SCH = null;                // the one on screen
+  var mine = [];                 // the ones this family picked
+  // If the list can't be loaded at all, Hellgate's families still get their menu (same as BUILT_IN in menu/schools.mjs; a test keeps them equal).
+  var BUILT_IN = [{"id":"hellgate","name":"Hellgate Hawks","full":"Hellgate Elementary K-8","town":"Missoula, Montana","colors":{"main":"#29610B","high":"#F2C200","light":"#5DB52C","line":"#7A5E00"},"meals":["breakfast","break","lunch"],"breakNote":"Middle school","salad":{"1":"Salad bar: Bldg 3 and 4","2":"No salad bar Tue","3":"Salad bar: Bldg 4","4":"Salad bar: Bldg 4","5":"Salad bar: Bldg 3 and 4"},"logo":"img/hawks-logo.png","menu":"data/menu.json","calendar":"calendar.ics"}];
+  var SCHOOL_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+  function words(v, max) { return typeof v === "string" && v.length <= max; }
+  // Only schools that look right; anything odd is left out.
+  function cleanList(o) {
+    if (!o || o.v !== 1 || !Array.isArray(o.schools)) throw new Error("not a list of schools");
+    return o.schools.filter(function (x) {
+      return x && SCHOOL_ID.test(x.id) && words(x.name, 60) && x.name && words(x.town, 60) && words(x.full, 100) && words(x.breakNote, 40) && SchoolLook.ok(x)
+        && Array.isArray(x.meals) && x.menu === (x.id === FIRST_SCHOOL ? "data/menu.json" : "data/schools/" + x.id + "/menu.json")
+        && x.calendar === (x.id === FIRST_SCHOOL ? "calendar.ics" : "data/schools/" + x.id + "/calendar.ics");
+    });
+  }
+  function byId(id) { return LIST.filter(function (x) { return x.id === id; })[0] || null; }
+  // The name something is saved under: Hellgate's as always, any other school's with the school's name behind it.
+  function own(k) { return SCH && SCH.id !== FIRST_SCHOOL ? k + "@" + SCH.id : k; }
 
   var $ = function (id) { return document.getElementById(id); };
   function p2(n) { return (n < 10 ? "0" : "") + n; }
@@ -66,7 +91,11 @@
 
   // Which meals to show (the viewer's choice, remembered on this device).
   var show = { breakfast: true, "break": true, lunch: true };
-  try { var saved = JSON.parse(store("hl-meals") || "null"); if (saved) for (var s in show) if (has(saved, s)) show[s] = !!saved[s]; } catch (e) {}
+  function loadShow() {
+    show = { breakfast: true, "break": true, lunch: true };
+    try { var was = JSON.parse(store(own("hl-meals")) || "null"); if (was) for (var x in show) if (has(was, x)) show[x] = !!was[x]; } catch (e) {}
+    if (!MEALS.some(function (m) { return show[m.id]; })) MEALS.forEach(function (m) { show[m.id] = true; });
+  }
 
   // One icon per meal, the same as the iPhone app: sunrise, apple, fork and knife.
   var ICONS = {
@@ -99,8 +128,10 @@
       return fromMonthly(M.lunch, k);
     }
     if (id === "breakfast") return fromMonthly(M.breakfast, k);
-    // Breakfast @ Break: same menu every week of a month, on school days only.
+    // Break: day by day, or (Breakfast @ Break) the same menu every week of a month. On school days only.
     if (!M.brk || weekend(d) || !schoolDay(d)) return null;
+    if (M.brk.days && has(M.brk.days, k)) return M.brk.days[k].items ? { items: M.brk.days[k].items } : null;
+    if (!M.brk.menus) return null;
     for (var i = 0; i < M.brk.menus.length; i++) {
       var mm = M.brk.menus[i];
       if (mm.months.indexOf(d.getMonth() + 1) >= 0) return { items: mm.days[d.getDay() - 1].concat(M.brk.always || []) };
@@ -126,51 +157,50 @@
     return { day: day, ok: false, label: null };
   }
 
-  function salad(dow) {
-    var b3 = dow === 1 || dow === 5, b4 = dow !== 2;
-    if (b3 && b4) return "Salad bar: Bldg 3 and 4";
-    if (b4) return "Salad bar: Bldg 4";
-    return "No salad bar Tue";
-  }
+  function salad(dow) { var t = SCH.salad && SCH.salad[dow]; return words(t, 80) ? t : ""; }
 
   // Favorite foods, saved separately for each meal ("lunch|cheeseburger" → 1), so a favorite
   // shows again whenever that food comes back. Kept on this phone only; never sent anywhere.
   var likes = {};
-  try { likes = JSON.parse(store("hl-likes") || "{}") || {}; } catch (e) { likes = {}; }
-  if (typeof likes !== "object" || Array.isArray(likes)) likes = {};
   function foodKey(s) { return String(s).toLowerCase().replace(/\s+/g, " ").trim(); }
   function likeKey(meal, s) { return meal + "|" + foodKey(s); }
-  // Ratings saved before they were per meal ("cheeseburger") apply to every meal: convert them once.
-  Object.keys(likes).forEach(function (k) {
-    if (k.indexOf("|") >= 0) return;
-    MEALS.forEach(function (m) { if (!has(likes, m.id + "|" + k)) likes[m.id + "|" + k] = likes[k]; });
-    delete likes[k];
-  });
-  // Only favorites are kept now (the old thumbs-down ratings are dropped).
-  Object.keys(likes).forEach(function (k) { if (likes[k] !== 1) delete likes[k]; });
+  function loadLikes() {
+    try { likes = JSON.parse(store(own("hl-likes")) || "{}") || {}; } catch (e) { likes = {}; }
+    if (typeof likes !== "object" || Array.isArray(likes)) likes = {};
+    // Ratings saved before they were per meal ("cheeseburger") apply to every meal: convert them once.
+    Object.keys(likes).forEach(function (k) {
+      if (k.indexOf("|") >= 0) return;
+      ALL_MEALS.forEach(function (m) { if (!has(likes, m.id + "|" + k)) likes[m.id + "|" + k] = likes[k]; });
+      delete likes[k];
+    });
+    // Only favorites are kept now (the old thumbs-down ratings are dropped).
+    Object.keys(likes).forEach(function (k) { if (likes[k] !== 1) delete likes[k]; });
+  }
   function isFav(meal, s) { var k = likeKey(meal, s); return has(likes, k) && likes[k] === 1; }
   function toggleFav(meal, s) {
     var k = likeKey(meal, s);
     if (has(likes, k)) delete likes[k]; else likes[k] = 1;
-    store("hl-likes", JSON.stringify(likes));
+    store(own("hl-likes"), JSON.stringify(likes));
     store("hl-likes-hint", "1");
   }
 
   // Each school day's lunch: eaten at school or brought from home ("2026-11-20" → "school" | "home").
   var plan = {};
-  try { plan = safeParse(store("hl-plan") || "{}") || {}; } catch (e) { plan = {}; }
-  if (typeof plan !== "object" || Array.isArray(plan)) plan = {};
+  function loadPlan() {
+    try { plan = safeParse(store(own("hl-plan")) || "{}") || {}; } catch (e) { plan = {}; }
+    if (typeof plan !== "object" || Array.isArray(plan)) plan = {};
+  }
   function planFor(d) { var v = has(plan, key(d)) ? plan[key(d)] : null; return v === "school" || v === "home" ? v : null; }
   function setPlan(k, v) {
     if (plan[k] === v) delete plan[k]; else plan[k] = v; // tapping the chosen one again clears it
-    store("hl-plan", JSON.stringify(plan));
+    store(own("hl-plan"), JSON.stringify(plan));
     store("hl-likes-hint", "1");
   }
   // Forget choices older than about three months.
   function prunePlan(today) {
     var cut = key(add(today, -90)), changed = false;
     Object.keys(plan).forEach(function (k) { if (!/^\d{4}-\d\d-\d\d$/.test(k) || k < cut) { delete plan[k]; changed = true; } });
-    if (changed) store("hl-plan", JSON.stringify(plan));
+    if (changed) store(own("hl-plan"), JSON.stringify(plan));
   }
   // Ask the browser to keep this site's saved data (ratings, meal choices) instead of clearing it when space runs low.
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {}); } catch (e) {}
@@ -178,6 +208,7 @@
   var HEART = '<path d="M12 20s-7-4.4-9-8.6C1.6 8.4 3.4 5 6.8 5c2 0 3.3 1.1 5.2 3 1.9-1.9 3.2-3 5.2-3 3.4 0 5.2 3.4 3.8 6.4C19 15.6 12 20 12 20z"/>';
   var SCHOOL = '<path d="M12.24 3.56L23.22 9.05A0.51 0.51 0 0 1 23.22 9.96L22.39 10.37V14.6L23.28 17.73A0.54 0.54 0 0 1 22.77 18.48H20.25A0.54 0.54 0 0 1 19.71 17.73L20.6 14.6V11.25L12.24 15.43A0.54 0.54 0 0 1 11.76 15.43L0.78 9.96A0.51 0.51 0 0 1 0.78 9.05L11.76 3.56A0.54 0.54 0 0 1 12.24 3.56z" fill="currentColor" stroke="none"/><path d="M6 13.9L12 16.9L18 13.9V17.2C18 18.86 15.32 20.2 12 20.2 8.68 20.2 6 18.86 6 17.2z" fill="currentColor" stroke="none"/>'; // a solid graduation cap
   var HOME = '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5v11h13v-11"/><path d="M10 20.5v-6h4v6"/>';
+  var CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
   var BACK = '<path d="M14.5 5.5L8 12l6.5 6.5"/>', FWD = '<path d="M9.5 5.5L16 12l-6.5 6.5"/>';
   function svg(paths) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + paths + "</svg>"; }
 
@@ -263,11 +294,20 @@
     var arr = function (n) { return '<button type="button" class="arr" data-go="' + n + '"' + (step(k, n) === k ? " disabled" : "") + ' aria-label="' + (n < 0 ? "Previous " : "Next ") + v + '">' + svg(n < 0 ? BACK : FWD) + "</button>"; };
     return '<div class="t dt' + (arrowsOn ? " show" : "") + '" data-k="dt" data-ars><button type="button" class="ti" data-ars aria-expanded="' + arrowsOn + '"><b>' + t1 + "</b><span>" + t2 + '</span></button><span class="ars">' + arr(-1) + arr(1) + "</span></div>";
   }
-  function logoTile() { return '<button type="button" class="t lo" data-k="lo" data-still data-home aria-label="Go to today\'s menu"><img class="logo" src="img/hawks-logo.png" width="774" height="448" alt=""></button>'; }
+  function logoTile() { return '<button type="button" class="t lo" data-k="lo" data-still data-home aria-label="Go to today\'s menu"><img class="logo" src="' + SCH.logo + '" width="774" height="448" alt=""></button>'; }
   function viewTile() {
     var all = ["day", "week", "month"];
     return '<div class="vw w2" role="group" aria-label="View" data-k="vw" data-still>' + thumb("vw", "--n:" + all.indexOf(s.view))
       + all.map(function (x) { return '<button type="button" data-view="' + x + '" aria-pressed="' + (s.view === x) + '">' + x.charAt(0).toUpperCase() + x.slice(1) + "</button>"; }).join("") + "</div>";
+  }
+
+  // Kids at more than one school: each school's logo and name, side by side. A tap shows that school.
+  function kidsTile() {
+    if (mine.length < 2) return "";
+    return '<div class="ks w2' + (mine.length === 3 ? " three" : "") + '" role="group" aria-label="Your schools" data-k="ks" data-still>' + mine.map(function (id) {
+      var x = byId(id);
+      return '<button type="button" data-school="' + id + '" aria-pressed="' + (x === SCH) + '" style="background:' + x.colors.main + '"><img src="' + x.logo + '" width="774" height="448" alt=""><span>' + esc(x.name) + "</span></button>";
+    }).join("") + "</div>";
   }
 
   // Sides stack one to a line. Break has three, so its last two share a line and both small tiles stay level.
@@ -284,7 +324,7 @@
   function mealTile(m, k, full) {
     var d = D(k), l = mealFor(m.id, d), lunch = m.id === "lunch", ok = real(l);
     return '<section class="t ' + (lunch ? "lu big w2" : "sm " + m.c + (full ? " w2" : "")) + '" data-k="' + m.c + '"><div class="row">' + lab(m) + (l && l.items ? heart(m.id, l.items[0]) : "") + "</div>"
-      + food(m, d, l, !lunch) + (m.tag ? '<p class="s">' + m.tag + "</p>" : "") + (lunch && ok ? '<p class="sal">' + salad(d.getDay()) + "</p>" : "") + "</div>"
+      + food(m, d, l, !lunch) + (m.id === "break" && SCH.breakNote ? '<p class="s">' + esc(SCH.breakNote) + "</p>" : "") + (lunch && ok && salad(d.getDay()) ? '<p class="sal">' + esc(salad(d.getDay())) + "</p>" : "") + "</div>"
       + (lunch && ok ? pair(k, "seg", true) : "") + "</section>";
   }
   function offTile(k, cls) {
@@ -349,7 +389,7 @@
   }
   function draw() {
     $("g").className = "g v-" + s.view;
-    put(dateTile() + logoTile() + viewTile() + (s.view === "week" ? weekOf(s.day).map(weekRow).join("") : s.view === "month" ? monthTiles() : meals(s.day) + hint() + glance()));
+    put(dateTile() + logoTile() + viewTile() + kidsTile() + (s.view === "week" ? weekOf(s.day).map(weekRow).join("") : s.view === "month" ? monthTiles() : meals(s.day) + hint() + glance()));
   }
   // Breakfast and break start their sides on the same line, whichever name is longer.
   function level() {
@@ -379,7 +419,7 @@
 
   // A button's own name, so the keyboard stays on it when the tiles are redrawn.
   function nameOf(e) {
-    return ["data-meal", "data-food", "data-plan", "data-view", "data-go", "data-day", "data-open", "data-home", "data-chip", "data-ars"].filter(function (a) { return e.hasAttribute(a); })
+    return ["data-meal", "data-food", "data-plan", "data-view", "data-go", "data-day", "data-open", "data-home", "data-chip", "data-ars", "data-school"].filter(function (a) { return e.hasAttribute(a); })
       .map(function (a) { return "[" + a + '="' + (window.CSS && CSS.escape ? CSS.escape(e.getAttribute(a)) : e.getAttribute(a)) + '"]'; }).join("");
   }
   function refocus() { if (!keepFocus) return; var e = document.querySelector("#g button" + keepFocus); keepFocus = null; if (e) e.focus({ preventScroll: true }); }
@@ -511,6 +551,8 @@
     if (b.hasAttribute("data-retry")) return location.reload();
     if (b.hasAttribute("data-hint")) return release(begin("acc", 1, function () { store("hl-likes-hint", "1"); }), true, 0, 170, 24);
     if (a("chip")) return toggleMeal(a("chip"));
+    if (a("school")) return a("school") === SCH.id ? undefined : swap(a("school"));
+    if (b.hasAttribute("data-choose")) return openPicker();
     if (b.classList.contains("heart")) {
       var name = nameOf(b), meal = a("meal"), f = a("food");
       begin("tick", 1, function () { toggleFav(meal, f); });
@@ -538,8 +580,8 @@
   function toggleMeal(id) {
     release(begin("acc", 1, function () {
       show[id] = !show[id];
-      if (!show.breakfast && !show["break"] && !show.lunch) show[id] = true; // keep at least one
-      store("hl-meals", JSON.stringify(show));
+      if (!MEALS.some(function (m) { return show[m.id]; })) show[id] = true; // keep at least one
+      store(own("hl-meals"), JSON.stringify(show));
       renderToggles();
     }), true, 0, 170, 24);
   }
@@ -548,10 +590,13 @@
   function bounds() {
     var all = Object.keys(M.typed);
     [M.lunch, M.breakfast].forEach(function (m) { all = all.concat(Object.keys(m.days), m.noLunch); });
+    if (M.brk && M.brk.days) all = all.concat(Object.keys(M.brk.days));
     all = all.filter(function (k) { return /^\d{4}-\d\d-\d\d$/.test(k) && !weekend(D(k)); }).concat(key(picked.day)).sort();
     FIRST = all[0]; LAST = all[all.length - 1];
   }
-  function render() {
+  // stay: another school, but the same day and the same one of Day, Week, Month.
+  function render(stay) {
+    var view = s.view, day = s.day;
     finish();
     now = schoolNow();
     prunePlan(now.day);
@@ -559,9 +604,168 @@
     while (weekend(picked.day)) picked.day = add(picked.day, 1);
     TODAY = key(now.day);
     bounds();
-    s.view = "day"; s.day = key(picked.day);
+    s.view = stay ? view : "day"; s.day = stay && day >= FIRST && day <= LAST ? day : key(picked.day);
     renderToggles(); draw();
   }
+
+  // ---------- one school's menu ----------
+  var menus = {}, turn = 0;
+  function getMenu(path) {
+    if (menus[path]) return menus[path];
+    menus[path] = fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(safeParse);
+    menus[path].catch(function () { delete menus[path]; }); // so the next tap tries again
+    return menus[path];
+  }
+  // Makes a school the one on screen, once its menu is here. false if another school was tapped in the meantime.
+  function use(x) {
+    var t = ++turn;
+    return getMenu(x.menu).then(function (data) {
+      if (t !== turn) return false;
+      if (M && s.day) finish();
+      // ?pictures previews how months without typed-in days look (all from the school's pictures).
+      var empty = { months: {}, days: {}, noLunch: [] };
+      become(x);
+      M = {
+        typed: preview("pictures") !== null ? {} : data.typed || {},
+        lunch: { months: data.months || {}, days: data.days || {}, noLunch: data.noLunch || [] },
+        breakfast: data.breakfast || empty,
+        brk: data["break"] || null,
+        page: data.page,
+      };
+      return true;
+    });
+  }
+  // Everything that goes with a school except its menu: colors, meals, what this family saved, the calendar link.
+  function become(x) {
+    SCH = x;
+    MEALS = ALL_MEALS.filter(function (m) { return x.meals.indexOf(m.id) >= 0; });
+    loadShow(); loadLikes(); loadPlan();
+    SchoolLook.apply(x);
+    keep();
+    $("title").textContent = APP + ": " + x.name + " breakfast and lunch";
+    mySchools(); calendarLinks();
+  }
+  // The picks are only written when the family picks, so a school that is switched off for a day comes back by itself.
+  function keepMine() { store("hl-schools", JSON.stringify(mine)); }
+  function keep() {
+    store("hl-school", SCH.id);
+    store("hl-look", JSON.stringify({ id: SCH.id, logo: SCH.logo, colors: SCH.colors }));
+  }
+  // No connection and no saved copy.
+  function trouble(x) {
+    finish(); become(x); M = null; s.day = "";
+    put('<div class="t dt" data-k="dt"><div class="ti"><b>' + APP + "</b><span>" + esc(x.name) + "</span></div></div>" + logoTile() + kidsTile()
+      + '<div class="t of w2" data-k="l"><p class="off">Couldn\'t load the menu</p><p class="s">Check your connection and try again.</p><button class="btn" type="button" data-retry>Try again</button></div>');
+  }
+
+  // ---------- choosing schools ----------
+  var want = [];
+  // The card near the end of the page: this family's schools, and the way to choose others.
+  function mySchools() {
+    $("mine").innerHTML = mine.map(function (id) {
+      var x = byId(id), on = x === SCH;
+      return '<button type="button" data-school="' + id + '"' + (on ? ' aria-current="true"' : "") + '><i style="background:' + x.colors.main + '"><img src="' + x.logo + '" width="774" height="448" alt=""></i><span>' + esc(x.name) + "</span>" + (on ? svg(CHECK) : "") + "</button>";
+    }).join("") + '<button type="button" class="pickmore" data-choose>Choose schools</button>';
+  }
+  // Another of this family's schools: the same day and view, in that school's colors.
+  function swap(id) {
+    var x = byId(id), from = document.activeElement, bar = !!(from && from.closest && from.closest(".ks") && from.matches(":focus-visible"));
+    Array.prototype.forEach.call(document.querySelectorAll(".ks [data-school]"), function (e) { e.setAttribute("aria-pressed", String(e.getAttribute("data-school") === id)); });
+    use(x).then(function (ok) {
+      if (!ok) return;
+      render(true);
+      var g = $("g"), b = bar && document.querySelector('.ks [data-school="' + id + '"]');
+      if (b) b.focus({ preventScroll: true });
+      if (g.animate && !HM.calm.matches) g.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 260, easing: "ease-out" });
+      $("say").textContent = x.name;
+    }).catch(function (e) { if (window.console) console.error(e); trouble(x); });
+  }
+  function plainWords(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+  function drawPicker() {
+    var q = plainWords($("q").value).split(" ").filter(Boolean);
+    var hit = LIST.filter(function (x) { var t = " " + plainWords([x.name, x.full, x.town].join(" ")); return q.every(function (w) { return t.indexOf(" " + w) >= 0; }); });
+    $("list").innerHTML = hit.map(function (x) {
+      return '<button type="button" class="sch" data-pick="' + x.id + '" style="--c:' + x.colors.main + '"><i class="ck">' + svg(CHECK) + "</i><span><b>" + esc(x.name) + "</b><span>" + esc(x.town) + '</span></span><img src="' + x.logo + '" width="774" height="448" alt=""></button>';
+    }).join("") || '<div class="none"><b>' + (LIST.length ? "No school found" : "No schools yet") + "</b><p>" + (LIST.length ? "Check the spelling, or search by town." : "Please check back soon.") + "</p></div>";
+    $("pick-sub").textContent = LIST.length > 1 ? "Pick up to " + MOST + " schools." : "";
+    $("find").hidden = LIST.length < 2;
+    $("pick-close").hidden = !SCH;
+    ready();
+  }
+  function ready() {
+    var b = $("pick-show"), n = want.length, full = n >= MOST;
+    b.disabled = !n;
+    b.textContent = n > 1 ? "Show " + n + " schools" : n ? "Show menu" : "Pick a school";
+    Array.prototype.forEach.call(document.querySelectorAll(".sch"), function (e) { var on = want.indexOf(e.getAttribute("data-pick")) >= 0; e.setAttribute("aria-pressed", String(on)); e.disabled = full && !on; });
+    $("most").hidden = !full || LIST.length <= MOST;
+  }
+  function openPicker() {
+    finish();
+    want = mine.slice();
+    $("q").value = "";
+    drawPicker();
+    $("pick").hidden = false; $("pick").scrollTop = 0;
+    $("app").inert = true;
+    document.documentElement.classList.add("picking");
+    if (SCH) { history.pushState({ pick: 1 }, ""); $("pick-close").focus({ preventScroll: true }); } // the phone's back button closes it
+  }
+  function closePicker() {
+    if ($("pick").hidden) return;
+    $("pick").hidden = true;
+    $("app").inert = false;
+    document.documentElement.classList.remove("picking");
+    if (history.state && history.state.pick) history.back();
+  }
+  window.addEventListener("popstate", closePicker);
+  // The schools with a check are the ones in this family's app.
+  function choose() {
+    var before = mine.join(), here = SCH && want.indexOf(SCH.id) >= 0;
+    mine = want.slice();
+    keepMine();
+    if (!here) { grow(byId(mine[0])); return; }
+    closePicker();
+    if (mine.join() === before) return;
+    mySchools(); draw(); window.scrollTo(0, 0); others(); remindSchools();
+  }
+  // The school's own tile grows until its color fills the screen; then the app's usual opening takes over.
+  function grow(x) {
+    if (closeOpening) closeOpening();
+    var tile = document.querySelector('.sch[data-pick="' + x.id + '"]');
+    var after = function () { installCard(); reminderCard(); others(); remindSchools(); };
+    var failed = function (e) { if (window.console) console.error(e); closePicker(); trouble(x); };
+    getMenu(x.menu).catch(function () {}); // on its way while the tile grows
+    if (HM.calm.matches || !tile || !tile.animate) { use(x).then(function (ok) { if (!ok) return; render(); closePicker(); window.scrollTo(0, 0); after(); }).catch(failed); return; }
+    var small = tile.querySelector("img"), box = tile.getBoundingClientRect(), a = small.getBoundingClientRect(), cover = document.createElement("div");
+    var how = { duration: 420, easing: "cubic-bezier(.3,.7,.2,1)", fill: "both" };
+    cover.id = "intro"; cover.className = "intro"; cover.style.setProperty("--cover", x.colors.main);
+    cover.innerHTML = '<i></i><img src="' + x.logo + '" width="774" height="448" alt=""><p>Loading the menu…</p>';
+    document.body.appendChild(cover);
+    var ground = cover.querySelector("i"), big = cover.querySelector("img"), b = big.getBoundingClientRect(), f = ground.getBoundingClientRect();
+    small.style.visibility = "hidden";
+    var g = ground.animate([{ clipPath: "inset(" + box.top + "px " + (f.width - box.right) + "px " + (f.height - box.bottom) + "px " + box.left + "px round 26px)" }, { clipPath: "inset(0px 0px 0px 0px round 0px)" }], how);
+    big.style.transformOrigin = "0 0";
+    var m = big.animate([{ transform: "translate(" + (a.left - b.left) + "px," + (a.top - b.top) + "px) scale(" + a.width / b.width + ")" }, { transform: "none" }], how);
+    setTimeout(function () { SchoolLook.bars(x.colors.main); }, 240);
+    Promise.all([g.finished, m.finished]).then(function () { return use(x); }).then(function (ok) {
+      if (!ok) return;
+      render(); closePicker(); window.scrollTo(0, 0);
+      after();
+      small.style.visibility = ""; g.cancel(); m.cancel();
+      closeOpening = HM.opening(cover, $("app"), Promise.resolve(), new Promise(function (r) { setTimeout(r, 380); }), function () { SchoolLook.bars(); }, function () { closeOpening = null; });
+    }).catch(function (e) { cover.remove(); SchoolLook.bars(); failed(e); });
+  }
+  // The family's other schools: their menus too, so a tap shows them at once and they're there without a connection.
+  function others() { mine.forEach(function (id) { var x = byId(id); if (x && x !== SCH) getMenu(x.menu).catch(function () {}); }); }
+  $("q").addEventListener("input", drawPicker);
+  $("pick-show").onclick = choose;
+  $("pick-close").onclick = function () { closePicker(); var b = document.querySelector("[data-choose]"); if (b) b.focus({ preventScroll: true }); };
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-pick]"), id = b && b.getAttribute("data-pick"), n = want.indexOf(id);
+    if (!id) return;
+    if (n >= 0) want.splice(n, 1); else if (want.length < MOST) want.push(id);
+    ready();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && SCH) closePicker(); });
 
   // The opening, once the menu and the fonts are in: the big logo shrinks into its tile.
   function fontsReady() {
@@ -593,7 +797,7 @@
     var cover = $("intro");
     if (!cover) return;
     // The phone's bars match the page again, as soon as the green leaves the edges.
-    var bars = function () { Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = m.getAttribute("data-then"); }); };
+    var bars = function () { SchoolLook.bars(); };
     var nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
     if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); document.documentElement.classList.remove("op"); return bars(); }
     window.scrollTo(0, 0);
@@ -605,7 +809,7 @@
     closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; if (installEvent) installOffer(); });
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
-  if (LOCAL) window.HL_TEST = { s: s, go: go, view: setView, draw: draw, finish: finish, plan: plan, likes: likes, show: show, range: function () { return [FIRST, LAST]; } };
+  if (LOCAL) window.HL_TEST = { s: s, go: go, view: setView, draw: draw, finish: finish, get plan() { return plan; }, get likes() { return likes; }, get show() { return show; }, get school() { return SCH && SCH.id; }, get schools() { return mine.slice(); }, range: function () { return [FIRST, LAST]; } };
 
   // "Add to your home screen". When Chrome offers its own installer, the button is a real Install.
   // Otherwise (always on iPhone; often on Android, where Chrome waits until a site has been used a
@@ -621,7 +825,7 @@
 
   // Android: steps for Chrome, Samsung Internet or Firefox; inside other apps, open in Chrome first.
   function androidSteps(ua) {
-    var done = "<li>Tap <strong>Install</strong> or <strong>Add</strong>. The Hawks icon appears on your home screen.</li>";
+    var done = "<li>Tap <strong>Install</strong> or <strong>Add</strong>. The " + APP + " icon appears on your home screen.</li>";
     if (/SamsungBrowser/.test(ua)) {
       return "<li>Tap the menu " + glyph(MENU) + " at the bottom of Samsung Internet.</li>"
         + "<li>Tap <strong>Add page to</strong>, then <strong>Home screen</strong>.</li>" + done;
@@ -638,14 +842,14 @@
       + glyph(VDOTS) + " menu says <strong>Open in Chrome</strong>: tap that, or this button."
       + '<a class="btn btn-quiet open-chrome" href="' + chrome + '">Open in Chrome</a></li>'
       + "<li>In Chrome, tap the menu " + glyph(VDOTS) + " (top right, or bottom right if your address bar is at the bottom).</li>"
-      + "<li>Tap <strong>Install and create shortcut</strong> (on older Chrome: <strong>Add to Home screen</strong> or <strong>Install app</strong>). If it asks, choose <strong>Install</strong>. The Hawks Lunch icon appears on your home screen.</li>";
+      + "<li>Tap <strong>Install and create shortcut</strong> (on older Chrome: <strong>Add to Home screen</strong> or <strong>Install app</strong>). If it asks, choose <strong>Install</strong>. The " + APP + " icon appears on your home screen.</li>";
   }
 
   // Which steps fit this phone and browser.
   function installSteps(ua) {
     // From the old icon: remove it first, then add the app again from its new address.
     var swap = OLD_ICON
-      ? "<li>Hawks Lunch has a new address. A Hawks icon added to your home screen <strong>before the move</strong> "
+      ? "<li>" + APP + " has a new address. A Hawks icon added to your home screen <strong>before the move</strong> "
         + "can't get reminders: press and hold it, tap <strong>Remove App</strong> "
         + "(or <strong>Delete Bookmark</strong>), then <strong>Delete</strong>.</li>"
         + "<li>Open " + (/android/i.test(ua) ? "<strong>Chrome</strong>" : "<strong>Safari</strong>")
@@ -653,7 +857,7 @@
       : "";
     if (/android/i.test(ua)) return swap + androidSteps(ua);
     var addSteps = "<li>Scroll down and tap <strong>Add to Home Screen</strong> " + glyph(PLUS) + "</li>"
-      + "<li>Tap <strong>Add</strong>. The Hawks icon appears on your home screen.</li>";
+      + "<li>Tap <strong>Add</strong>. The " + APP + " icon appears on your home screen.</li>";
     if (/CriOS|FxiOS|EdgiOS/.test(ua)) {
       return "<li>Tap <strong>Share</strong> " + glyph(SHARE) + " in the address bar.</li>" + addSteps;
     }
@@ -757,14 +961,14 @@
       card.hidden = !(ios && !standalone && location.protocol === "https:");
       btn.hidden = true;
       status.textContent = OLD_ICON
-        ? "Hawks icons added before the move to this address can't get reminders on iPhone. Remove the old icon and add Hawks Lunch again (steps at the top), then turn this on from the new icon."
-        : "On iPhone, add Hawks Lunch to your home screen first, then turn this on from the home-screen app.";
+        ? "Hawks icons added before the move to this address can't get reminders on iPhone. Remove the old icon and add " + APP + " again (steps at the top), then turn this on from the new icon."
+        : "On iPhone, add " + APP + " to your home screen first, then turn this on from the home-screen app.";
       return;
     }
     card.hidden = false;
     if (Notification.permission === "denied") {
       btn.hidden = true;
-      status.textContent = note || "Notifications are blocked for Hawks Lunch. Allow them in your phone's settings to get the reminder.";
+      status.textContent = note || "Notifications are blocked for " + APP + ". Allow them in your phone's settings to get the reminder.";
       return;
     }
     btn.hidden = false;
@@ -789,7 +993,7 @@
         return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64urlToBytes(VAPID_PUBLIC_KEY) });
       });
     }).then(function (sub) {
-      return reminderApi("POST", { subscription: sub.toJSON() });
+      return reminderApi("POST", { subscription: sub.toJSON(), schools: mine });
     }).then(function () {
       store("hl-reminder", "on");
       reminderCard("Done. 7:30 PM on school nights.");
@@ -812,6 +1016,14 @@
     });
   }
 
+  // The reminder is on and the family's schools changed: tomorrow evening's message is for the new ones.
+  function remindSchools() {
+    if (!pushSupported() || store("hl-reminder") !== "on") return;
+    navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (sub) return reminderApi("POST", { subscription: sub.toJSON(), schools: mine, quiet: true });
+    }).catch(function () { store("hl-reminder-late", "1"); }); // no connection: told the next time the app opens
+  }
+
   // Works offline after the first visit (and lets Android offer to install it).
   if ("serviceWorker" in navigator && (location.protocol === "https:" || LOCAL)) {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
@@ -819,56 +1031,92 @@
 
   // "Get it in your calendar". iPhone: one tap subscribes (webcal:). Google can only add a
   // calendar from a computer, so its button opens the two-step how-to instead of a dead link.
-  (function () {
-    var base = location.host + location.pathname.replace(/[^/]*$/, "");
-    $("cal-apple").href = "webcal://" + base + "calendar.ics";
-    $("cal-google").onclick = function () {
-      var open = $("cal-google-help").hidden;
-      $("cal-google-help").hidden = !open;
-      $("cal-google").setAttribute("aria-expanded", String(open));
-    };
-    $("cal-copy").onclick = function () {
-      var url = location.protocol + "//" + base + "calendar.ics";
-      var done = function () { $("cal-copy").textContent = "Link copied"; setTimeout(function () { $("cal-copy").textContent = "Copy calendar link"; }, 2000); };
-      if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt("Copy this calendar link:", url); });
-      else prompt("Copy this calendar link:", url);
-    };
-  })();
+  var base = location.host + location.pathname.replace(/[^/]*$/, "");
+  function calendarLinks() {
+    var first = SCH.id === FIRST_SCHOOL, google = "google/" + (first ? "" : "?school=" + SCH.id);
+    $("cal-apple").href = "webcal://" + base + SCH.calendar;
+    $("cal-google-direct").href = google;
+    $("cal-at").textContent = base + (first ? "google" : google);
+    $("cal-name").textContent = first ? "Hawks Lunch" : SCH.name + " Lunch";
+    $("cal-old").hidden = !first;
+  }
+  $("cal-google").onclick = function () {
+    var open = $("cal-google-help").hidden;
+    $("cal-google-help").hidden = !open;
+    $("cal-google").setAttribute("aria-expanded", String(open));
+  };
+  $("cal-copy").onclick = function () {
+    var url = location.protocol + "//" + base + SCH.calendar;
+    var done = function () { $("cal-copy").textContent = "Link copied"; setTimeout(function () { $("cal-copy").textContent = "Copy calendar link"; }, 2000); };
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, function () { prompt("Copy this calendar link:", url); });
+    else prompt("Copy this calendar link:", url);
+  };
 
-  fetch("data/menu.json", { cache: "no-cache" })
+  // ---------- starting ----------
+  // A link to one school (on its flyer): …/?school=pine-ridge. The address is tidied once it's read.
+  var asked = (location.search.match(/[?&]school=([a-z0-9-]{1,40})(?:&|$)/) || [])[1] || "";
+  if (asked) try { history.replaceState(null, "", location.pathname + location.search.replace(/([?&])school=[a-z0-9-]+(&|$)/, function (m, a, z) { return z ? a : ""; }) + location.hash); } catch (e) { /* the address stays as it is */ }
+
+  // The schools this family picked, without any that are switched off now.
+  function savedSchools() {
+    var a = null;
+    try { a = JSON.parse(store("hl-schools") || "null"); } catch (e) { /* nothing saved */ }
+    a = Array.isArray(a) ? a.filter(function (id, i) { return byId(id) && a.indexOf(id) === i; }).slice(0, MOST) : [];
+    // Hellgate's families from before there were several schools, and everyone while there's only one: nothing to pick.
+    var used = ["hl-likes", "hl-plan", "hl-meals", "hl-reminder", "hl-likes-hint", "hl-install-dismissed"].some(function (k) { return store(k) !== null; });
+    if (!a.length && !store("hl-schools") && used && byId(FIRST_SCHOOL)) a = [FIRST_SCHOOL];
+    if (!a.length && LIST.length === 1) a = [LIST[0].id];
+    return a;
+  }
+  // A new family: the school list, once the opening's green has faded.
+  function start() {
+    var cover = $("intro"), root = document.documentElement;
+    openPicker();
+    root.classList.remove("bare", "op");
+    SchoolLook.bars();
+    if (!cover) return;
+    if (HM.calm.matches || !cover.animate) return cover.remove();
+    cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: 200, easing: "ease-out", fill: "both" }).onfinish = function () { cover.remove(); };
+  }
+
+  // The school shown last is the likely one, so its menu is fetched along with the list.
+  var last = store("hl-school");
+  if (!asked) getMenu(!last || last === FIRST_SCHOOL || !SCHOOL_ID.test(last) ? "data/menu.json" : "data/schools/" + last + "/menu.json").catch(function () {});
+  fetch("data/schools.json", { cache: "no-cache" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
-    .then(safeParse)
-    .then(function (data) { return logoIn.then(function () { return data; }); }) // the logo before any words, see .bare in style.css
-    .then(function (data) {
-      // ?pictures previews how months without typed-in days look (all from the school's pictures).
-      var pictures = preview("pictures") !== null;
-      var empty = { months: {}, days: {}, noLunch: [] };
-      M = {
-        typed: pictures ? {} : data.typed || {},
-        lunch: { months: data.months || {}, days: data.days || {}, noLunch: data.noLunch || [] },
-        breakfast: data.breakfast || empty,
-        brk: data["break"] || null,
-        page: data.page,
-      };
-      render();
-      installCard();
-      reminderCard();
-      return fontsReady().then(play);
+    .then(function (text) { var list = cleanList(safeParse(text)); store("hl-list", text); return list; })
+    .catch(function (e) {
+      if (window.console) console.error(e);
+      try { return cleanList(safeParse(store("hl-list"))); } catch (x) { return BUILT_IN; } // the last one that worked
+    })
+    .then(function (list) { return logoIn.then(function () { return list; }); }) // the logo before any words, see .bare in style.css
+    .then(function (list) {
+      LIST = list;
+      mine = savedSchools();
+      if (byId(asked)) mine = [asked].concat(mine.filter(function (id) { return id !== asked; })).slice(0, MOST);
+      if (!mine.length) return start();
+      if (byId(asked) || !store("hl-schools")) keepMine();
+      var x = byId(byId(asked) ? asked : mine.indexOf(last) >= 0 ? last : mine[0]);
+      return use(x).then(function () {
+        render();
+        installCard();
+        reminderCard();
+        others();
+        if (store("hl-reminder-late") === "1" || byId(asked)) { store("hl-reminder-late", "0"); remindSchools(); }
+        return fontsReady().then(play);
+      }, function (e) {
+        if (window.console) console.error(e);
+        trouble(x);
+        play();
+      });
     })
     .then(function () {
       // Coming back to the app later in the day (or the next day): recompute.
-      var lastKey = key(now.day) + now.hour;
+      var stamp = function () { var n = schoolNow(); return key(n.day) + n.hour; }, seen = stamp();
       document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState !== "visible") return;
-        var n = schoolNow();
-        if (key(n.day) + n.hour !== lastKey) { lastKey = key(n.day) + n.hour; render(); }
+        if (document.visibilityState !== "visible" || !M) return;
+        if (stamp() !== seen) { seen = stamp(); render(); }
       });
     })
-    .catch(function (e) {
-      if (window.console) console.error(e);
-      if (M && s.day) return; // the menu is up; something small went wrong after it
-      put('<div class="t dt" data-k="dt"><div class="ti"><b>Hawks Lunch</b><span>Hellgate K-8</span></div></div>' + logoTile()
-        + '<div class="t of w2" data-k="l"><p class="off">Couldn\'t load the menu</p><p class="s">Check your connection and try again.</p><button class="btn" type="button" data-retry>Try again</button></div>');
-      play();
-    });
+    .catch(function (e) { if (window.console) console.error(e); });
 })();

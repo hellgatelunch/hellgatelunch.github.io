@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Schools</title>
+<link rel="icon" href="favicon.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<noscript><p class="card alone">This page needs JavaScript.</p></noscript>
+
+<!-- Signing in -->
+<main id="door" class="door" hidden>
+  <form id="in" class="card alone" hidden>
+    <h1>Schools</h1>
+    <p>Sign in to add or change a school.</p>
+    <label>Password<input id="in-pw" type="password" autocomplete="current-password" required></label>
+    <label>6-digit code<input id="in-code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+    <p class="hint">The code is in the authenticator app on your phone.</p>
+    <p class="err" role="alert"></p>
+    <button class="main">Sign in</button>
+  </form>
+
+  <form id="set" class="card alone" hidden>
+    <h1>Set up your sign-in</h1>
+    <p>You do this once. Only you will be able to open this site.</p>
+    <label>Setup code<input id="set-code" type="password" autocomplete="off" required></label>
+    <p class="hint">The SETUP_CODE from this site's settings in Netlify.</p>
+    <label>Choose a password<input id="set-pw" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
+    <p class="hint">At least 12 letters, numbers or signs. One you don't use anywhere else.</p>
+    <p class="err" role="alert"></p>
+    <button class="main">Next</button>
+  </form>
+
+  <form id="scan" class="card alone" hidden>
+    <h1>Add it to your phone</h1>
+    <p>Open an authenticator app, like Google Authenticator or Microsoft Authenticator, and scan this.</p>
+    <img id="scan-qr" width="220" height="220" alt="Code to scan with an authenticator app">
+    <details><summary>Can't scan it?</summary><p>Type this key into the app: <b id="scan-key"></b></p></details>
+    <label>6-digit code from the app<input id="scan-code" class="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
+    <p class="err" role="alert"></p>
+    <button class="main">Finish</button>
+  </form>
+</main>
+
+<!-- Signed in -->
+<div id="room" class="room" hidden>
+  <header>
+    <h1>Schools</h1>
+    <button id="new" class="main" type="button">Add a school</button>
+    <button id="out" type="button">Sign out</button>
+  </header>
+  <p id="news" class="news" role="status" hidden></p>
+  <main id="schools" class="schools" aria-label="Schools"></main>
+
+  <form id="edit" class="edit" novalidate hidden>
+    <section class="card fields" aria-labelledby="edit-title">
+      <div class="top"><h2 id="edit-title">New school</h2><button id="back" type="button">Back</button></div>
+      <label data-f="name">School name<input id="f-name" type="text" maxlength="40" autocomplete="off" placeholder="Pine Ridge Bears"><span class="hint">The big name in the app.</span></label>
+      <label data-f="full">Full name <em>if it's different</em><input id="f-full" type="text" maxlength="80" autocomplete="off" placeholder="Pine Ridge Elementary School"><span class="hint">Families can search for it.</span></label>
+      <label data-f="town">Town<input id="f-town" type="text" maxlength="40" autocomplete="off" placeholder="Missoula, Montana"></label>
+      <div class="two">
+        <label data-f="main">Main color<span class="col"><input id="c-main" type="color" aria-label="Pick the main color"><input id="f-main" type="text" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Main color code"></span></label>
+        <label data-f="high">Highlight<span class="col"><input id="c-high" type="color" aria-label="Pick the highlight color"><input id="f-high" type="text" maxlength="7" autocomplete="off" spellcheck="false" aria-label="Highlight color code"></span></label>
+      </div>
+      <p id="notes" class="hint" role="status"></p>
+      <div data-f="logo" class="lab"><span id="logo-l">Logo</span><label class="drop"><i><img id="logo-pic" alt="" hidden></i><span id="logo-say">Choose a picture</span><input id="f-logo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-labelledby="logo-l"></label><span class="hint">Best: a PNG or SVG with a clear background.</span></div>
+      <fieldset data-f="meals"><legend>Meals</legend><div class="checks">
+        <label><input type="checkbox" value="breakfast"><span>Breakfast</span></label>
+        <label><input type="checkbox" value="break"><span>Break</span></label>
+        <label><input type="checkbox" value="lunch"><span>Lunch</span></label></div></fieldset>
+      <label id="note-l" data-f="breakNote">Who break is for<input id="f-note" type="text" maxlength="30" autocomplete="off" placeholder="Middle school"></label>
+      <details id="salad"><summary>Salad bar line under lunch</summary><div data-f="salad" class="days">
+        <label>Mon<input type="text" maxlength="60" data-day="1" autocomplete="off"></label><label>Tue<input type="text" maxlength="60" data-day="2" autocomplete="off"></label><label>Wed<input type="text" maxlength="60" data-day="3" autocomplete="off"></label><label>Thu<input type="text" maxlength="60" data-day="4" autocomplete="off"></label><label>Fri<input type="text" maxlength="60" data-day="5" autocomplete="off"></label></div></details>
+      <label data-f="id">Short name<input id="f-id" type="text" maxlength="40" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="pine-ridge"><span id="id-hint" class="hint">Has to be the same in the menu planner. It can't be changed later.</span></label>
+      <p class="err" role="alert"></p>
+      <div class="buttons"><button id="save" class="main">Save</button><button id="remove" class="danger" type="button" hidden>Remove</button></div>
+    </section>
+    <section class="look" aria-label="How it looks in the app">
+      <div class="tabs" role="group" aria-label="Light or dark"><button type="button" data-mode="light" aria-pressed="true">Light</button><button type="button" data-mode="dark" aria-pressed="false">Dark</button></div>
+      <div id="phone" class="phone" aria-hidden="true"></div>
+    </section>
+  </form>
+</div>
+
+<dialog id="ask" aria-labelledby="ask-t"><h2 id="ask-t"></h2><p id="ask-p"></p><div class="buttons"><button id="ask-yes" class="main" type="button"></button><button id="ask-no" type="button">Cancel</button></div></dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

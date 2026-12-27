@@ -714,7 +714,7 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     assert.deepEqual(Object.keys(R.cleanSubscription({ ...goodSub(), name: "Ashley", email: "a@b.c" })).sort(), ["endpoint", "keys"]);
   });
 
-  await testAsync("turning it on stores only the address; turning it off deletes it", async () => {
+  await testAsync("turning it on stores only the address and the schools; turning it off deletes both", async () => {
     const store = memStore();
     const welcomed = [];
     let r = await R.handleSignup({ store, method: "POST", body: { subscription: goodSub() }, now: new Date(2026, 10, 19), welcome: async s => { welcomed.push(s.endpoint); } });
@@ -724,7 +724,8 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     r = await R.handleSignup({ store: memStore(), method: "POST", body: { subscription: goodSub(9) }, welcome: async () => { throw new Error("push down"); } });
     assert.equal(r.status, 200);
     const saved = JSON.parse(store.m.get(R.keyFor(goodSub().endpoint)));
-    assert.deepEqual(Object.keys(saved).sort(), ["endpoint", "keys", "since"]);
+    assert.deepEqual(Object.keys(saved).sort(), ["endpoint", "keys", "schools", "since"]);
+    assert.deepEqual(saved.schools, ["hellgate"], "phones from before there were several schools");
     assert.equal((await R.handleSignup({ store, method: "POST", body: { subscription: { endpoint: "https://evil.example/" } } })).status, 400);
     assert.equal((await R.handleSignup({ store, method: "GET", body: {} })).status, 405);
     r = await R.handleSignup({ store, method: "DELETE", body: { endpoint: goodSub().endpoint } });

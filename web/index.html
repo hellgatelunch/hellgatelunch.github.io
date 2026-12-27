@@ -6,7 +6,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hawks Lunch</title>
-<meta name="description" content="Today's breakfast and lunch, plus this week's menus, at Hellgate Elementary K-8, straight from the school's monthly menus.">
+<meta name="description" content="Today's breakfast and lunch, plus this week's menus, at your kid's school, straight from the school's monthly menus.">
 <meta name="theme-color" content="#29610B" data-then="#F2F3F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#29610B" data-then="#0F110F" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,8 +19,9 @@
 </head>
 <body>
 <div id="intro" class="intro" aria-hidden="true"><i></i><img src="img/hawks-logo.png" width="774" height="448" alt="" decoding="sync" fetchpriority="high"><p>Loading the menu…</p></div>
+<script src="school.js"></script>
 <main id="app" class="app">
-  <h1 class="sr">Hawks Lunch: Hellgate K-8 breakfast and lunch</h1>
+  <h1 id="title" class="sr">Hawks Lunch: breakfast and lunch menus</h1>
   <p id="say" class="sr" aria-live="polite"></p>
   <div id="g" class="g v-day">
     <section id="install" class="t w2 card install day-only" data-k="in" aria-labelledby="install-title" hidden>
@@ -52,6 +53,11 @@
       <button id="reminder-go" class="tog" type="button" role="switch" aria-checked="false" aria-labelledby="reminder-title" aria-describedby="reminder-status"></button>
     </section>
 
+    <section class="t w2 card day-only" data-k="sc" aria-labelledby="mine-title">
+      <h2 id="mine-title">Your schools</h2>
+      <div id="mine" class="mine"></div>
+    </section>
+
     <section class="t w2 card day-only" data-k="cl" aria-labelledby="cal-title">
       <h2 id="cal-title">Get it in your calendar</h2>
       <p>Lunch in your phone's calendar, updated on its own.</p>
@@ -62,8 +68,8 @@
       <div id="cal-google-help" class="cal-help" hidden>
         <p class="cal-help-lead">Google only lets you add a calendar from a computer. It's a one-time setup:</p>
         <ol>
-          <li>On a computer signed in to Google, go to <strong>hawkslunch.netlify.app/google</strong> and click <em>Add</em>.</li>
-          <li>On your Android phone, open the <strong>Google Calendar</strong> app › <strong>☰</strong> › <strong>Settings</strong>. Under your account (tap <strong>Show more</strong> if needed), tap <strong>Hawks Lunch</strong> (it may be called <strong>Hellgate Lunch</strong> or <strong>hawkslunch.netlify.app</strong>) and turn on <strong>Sync</strong>.</li>
+          <li>On a computer signed in to Google, go to <strong id="cal-at">hawkslunch.netlify.app/google</strong> and click <em>Add</em>.</li>
+          <li>On your Android phone, open the <strong>Google Calendar</strong> app › <strong>☰</strong> › <strong>Settings</strong>. Under your account (tap <strong>Show more</strong> if needed), tap <strong id="cal-name">Hawks Lunch</strong> <span id="cal-old">(it may be called <strong>Hellgate Lunch</strong> or <strong>hawkslunch.netlify.app</strong>) </span>and turn on <strong>Sync</strong>.</li>
           <li>Back in <strong>☰</strong>, make sure that calendar is ticked, then tap <strong>Refresh</strong>. Events can take a few minutes to appear.</li>
         </ol>
         <div class="cal-buttons">
@@ -80,6 +86,18 @@
     <p class="w2 foot day-only" data-k="ft"><a href="privacy/">Privacy</a></p>
   </div>
 </main>
+
+<!-- Choosing schools: the first thing a new family sees once there is more than one, and behind "Choose schools" -->
+<div id="pick" class="pick" role="dialog" aria-modal="true" aria-labelledby="pick-title" hidden>
+  <div class="pk">
+    <div class="brand"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/></svg></i>Hawks Lunch<button id="pick-close" type="button" hidden>Close</button></div>
+    <h2 id="pick-title">Find your school</h2>
+    <p id="pick-sub" class="sub"></p>
+    <label id="find" class="find"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="text" placeholder="School or town" aria-label="School or town" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"></label>
+    <div id="list" class="list"></div>
+    <div class="foot-bar"><p id="most" role="status" hidden>Uncheck one to pick another.</p><button id="pick-show" type="button">Pick a school</button></div>
+  </div>
+</div>
 <script src="motion.js"></script>
 <script src="app.js"></script>
 </body>

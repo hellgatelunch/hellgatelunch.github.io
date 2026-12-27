@@ -1,0 +1,34 @@
+{
+ "v": 1,
+ "updated": "2026-12-26T00:00:00.000Z",
+ "schools": [
+  {
+   "id": "hellgate",
+   "name": "Hellgate Hawks",
+   "full": "Hellgate Elementary K-8",
+   "town": "Missoula, Montana",
+   "colors": {
+    "main": "#29610B",
+    "high": "#F2C200",
+    "light": "#5DB52C",
+    "line": "#7A5E00"
+   },
+   "meals": [
+    "breakfast",
+    "break",
+    "lunch"
+   ],
+   "breakNote": "Middle school",
+   "salad": {
+    "1": "Salad bar: Bldg 3 and 4",
+    "2": "No salad bar Tue",
+    "3": "Salad bar: Bldg 4",
+    "4": "Salad bar: Bldg 4",
+    "5": "Salad bar: Bldg 3 and 4"
+   },
+   "logo": "img/hawks-logo.png",
+   "menu": "data/menu.json",
+   "calendar": "calendar.ics"
+  }
+ ]
+}

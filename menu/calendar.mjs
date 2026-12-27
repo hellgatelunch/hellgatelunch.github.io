@@ -37,8 +37,9 @@ function breakOn(menu, d) {
 }
 
 // menu: the object written to web/data/menu.json. site: the website's address (for links).
-export function makeIcs(menu, site = "https://hellgatelunch.github.io/") {
-  const host = new URL(site).host;
+// school: { id, name, full, breakNote } for any school but Hellgate, whose feed never changes shape.
+export function makeIcs(menu, site = "https://hellgatelunch.github.io/", school = null) {
+  const host = new URL(site).host, other = school && school.id !== "hellgate" ? school : null;
   const bf = menu.breakfast || { days: {}, months: {} };
   const keys = [...new Set([...Object.keys(menu.days || {}), ...Object.keys(menu.typed || {}), ...Object.keys(bf.days || {})])].sort();
 
@@ -55,8 +56,8 @@ export function makeIcs(menu, site = "https://hellgatelunch.github.io/") {
     `PRODID:-//Hawks Lunch//${host}//EN`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:Hawks Lunch",
-    "X-WR-CALDESC:" + esc("Breakfast and lunch at Hellgate Elementary K-8, from the school's menus. " + site),
+    "X-WR-CALNAME:" + esc(other ? `${other.name} Lunch` : "Hawks Lunch"),
+    "X-WR-CALDESC:" + esc(`Breakfast and lunch at ${other ? other.full || other.name : "Hellgate Elementary K-8"}, from the school's menus. ` + site),
     "X-WR-TIMEZONE:America/Denver",
     "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
     "X-PUBLISHED-TTL:PT6H",
@@ -74,7 +75,7 @@ export function makeIcs(menu, site = "https://hellgatelunch.github.io/") {
       : (B.items ? `Breakfast: ${B.items[0]}` : "Breakfast: see the menu");
     const notes = [
       line("Breakfast", real(B) ? B : null),
-      line("Break (middle school)", K),
+      line(other ? "Break" + (other.breakNote ? ` (${other.breakNote.toLowerCase()})` : "") : "Break (middle school)", K),
       line("Lunch", real(L) ? L : null),
       site,
     ].filter(Boolean).join("\n");
@@ -82,7 +83,7 @@ export function makeIcs(menu, site = "https://hellgatelunch.github.io/") {
     const ymd = x => `${x.getFullYear()}${pad2(x.getMonth() + 1)}${pad2(x.getDate())}`;
     lines.push(
       "BEGIN:VEVENT",
-      `UID:${ymd(d)}@${host}`,
+      `UID:${ymd(d)}${other ? "-" + other.id : ""}@${host}`,
       `DTSTAMP:${stamp(k.slice(0, 7))}`,
       `DTSTART;VALUE=DATE:${ymd(d)}`,
       `DTEND;VALUE=DATE:${ymd(next)}`,
