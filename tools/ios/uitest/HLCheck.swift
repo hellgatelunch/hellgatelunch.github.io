@@ -324,6 +324,7 @@ final class HLCheck: XCTestCase {
         swipe(0.6); expectDate("Thursday", "a swipe on a busy phone"); snap("day-busy-1")
         swipe(0.6); expectDate("Friday", "and one more")
         swipe(0.6, back: true); expectDate("Thursday", "and back"); snap("day-busy-2")
+        for _ in 0..<3 { swipe(0.6); expectDate("Friday", "again"); swipe(0.6, back: true); expectDate("Thursday", "and back again") }
         // Up and down is still scrolling, and a short pull still stays.
         at(0.5, 0.75).press(forDuration: 0.02, thenDragTo: at(0.5, 0.45), withVelocity: 900, thenHoldForDuration: 0); usleep(900_000)
         at(0.5, 0.45).press(forDuration: 0.02, thenDragTo: at(0.5, 0.8), withVelocity: 900, thenHoldForDuration: 0); usleep(900_000)

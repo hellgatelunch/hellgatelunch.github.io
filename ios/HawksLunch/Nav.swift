@@ -245,7 +245,10 @@ struct Swipes: UIViewRepresentable {
             switch pan.state {
             case .began: nav.grab(pan.location(in: page), left: speed < 0); nav.drag(x)
             case .changed: nav.drag(x)
-            case .ended: nav.letGo(x, speed: speed)
+            case .ended:
+                // After a busy moment the recognizer may say the finger never moved: where it went up is what counts.
+                let way = touch.map { $0.phase == .ended ? $0.location(in: page).x - from.x : x } ?? x
+                nav.letGo(abs(way) > abs(x) ? way : x, speed: speed)
             case .cancelled, .failed: nav.letGo(0, speed: 0)     // a call came in, say: back to where it was
             default: break
             }
