@@ -52,3 +52,14 @@ for v in asc.get(f"/v1/apps/{a['id']}/appStoreVersions?limit=5&include=build")["
         for st in asc.get(f"/v1/appStoreVersionLocalizations/{loc['id']}/appScreenshotSets?include=appScreenshots&limit=50").get("data", []):
             shots = asc.get(f"/v1/appScreenshotSets/{st['id']}/appScreenshots").get("data", [])
             print(f"  {st['attributes']['screenshotDisplayType']}: " + ", ".join(f"{s['attributes']['fileName']} ({(s['attributes'].get('assetDeliveryState') or {}).get('state')})" for s in shots))
+
+# The support address: only says whether Apple has the current one, never prints what is there.
+def which(mail):
+    return {"bigskylunch.app@gmail.com": "current", "hawkslunch.app@gmail.com": "the old Hawks Lunch one", "": "not set"}.get((mail or "").lower(), "another address")
+for l in asc.get(f"/v1/apps/{a['id']}/betaAppLocalizations?limit=20").get("data", []):
+    print(f"TestFlight feedback email ({l['attributes'].get('locale')}): {which(l['attributes'].get('feedbackEmail'))}")
+beta = asc.get(f"/v1/apps/{a['id']}/betaAppReviewDetail").get("data")
+print(f"TestFlight review contact: {which(((beta or {}).get('attributes') or {}).get('contactEmail'))}")
+for v in asc.get(f"/v1/apps/{a['id']}/appStoreVersions?limit=1")["data"]:
+    d = asc.get(f"/v1/appStoreVersions/{v['id']}/appStoreReviewDetail").get("data")
+    print(f"App Review contact ({v['attributes'].get('versionString')}): {which(((d or {}).get('attributes') or {}).get('contactEmail'))}")
