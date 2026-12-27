@@ -107,10 +107,10 @@ await test("its logo, menu and calendar are at their own addresses; nothing else
   const s = JSON.parse((await read("/data/schools.json")).body).schools[1];
   assert.equal((await read("/" + s.logo)).type, "image/png");
   assert.deepEqual(JSON.parse((await read("/" + s.menu)).body).days, {});
-  await menus.set("schools/pine-ridge/menu.json", JSON.stringify({ months: {}, days: { "2027-01-05": { items: ["Chili"] } }, noLunch: [], typed: {}, breakfast: { months: {}, days: {}, noLunch: [] } }));
+  await menus.set("schools/pine-ridge/menu.json", JSON.stringify({ months: {}, days: { "2027-01-05": { items: ["Chili"] } }, noLunch: [], typed: {}, breakfast: { months: {}, days: {}, noLunch: [] }, break: { days: { "2027-01-05": { items: ["Trail Mix"] } } } }));
   assert.match((await read("/" + s.menu)).body, /Chili/);
   const ics = (await read("/" + s.calendar)).body;
-  assert.match(ics, /X-WR-CALNAME:Pine Ridge Bears Lunch/); assert.match(ics, /Chili/); assert.doesNotMatch(ics, /Hellgate|Hawks(?! Lunch\/\/)/);
+  assert.match(ics, /X-WR-CALNAME:Pine Ridge Bears Lunch/); assert.match(ics, /Chili/); assert.match(ics, /Break: Trail Mix/); assert.doesNotMatch(ics, /Hellgate|Hawks(?! Lunch\/\/)/);
   for (const p of ["/data/schools/nope/menu.json", "/data/schools/pine-ridge/other.json", "/data/schools/pine-ridge/pine-ridge-000000000000.png", "/data/schools/..%2fx/menu.json"]) assert.equal((await read(p)).status, 404, p);
 });
 await test("a new logo gets a new name and the old one goes; a list or logo that's odd changes nothing", async () => {

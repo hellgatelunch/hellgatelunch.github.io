@@ -31,7 +31,11 @@ const line = (name, m) => !m ? null : m.items ? `${name}: ${m.items.join(" · ")
 // The week's Breakfast @ Break menu for a school day, or null.
 function breakOn(menu, d) {
   const b = menu.break;
-  if (!b || !b.menus) return null;
+  if (!b) return null;
+  // Day by day (from the menu planner), or the same menu every week of a month (Hellgate's sheet).
+  const k = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`, own = b.days && Object.hasOwn(b.days, k) ? b.days[k] : null;
+  if (own) return own.items ? { items: own.items } : null;
+  if (!b.menus) return null;
   const mm = b.menus.find(x => x.months.includes(d.getMonth() + 1));
   return mm ? { items: mm.days[d.getDay() - 1].concat(b.always || []) } : null;
 }
