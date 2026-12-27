@@ -56,7 +56,7 @@ jobs:
           APK=app/build/outputs/apk/release/app-release.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK" | grep -qi "SHA-256 digest: 026c42486c3975a876f86a8898b9cbeca8a355447ba60ebfc721c689f4895742" \
             || { echo "::error::The APK isn't signed with the upload key."; exit 1; }
-          mkdir -p "$RUNNER_TEMP/out" && cp "$AAB" "$RUNNER_TEMP/out/School Lunch 1.0.$HL_VERSION_CODE.aab" && cp "$APK" "$RUNNER_TEMP/out/School Lunch 1.0.$HL_VERSION_CODE.apk"
+          mkdir -p "$RUNNER_TEMP/out" && cp "$AAB" "$RUNNER_TEMP/out/Big Sky Lunch 1.0.$HL_VERSION_CODE.aab" && cp "$APK" "$RUNNER_TEMP/out/Big Sky Lunch 1.0.$HL_VERSION_CODE.apk"
           echo "Signed bundle ready (version $HL_VERSION_CODE): download the play-bundle artifact and upload it in Play Console." >> "$GITHUB_STEP_SUMMARY"
           echo "Version code $HL_VERSION_CODE"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

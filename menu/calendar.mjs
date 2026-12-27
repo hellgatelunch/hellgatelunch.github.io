@@ -57,7 +57,7 @@ export function makeIcs(menu, site = "https://hellgatelunch.github.io/", school 
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    `PRODID:-//School Lunch//${host}//EN`,
+    `PRODID:-//Big Sky Lunch//${host}//EN`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     "X-WR-CALNAME:" + esc(other ? `${other.name} Lunch` : "Hellgate Hawks Lunch"),

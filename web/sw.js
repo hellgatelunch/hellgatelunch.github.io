@@ -44,7 +44,7 @@ function menuFirst(req) {
 self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
-  var title = typeof d.title === "string" && d.title ? d.title.slice(0, 80) : "School Lunch";
+  var title = typeof d.title === "string" && d.title ? d.title.slice(0, 80) : "Big Sky Lunch";
   var body = typeof d.body === "string" ? d.body.slice(0, 160) : "Check tomorrow's menu.";
   e.waitUntil(self.registration.showNotification(title, {
     body: body, icon: "icons/icon-192.png", data: { url: "./" },

@@ -94,6 +94,15 @@ final class HLCheck: XCTestCase {
         app.buttons["Day"].tap(); sleep(1); expect("Thursday, Tomorrow", "back to the same day")
     }
 
+    /// The icon on the home screen, with the app's whole name under it.
+    func test9HomeScreen() {
+        open()
+        XCUIDevice.shared.press(.home); sleep(2)
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard"), icon = home.icons["Big Sky Lunch"].firstMatch
+        for _ in 0..<3 where !icon.isHittable { home.swipeLeft(); sleep(1) }
+        XCTAssertTrue(icon.isHittable, "the app is on the home screen"); snap("home-screen")
+    }
+
     func test5Month() {
         open(["-hl-plan", "{\"2026-12-07\"=school;\"2026-12-08\"=home;\"2026-12-09\"=school;}"])
         app.buttons["Month"].tap(); sleep(1); expect("December, 2026", "Month"); snap("month-1")

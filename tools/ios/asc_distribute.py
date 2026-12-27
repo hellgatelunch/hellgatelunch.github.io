@@ -9,7 +9,7 @@ import asc
 from asc import ApiError
 
 NUM = os.environ["BUILD_NUMBER"]
-WHATS_NEW = os.environ.get("WHATS_NEW") or "New School Lunch build: check today's menu, the week, favorites, School/Home, the evening reminder and the widgets."
+WHATS_NEW = os.environ.get("WHATS_NEW") or "New Big Sky Lunch build: check today's menu, the week, favorites, School/Home, the evening reminder and the widgets."
 summary = []
 
 

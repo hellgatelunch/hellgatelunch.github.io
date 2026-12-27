@@ -41,11 +41,11 @@
   </string>  
     <!-- Home-screen widgets -->
     <string name="widget_school_label">School for this widget</string>
-    <string name="widget_lunch_label">School Lunch: lunch (thin)</string>
+    <string name="widget_lunch_label">Big Sky Lunch: lunch (thin)</string>
     <string name="widget_lunch_desc">Just the lunch, in one row. After 2 PM, the next school day.</string>
-    <string name="widget_today_label">School Lunch: lunch</string>
-    <string name="widget_day_label">School Lunch: breakfast and lunch</string>
-    <string name="widget_week_label">School Lunch: this week</string>
+    <string name="widget_today_label">Big Sky Lunch: lunch</string>
+    <string name="widget_day_label">Big Sky Lunch: breakfast and lunch</string>
+    <string name="widget_week_label">Big Sky Lunch: this week</string>
     <string name="widget_today_desc">Today\'s lunch. After 2 PM, the next school day.</string>
     <string name="widget_day_desc">Today\'s breakfast and lunch. After 2 PM, the next school day.</string>
     <string name="widget_week_desc">This week\'s lunches and breakfasts.</string>

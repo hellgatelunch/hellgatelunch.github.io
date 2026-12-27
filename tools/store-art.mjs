@@ -83,20 +83,16 @@ function save(file, buf, w, h) {
   console.log("Wrote " + path.relative(ROOT, file));
 }
 
-// The app's own colors, and the fork and knife, all from its icon (assets/app-icon.svg).
-const ORANGE = "#FF7A1A", NAVY = "#0F2F66";
-const CUTLERY = fs.readFileSync(path.join(ROOT, "assets", "app-icon.svg"), "utf8").match(/<path fill="#FFFFFF"[^>]*>/g).join("");
-
 const FONT = `@font-face{font-family:R;font-weight:900;src:url(${SITE}/fonts/roboto-latin-900-normal.woff2)}
   @font-face{font-family:R;font-weight:700;src:url(${SITE}/fonts/roboto-latin-700-normal.woff2)}`;
 
-/** One store screenshot: the caption on the icon's orange, and the app below it, running off the bottom. */
+/** One store screenshot: the caption on black, and the app below it, running off the bottom. */
 async function compose(file, W, H, caption, inner) {
   const cap = Math.round(H * 0.175), w = Math.round(W * 0.88), radius = Math.round(W * 0.05);
   const html = `<style>${FONT}
-    html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:${ORANGE};font-family:R}
-    .cap{height:${cap}px;display:flex;flex-direction:column;justify-content:center;text-align:center;color:${NAVY}}
-    h1{margin:0;font:900 ${Math.round(W * 0.08)}px/1.1 R;letter-spacing:-.01em} p{margin:${Math.round(W * 0.016)}px 0 0;font:700 ${Math.round(W * 0.042)}px/1.2 R}
+    html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:#151515;font-family:R}
+    .cap{height:${cap}px;display:flex;flex-direction:column;justify-content:center;text-align:center;color:#fff}
+    h1{margin:0;font:900 ${Math.round(W * 0.08)}px/1.1 R;letter-spacing:-.01em} p{margin:${Math.round(W * 0.016)}px 0 0;font:700 ${Math.round(W * 0.042)}px/1.2 R;color:#C9C9C9}
     .app{margin:0 auto;width:${w}px;height:${H - cap}px;overflow:hidden;border-radius:${radius}px ${radius}px 0 0}
     .app>img{display:block;width:100%} ${inner.css || ""}</style>
     <div class="cap"><h1>${caption[0]}</h1><p>${caption[1]}</p></div><div class="app">${inner.html}</div>`;
@@ -147,23 +143,21 @@ try {
   // The widgets, as the Android tests draw them (android/app/build/widgets, copied to tools/store-raw/widgets).
   const wid = (name, w) => `<img class="w" src="${SITE}/raw/widgets/${name}.png" style="width:${Math.round(w)}px">`;
   await compose(path.join(P, "screenshots", `${n}-widgets.png`), W, H, CAPTIONS.widgets, {
-    css: ".app{background:linear-gradient(160deg,#FFF4EA,#FFD9BA)}.in{padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:44px}.w{display:block;filter:drop-shadow(0 10px 22px rgba(0,0,0,.28))}.row{display:flex;gap:44px;align-items:flex-start}",
+    css: ".app{background:linear-gradient(160deg,#E9E9E9,#CFCFCF)}.in{padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:44px}.w{display:block;filter:drop-shadow(0 10px 22px rgba(0,0,0,.28))}.row{display:flex;gap:44px;align-items:flex-start}",
     html: `<div class="in">${wid("medium", 850)}<div class="row">${wid("small", 403)}${wid("thin", 403)}</div>${wid("large", 850)}</div>`,
   });
 
   // The banner
+  const logo = `${SITE}/icons/icon-512.png`;
   await view(1024, 500, 1);
   await send("Page.navigate", { url: SITE + "/blank" });
   await sleep(300);
   await run(`document.head.innerHTML='';document.body.innerHTML=${JSON.stringify(`<style>${FONT}
     html,body{margin:0;width:1024px;height:500px;overflow:hidden}
-    body{background:${ORANGE};font-family:R;color:${NAVY};position:relative}
-    .cut{position:absolute;left:150px;top:46px;height:284px} .peaks{position:absolute;left:0;bottom:0}
-    div{position:absolute;left:452px;top:42px} h1{margin:0;font:900 108px/.98 R;letter-spacing:-2px} p{margin:18px 0 0;font:700 34px/1.25 R}</style>
-    <svg class="cut" viewBox="306 118 396 506">${CUTLERY}</svg>
-    <svg class="peaks" width="1024" height="500"><path fill="${NAVY}" d="M0 500 V440 L118 372 L196 428 L262 392 L412 474 L560 396 L650 446 L742 404 L872 470 L1024 384 V500Z"/></svg>
-    <div><h1>School<br>Lunch</h1><p>Breakfast and lunch menus</p></div>`)};
-    Promise.all([document.fonts.load('900 40px R'),document.fonts.load('700 40px R')]).then(()=>1)`);
+    body{background:#151515;font-family:R;color:#fff;display:flex;align-items:center;gap:44px;padding:0 40px 0 52px;box-sizing:border-box}
+    img{width:330px;height:auto;flex:none;border-radius:74px} h1{margin:0;font:900 104px/.98 R;letter-spacing:-2px} p{margin:20px 0 0;font:700 32px/1.25 R;color:#C9C9C9}</style>
+    <img src="${logo}"><div><h1>Big Sky<br>Lunch</h1><p>School breakfast and lunch menus</p></div>`)};
+    Promise.all([document.fonts.load('900 40px R'),document.fonts.load('700 40px R'),document.images[0].decode()]).then(()=>1)`);
   await sleep(400);
   save(path.join(P, "feature-graphic.png"), await grab(), 1024, 500);
   fs.copyFileSync(path.join(ROOT, "web", "icons", "icon-512.png"), path.join(P, "icon-512.png"));

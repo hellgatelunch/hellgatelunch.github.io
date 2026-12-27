@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  var APP = "School Lunch"; // the app's name, wherever this file says it
+  var APP = "Big Sky Lunch"; // the app's name, wherever this file says it
   var SWITCH_HOUR = 14; // after 2 PM, show the next school day
   var TZ = "America/Denver"; // the school's time, wherever the viewer is
   var DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
