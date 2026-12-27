@@ -13,6 +13,7 @@ struct ContentView: View {
     @State private var started = false
     @State private var logoFrame: CGRect = .zero
     @State private var seen = Seen()
+    @State private var launch = true              // the opening that comes right after the phone's launch screen
     @State private var growing: SchoolInfo?       // picked in the school list: its tile is filling the screen
     @State private var from: Spot?
     @State private var grown: CGFloat = 0
@@ -52,7 +53,7 @@ struct ContentView: View {
                 }
             }
             .overlay { if let growing { Grow(school: growing, from: from, p: grown) } }
-            .overlay { if covered { Opening(school: m.school, p: open, tile: logoFrame, logo: logoWidth(half)).ignoresSafeArea().accessibilityHidden(true) } }
+            .overlay { if covered { Opening(school: m.school, launch: launch, p: open, tile: logoFrame, logo: logoWidth(half)).ignoresSafeArea().accessibilityHidden(true) } }
         }
         // A solid band behind the status bar, so the clock and battery never sit on top of scrolled content.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.bg.opacity(covered || growing != nil ? 0 : 1)) }
@@ -150,7 +151,7 @@ struct ContentView: View {
             m.opening = !calm
             m.keep(ids)
             m.use(next, startOver: true)
-            open = calm ? 1 : 0; covered = !calm; logoFrame = seen.logo
+            launch = false; open = calm ? 1 : 0; covered = !calm; logoFrame = seen.logo
             m.picking = false; growing = nil
             nav.scrollUp()
             guard !calm else { return }

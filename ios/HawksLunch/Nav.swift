@@ -331,11 +331,12 @@ extension View {
 /// the logo can't stop or skip.
 struct Opening: UIViewRepresentable {
     let school: SchoolInfo
+    let launch: Bool        // it takes over from the phone's launch screen (not from the school list)
     let p: CGFloat          // 0 = the whole screen, 1 = in its tile (it springs there by itself)
     let tile: CGRect        // the logo's tile, on the screen
     let logo: CGFloat       // how wide the logo is in it
 
-    func makeUIView(context: Context) -> Cover { Cover(school) }
+    func makeUIView(context: Context) -> Cover { Cover(school, launch: launch) }
     func updateUIView(_ v: Cover, context: Context) { v.show(p, tile, logo) }
 
     final class Cover: UIView {
@@ -354,7 +355,7 @@ struct Opening: UIViewRepresentable {
         private var before: CGColor
         private var p: CGFloat = 0, tile = CGRect.zero, logo: CGFloat = 250, moving = false
 
-        init(_ school: SchoolInfo) {
+        init(_ school: SchoolInfo, launch fromLaunch: Bool) {
             let color = UIColor(rgb: school.main).cgColor
             after = color.converted(to: Self.p3, intent: .defaultIntent, options: nil) ?? color
             before = after
@@ -366,7 +367,7 @@ struct Opening: UIViewRepresentable {
             bird.minificationFilter = .trilinear
             // Since iOS 18 the phone shows the launch picture too bright: it takes our colors for Display P3 ones.
             // The app starts out just as bright and gets to the real green while the logo moves, so nothing jumps.
-            if #available(iOS 18, *), school.isFirst {
+            if #available(iOS 18, *), school.isFirst, fromLaunch {
                 before = CGColor(colorSpace: Self.p3, components: [0x29 / 255, 0x61 / 255, 0x0B / 255, 1]) ?? after
                 bright.contents = picture?.copy(colorSpace: Self.p3)
                 bright.frame = bird.bounds
