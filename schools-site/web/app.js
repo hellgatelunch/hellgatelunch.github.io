@@ -138,7 +138,10 @@ function wrong(problems) {
   const first = document.querySelector("[data-f].bad");
   if (first) first.scrollIntoView({ block: "center" });
 }
-const right = f => { f.classList.remove("bad"); all(".wrong", f).forEach(e => e.remove()); };
+function right(f) {
+  f.classList.remove("bad"); all(".wrong", f).forEach(e => e.remove());
+  if (!document.querySelector("[data-f].bad")) $("edit").querySelector(".fields > .err").textContent = "";
+}
 
 // The phone beside the form.
 function look() {

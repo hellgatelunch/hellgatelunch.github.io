@@ -29,9 +29,12 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -134,6 +137,38 @@ public class WidgetTest {
         assertNull(plain.getData());
         assertEquals("https://hawkslunch.netlify.app/?school=river-bend", String.valueOf(river.getData()));
         assertFalse("two different taps", plain.filterEquals(river));
+    }
+
+    private static JSONObject json(School s) throws Exception {
+        return new JSONObject().put("id", s.id).put("name", s.name).put("town", s.town).put("meals", new JSONArray().put("breakfast").put("lunch"))
+                .put("colors", new JSONObject().put("main", String.format("#%06X", s.main & 0xFFFFFF)).put("high", String.format("#%06X", s.high & 0xFFFFFF)));
+    }
+    private void save(String name, String text) throws Exception {
+        Files.write(new File(c.getFilesDir(), name).toPath(), text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test public void pickingASchoolForAWidget() throws Exception {
+        AppWidgetManager mgr = AppWidgetManager.getInstance(c);
+        int id = place(mgr, 21);
+        // Everything is on the phone already, so nothing is downloaded here.
+        String empty = "{\"months\":{},\"days\":{},\"noLunch\":[]}";
+        JSONArray all = new JSONArray();
+        for (School s : new School[]{CEDAR, School.HELLGATE, RIVER}) { all.put(json(s)); save(s.menuFile(), empty); }
+        save(MenuWidget.SCHOOLS, new JSONObject().put("v", 1).put("schools", all).toString());
+
+        PickSchoolActivity a = Robolectric.buildActivity(PickSchoolActivity.class, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)).setup().get();
+        assertFalse(a.isFinishing());
+        View page = a.findViewById(android.R.id.content);
+        Bitmap b = Bitmap.createBitmap(page.getWidth(), page.getHeight(), Bitmap.Config.ARGB_8888);
+        page.draw(new Canvas(b));
+        try (FileOutputStream f = new FileOutputStream("build/widgets/9-pick.png")) { b.compress(Bitmap.CompressFormat.PNG, 100, f); }
+        ArrayList<View> found = new ArrayList<>();
+        page.findViewsWithText(found, "River Bend Middle School, Billings, Montana", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+        assertEquals(1, found.size());
+        found.get(0).performClick();
+        assertEquals("river-bend", MenuWidget.chosen(c, id));
+        assertTrue(a.isFinishing());
+        assertEquals("the home screen keeps the widget", android.app.Activity.RESULT_OK, Shadows.shadowOf(a).getResultCode());
     }
 
     @Test public void theSchoolListClosesForWidgetsThatArentOurs() {
