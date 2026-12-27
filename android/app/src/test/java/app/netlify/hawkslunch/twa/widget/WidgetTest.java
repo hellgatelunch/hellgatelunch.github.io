@@ -161,6 +161,7 @@ public class WidgetTest {
         View page = a.findViewById(android.R.id.content);
         Bitmap b = Bitmap.createBitmap(page.getWidth(), page.getHeight(), Bitmap.Config.ARGB_8888);
         page.draw(new Canvas(b));
+        new File("build/widgets").mkdirs(); // this test can be the first to run
         try (FileOutputStream f = new FileOutputStream("build/widgets/9-pick.png")) { b.compress(Bitmap.CompressFormat.PNG, 100, f); }
         ArrayList<View> found = new ArrayList<>();
         page.findViewsWithText(found, "River Bend Middle School, Billings, Montana", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
