@@ -1,4 +1,4 @@
-// The menu, read from https://hawkslunch.netlify.app/data/menu.json (the same file the website
+// A school's menu, read from its menu.json on https://hawkslunch.netlify.app (the same file the website
 // and the iPhone app read), and the rules for which day to show. A straight port of
 // ios/Shared/Menu.swift (itself a port of web/app.js), so all three always pick the same day.
 package app.netlify.hawkslunch.twa.widget;
@@ -29,7 +29,6 @@ public final class Menu {
     public static final ZoneId TZ = ZoneId.of("America/Denver");
     /** After 2 PM, the next school day is shown. */
     public static final int SWITCH_HOUR = 14;
-    public static final String URL = "https://hawkslunch.netlify.app/data/menu.json";
 
     static final String[] DOW = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
     static final String[] MON = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
@@ -89,6 +88,7 @@ public final class Menu {
     final Monthly breakfast = new Monthly();
     final List<Rotation> brk = new ArrayList<>();
     final List<String> brkAlways = new ArrayList<>();
+    final Map<String, Serving> brkDays = new HashMap<>();   // breaks typed day by day
 
     public enum Meal { BREAKFAST, BREAK, LUNCH }
 
@@ -112,6 +112,15 @@ public final class Menu {
             }
         }
         JSONObject br = root.optJSONObject("break");
+        JSONObject brDays = br == null ? null : br.optJSONObject("days");
+        if (brDays != null) {
+            for (Iterator<String> it = brDays.keys(); it.hasNext(); ) {
+                String k = it.next();
+                JSONObject d = brDays.optJSONObject(k);
+                List<String> list = d == null ? null : strings(d.opt("items"));
+                if (DATE_KEY.matcher(k).matches() && list != null && !list.isEmpty()) m.brkDays.put(k, Serving.items(list));
+            }
+        }
         JSONArray menus = br == null ? null : br.optJSONArray("menus");
         if (menus != null) {
             for (int i = 0; i < menus.length(); i++) {
@@ -161,7 +170,7 @@ public final class Menu {
     }
 
     /** Plain text only: short, no control or markup characters. */
-    private static String text(Object v, int max) {
+    static String text(Object v, int max) {
         if (!(v instanceof String)) return null;
         String t = ((String) v).trim();
         if (t.isEmpty() || t.length() > max) return null;
@@ -201,7 +210,8 @@ public final class Menu {
             case BREAKFAST:
                 return fromMonthly(breakfast, k);
             default:
-                // Breakfast @ Break: the same menu every week of a month, on school days only.
+                // Breakfast @ Break: day by day, or the same menu every week of a month; on school days only.
+                if (brkDays.containsKey(k)) return isSchoolDay(d) ? brkDays.get(k) : null;
                 if (brk.isEmpty() || isWeekend(d) || !isSchoolDay(d)) return null;
                 for (Rotation r : brk) if (r.months.contains(d.getMonthValue())) {
                     List<String> all = new ArrayList<>(r.days.get(weekday(d) - 1));

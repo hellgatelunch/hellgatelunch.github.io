@@ -8,4 +8,6 @@
     android:initialLayout="@layout/widget_today"
     android:previewLayout="@layout/widget_today"
     android:description="@string/widget_today_desc"
+    android:configure="app.netlify.hawkslunch.twa.widget.PickSchoolActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" />

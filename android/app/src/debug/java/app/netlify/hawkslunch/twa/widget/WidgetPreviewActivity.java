@@ -30,9 +30,8 @@ public class WidgetPreviewActivity extends Activity {
         setContentView(scroll);
         label("Loading the menu…");
         new Thread(() -> {
-            Menu m = MenuWidget.download(this);
-            if (m == null) m = MenuWidget.cached(this);
-            final Menu menu = m;
+            MenuWidget.downloadMenu(this, School.HELLGATE);
+            final Menu menu = MenuWidget.cached(this, School.HELLGATE);
             runOnUiThread(() -> show(menu));
         }).start();
     }
@@ -41,10 +40,11 @@ public class WidgetPreviewActivity extends Activity {
         box.removeAllViews();
         ZonedDateTime now = Menu.now();
         if (getIntent().hasExtra("hour")) now = now.withHour(getIntent().getIntExtra("hour", 9));
-        add("Thin (2x1)", new MenuWidget.LunchWidget().render(this, menu, now), 170, 64);
-        add("Small", new MenuWidget.TodayWidget().render(this, menu, now), 170, 170);
-        add("Medium", new MenuWidget.DayWidget().render(this, menu, now), 360, 170);
-        add("Large", new MenuWidget.WeekWidget().render(this, menu, now), 360, 360);
+        MenuWidget.Look look = new MenuWidget.Look(School.HELLGATE, false, getString(app.netlify.hawkslunch.twa.R.string.appName));
+        add("Thin (2x1)", new MenuWidget.LunchWidget().render(this, look, menu, now), 170, 64);
+        add("Small", new MenuWidget.TodayWidget().render(this, look, menu, now), 170, 170);
+        add("Medium", new MenuWidget.DayWidget().render(this, look, menu, now), 360, 170);
+        add("Large", new MenuWidget.WeekWidget().render(this, look, menu, now), 360, 360);
     }
 
     private void add(String name, RemoteViews rv, int w, int h) {

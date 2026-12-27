@@ -5,6 +5,7 @@ package app.netlify.hawkslunch.twa.widget;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.List;
 
 import org.junit.BeforeClass;
 import org.junit.Test;
@@ -63,6 +65,36 @@ public class MenuTest {
         assertEquals("Beef Meatball Sub/Cheese", Menu.text(lunch)[0]);
         assertEquals("Mini Waffles", Menu.text(breakfast)[0]);
         assertTrue(Menu.text(lunch)[1].contains(" · "));
+    }
+
+    @Test public void breaksTypedDayByDay() throws Exception {
+        Menu m = Menu.parse("{\"days\":{\"2027-01-05\":{\"items\":[\"Chili\"]}},\"break\":{\"days\":{\"2027-01-05\":{\"items\":[\"Trail Mix\"]},\"2027-01-06\":{\"items\":[\"Milk\"]}}}}");
+        assertEquals("Trail Mix", Menu.text(m.serving(Menu.Meal.BREAK, LocalDate.parse("2027-01-05")))[0]);
+        assertNull("no school that day", m.serving(Menu.Meal.BREAK, LocalDate.parse("2027-01-06")));
+    }
+
+    @Test public void theListOfSchools() throws Exception {
+        String json = new String(Files.readAllBytes(Paths.get("../../web/data/schools.json")), StandardCharsets.UTF_8);
+        List<School> list = School.parse(json);
+        assertEquals("Hellgate is the only one", 1, list.size());
+        School h = list.get(0), b = School.HELLGATE;
+        assertEquals(b.id, h.id); assertEquals(b.name, h.name); assertEquals(b.town, h.town);
+        assertEquals(b.main, h.main); assertEquals(b.high, h.high);
+        assertTrue(h.breakfast && h.lunch && b.breakfast && b.lunch);
+        assertEquals("https://hawkslunch.netlify.app/data/menu.json", h.menuUrl());
+        assertEquals("menu.json", h.menuFile());
+    }
+
+    @Test public void oddSchoolsAreLeftOut() throws Exception {
+        String ok = "{\"id\":\"river-bend\",\"name\":\"River Bend School\",\"town\":\"Billings, Montana\",\"colors\":{\"main\":\"#1D4F91\",\"high\":\"#FFC72C\"},\"meals\":[\"lunch\"]}";
+        String[] odd = {ok.replace("river-bend", "../x"), ok.replace("#1D4F91", "red"), ok.replace("[\"lunch\"]", "[]"), ok.replace("River Bend School", "<b>River</b>"), ok, "7"};
+        List<School> list = School.parse("{\"v\":1,\"schools\":[" + ok + "," + String.join(",", odd) + "]}");
+        assertEquals(1, list.size());
+        School s = list.get(0);
+        assertEquals(0xFF1D4F91, s.main);
+        assertFalse(s.breakfast);
+        assertEquals("https://hawkslunch.netlify.app/data/schools/river-bend/menu.json", s.menuUrl());
+        assertEquals("menu-river-bend.json", s.menuFile());
     }
 
     @Test public void labels() {

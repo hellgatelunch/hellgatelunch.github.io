@@ -20,7 +20,11 @@ export const publicList = async (store, now) => makeList(await allSchools(store)
 
 // Saves a school. isNew: it must not exist yet. logo: a new picture (PNG bytes), or nothing to keep the old one.
 export async function saveSchool({ store, record, logo, isNew }) {
-  if (!record || typeof record !== "object" || typeof record.id !== "string" || !SCHOOL_ID.test(record.id)) return no(400, "Check the short name.", { id: "Use small letters, numbers and dashes, like pine-ridge." });
+  // No short name, no file: everything else that's missing is said along with it.
+  if (!record || typeof record !== "object" || typeof record.id !== "string" || !SCHOOL_ID.test(record.id)) {
+    const { logo: _, ...problems } = checkSchool(record).problems || {};
+    return no(400, "A few things need another look.", logo ? problems : { ...problems, logo: "Add the school's logo." });
+  }
   const all = await allSchools(store), old = all.find(s => s.id === record.id);
   if (isNew && old) return no(409, "There is already a school with that short name.", { id: "Another school has this short name." });
   if (!isNew && !old) return no(404, "That school isn't there any more.");

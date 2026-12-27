@@ -1080,14 +1080,14 @@
   }
 
   // The school shown last is the likely one, so its menu is fetched along with the list.
-  var last = store("hl-school");
+  var last = store("hl-school"), known = true;
   if (!asked) getMenu(!last || last === FIRST_SCHOOL || !SCHOOL_ID.test(last) ? "data/menu.json" : "data/schools/" + last + "/menu.json").catch(function () {});
   fetch("data/schools.json", { cache: "no-cache" })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
     .then(function (text) { var list = cleanList(safeParse(text)); store("hl-list", text); return list; })
     .catch(function (e) {
       if (window.console) console.error(e);
-      try { return cleanList(safeParse(store("hl-list"))); } catch (x) { return BUILT_IN; } // the last one that worked
+      try { return cleanList(safeParse(store("hl-list"))); } catch (x) { known = false; return BUILT_IN; } // the last one that worked
     })
     .then(function (list) { return logoIn.then(function () { return list; }); }) // the logo before any words, see .bare in style.css
     .then(function (list) {
@@ -1095,7 +1095,7 @@
       mine = savedSchools();
       if (byId(asked)) mine = [asked].concat(mine.filter(function (id) { return id !== asked; })).slice(0, MOST);
       if (!mine.length) return start();
-      if (byId(asked) || !store("hl-schools")) keepMine();
+      if (known && (byId(asked) || !store("hl-schools"))) keepMine(); // not from the built-in list: a new family still gets to pick next time
       var x = byId(byId(asked) ? asked : mine.indexOf(last) >= 0 ? last : mine[0]);
       return use(x).then(function () {
         render();

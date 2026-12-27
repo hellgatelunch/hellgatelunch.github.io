@@ -40,12 +40,13 @@
     
   </string>  
     <!-- Home-screen widgets -->
+    <string name="widget_school_label">School for this widget</string>
     <string name="widget_lunch_label">Hawks Lunch: lunch (thin)</string>
-    <string name="widget_lunch_desc">Just the lunch at Hellgate K-8, in one row. After 2 PM, the next school day.</string>
+    <string name="widget_lunch_desc">Just the lunch, in one row. After 2 PM, the next school day.</string>
     <string name="widget_today_label">Hawks Lunch: lunch</string>
     <string name="widget_day_label">Hawks Lunch: breakfast and lunch</string>
     <string name="widget_week_label">Hawks Lunch: this week</string>
-    <string name="widget_today_desc">Today\'s lunch at Hellgate K-8. After 2 PM, the next school day.</string>
-    <string name="widget_day_desc">Today\'s breakfast and lunch at Hellgate K-8. After 2 PM, the next school day.</string>
-    <string name="widget_week_desc">This week\'s lunches and breakfasts at Hellgate K-8.</string>
+    <string name="widget_today_desc">Today\'s lunch. After 2 PM, the next school day.</string>
+    <string name="widget_day_desc">Today\'s breakfast and lunch. After 2 PM, the next school day.</string>
+    <string name="widget_week_desc">This week\'s lunches and breakfasts.</string>
 </resources>

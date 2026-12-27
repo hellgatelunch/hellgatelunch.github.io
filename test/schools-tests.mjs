@@ -49,6 +49,14 @@ await test("Hellgate is the only school, in the file the app falls back to and i
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(ROOT, "web/data/schools.json"), "utf8")), list);
   const inApp = /var BUILT_IN = (\[.*\]);/.exec(fs.readFileSync(path.join(ROOT, "web/app.js"), "utf8"))[1];
   assert.deepEqual(JSON.parse(inApp), list.schools);
+  // The iPhone app and widget (ios/Shared/Schools.swift). Android's widget checks its own (MenuTest.java).
+  const sw = fs.readFileSync(path.join(ROOT, "ios/Shared/Schools.swift"), "utf8"), s = list.schools[0];
+  const h = /static let hellgate = SchoolInfo\(([^]*?)\n\n|static let hellgate = SchoolInfo\(([^]*?)calendar: "[^"]*"\)/.exec(sw)[0];
+  const str = k => new RegExp(`\\b${k}: "([^"]*)"`).exec(h)[1], hex = k => "#" + new RegExp(`\\b${k}: 0x([0-9A-F]{6})`).exec(h)[1];
+  for (const k of ["id", "name", "full", "town", "breakNote", "logo", "menu", "calendar"]) assert.equal(str(k), s[k], k);
+  for (const k of ["main", "high", "light", "line"]) assert.equal(hex(k), s.colors[k], k);
+  assert.deepEqual(/meals: \[([^\]]*)\]/.exec(h)[1].split(", ").map(m => ({ ".breakfast": "breakfast", ".brk": "break", ".lunch": "lunch" })[m]), s.meals);
+  assert.deepEqual(Object.fromEntries([.../salad: \[([^\]]*)\]/.exec(h)[1].matchAll(/(\d): "([^"]*)"/g)].map(m => [m[1], m[2]])), s.salad);
 });
 await test("a school with something missing or odd is refused, with words for the person filling it in", () => {
   const p = S.checkSchool({ id: "Pine Ridge", name: "", town: "<b>x</b>", main: "blue", high: "#FFF", meals: ["break"], salad: { 6: "Sat" }, logo: "../x.png" }).problems;
@@ -137,6 +145,7 @@ await test("two schools can't have the same name or short name; Hellgate's logo 
   assert.equal((await D.saveSchool({ store: site, record: { ...BEARS, id: "hellgate" }, logo: picture(), isNew: true })).status, 409);
   assert.ok((await D.saveSchool({ store: site, record: { ...BEARS, name: "hellgate hawks" }, logo: picture(), isNew: true })).problems.name);
   assert.ok((await D.saveSchool({ store: site, record: BEARS, isNew: true })).problems.logo, "a logo is needed");
+  assert.deepEqual(Object.keys((await D.saveSchool({ store: site, record: { id: "", name: "", town: "", main: "#1D4F91", high: "#FFC72C", meals: ["lunch"] }, isNew: true })).problems).sort(), ["id", "logo", "name", "town"], "everything missing is said at once");
   const r = ok(await D.saveSchool({ store: site, record: { ...S.HELLGATE, on: false, town: "Missoula, MT" } }));
   assert.equal(r.school.logo, S.FIRST_LOGO); assert.equal(r.school.on, true);
 });

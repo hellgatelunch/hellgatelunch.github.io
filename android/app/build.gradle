@@ -178,6 +178,8 @@ android {
         coreLibraryDesugaringEnabled true   // java.time on Android 7 (the widget's dates)
     }
 
+    testOptions { unitTests { includeAndroidResources = true } }
+
     lintOptions {
         checkReleaseBuilds false
     }
@@ -231,5 +233,6 @@ dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20240303'   // the real org.json for the plain-Java tests
+    testImplementation 'org.robolectric:robolectric:4.14.1'   // draws the widgets with Android's own code (WidgetTest)
     
 }

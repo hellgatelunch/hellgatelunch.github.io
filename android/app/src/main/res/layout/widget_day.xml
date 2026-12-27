@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Medium widget: breakfast and lunch for the day shown. The text here is sample text for the widget picker's preview; the app fills in the real menu. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="14dp"
-    android:background="@drawable/widget_bg">
+    android:layout_width="match_parent" android:layout_height="match_parent">
+
+    <ImageView android:id="@+id/card" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/widget_bg" android:scaleType="fitXY" android:importantForAccessibility="no" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:padding="14dp">
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="horizontal" android:gravity="center_vertical">
-        <TextView android:id="@+id/title" android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:text="TOMORROW" android:textColor="#F2C200"
+        <TextView android:id="@+id/title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="TOMORROW" android:textColor="#F2C200"
             android:textSize="12sp" android:textStyle="bold" android:letterSpacing="0.08" android:maxLines="1" />
-        <TextView android:id="@+id/date" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        <TextView android:id="@+id/date" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:layout_marginStart="8dp" android:gravity="end" android:maxLines="1" android:ellipsize="end"
             android:text="Tue, Dec 8" android:textColor="#BFFFFFFF" android:textSize="12sp" android:textStyle="bold" />
     </LinearLayout>
     <TextView android:id="@+id/note" android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -19,13 +23,13 @@
         android:visibility="gone" />
     <LinearLayout android:id="@+id/meals" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_marginTop="8dp" android:orientation="horizontal" android:baselineAligned="false">
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <LinearLayout android:id="@+id/b_col" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:orientation="vertical">
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:orientation="horizontal" android:gravity="center_vertical">
-                <ImageView android:layout_width="13dp" android:layout_height="13dp"
+                <ImageView android:id="@+id/b_icon" android:layout_width="13dp" android:layout_height="13dp"
                     android:src="@drawable/widget_ic_breakfast" android:importantForAccessibility="no" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                <TextView android:id="@+id/b_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:layout_marginStart="4dp" android:text="BREAKFAST" android:textColor="#F2C200"
                     android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.08" />
             </LinearLayout>
@@ -36,8 +40,8 @@
                 android:text="Mini Donuts · Peach Cup" android:textColor="#CCFFFFFF" android:textSize="12sp"
                 android:maxLines="2" android:ellipsize="end" />
         </LinearLayout>
-        <FrameLayout android:layout_width="14dp" android:layout_height="1dp" />
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+        <FrameLayout android:id="@+id/gap" android:layout_width="14dp" android:layout_height="1dp" />
+        <LinearLayout android:id="@+id/l_col" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:orientation="vertical">
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:orientation="horizontal" android:gravity="center_vertical">
@@ -55,4 +59,5 @@
                 android:maxLines="3" android:ellipsize="end" />
         </LinearLayout>
     </LinearLayout>
-</LinearLayout>
+    </LinearLayout>
+</FrameLayout>

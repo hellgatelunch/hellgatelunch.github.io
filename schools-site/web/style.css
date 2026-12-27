@@ -24,7 +24,7 @@ legend { padding: 0 0 6px; }
 label em { color: var(--mut); font-style: normal; font-weight: 400; }
 input[type=text], input[type=password] { width: 100%; min-width: 0; height: 50px; padding: 0 14px; border: 0; border-radius: 14px; background: var(--soft); color: var(--ink); font: 500 16px "Roboto", sans-serif; }
 input::placeholder { color: var(--mut); opacity: 1; font-weight: 400; }
-input:read-only { opacity: .65; }
+input[type=text]:read-only { opacity: .65; }
 .code { font-size: 24px !important; letter-spacing: .22em; }
 summary { font-size: 15px; font-weight: 700; cursor: pointer; border-radius: 8px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 10px; }

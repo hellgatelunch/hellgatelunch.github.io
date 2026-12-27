@@ -138,6 +138,7 @@ function wrong(problems) {
   const first = document.querySelector("[data-f].bad");
   if (first) first.scrollIntoView({ block: "center" });
 }
+const right = f => { f.classList.remove("bad"); all(".wrong", f).forEach(e => e.remove()); };
 
 // The phone beside the form.
 function look() {
@@ -165,9 +166,11 @@ for (const k of ["main", "high"]) {
   $("f-" + k).addEventListener("change", () => { $("f-" + k).value = color("f-" + k); });
 }
 $("f-name").addEventListener("input", () => {
+  if (!editing && !idTouched) right(document.querySelector('[data-f="id"]'));
   if (!editing && !idTouched) $("f-id").value = $("f-name").value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
 });
 $("f-id").addEventListener("input", () => { idTouched = $("f-id").value !== ""; });
+all("#edit input").forEach(i => i.addEventListener("input", () => right(i.closest("[data-f]"))));
 all("#edit input").forEach(i => { if (!["f-logo", "f-main", "f-high", "c-main", "c-high"].includes(i.id)) i.addEventListener("input", look); });
 
 // The logo: empty space around it is trimmed, then it's fitted into the one size every logo in the app has.
