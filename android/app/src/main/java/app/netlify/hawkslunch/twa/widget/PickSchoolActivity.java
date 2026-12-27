@@ -37,15 +37,21 @@ public class PickSchoolActivity extends Activity {
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget));
 
         List<School> have = MenuWidget.cachedSchools(this);
-        if (have != null && have.size() > 1) { show(have); return; }
+        if (choice(have)) { show(have); return; }
         new Thread(() -> {
             List<School> fresh = MenuWidget.downloadSchools(getApplicationContext());
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (fresh != null && fresh.size() > 1) show(fresh);
+                if (choice(fresh)) show(fresh);
                 else { MenuWidget.refreshFromApp(this); finish(); }
             });
         }).start();
+    }
+
+    /** Something to pick: several schools, or one that isn't the one this widget had. */
+    private boolean choice(List<School> list) {
+        String now = MenuWidget.chosen(this, widget);
+        return list != null && (list.size() > 1 || (list.size() == 1 && now != null && School.find(list, now) == null));
     }
 
     private void pick(School s) {

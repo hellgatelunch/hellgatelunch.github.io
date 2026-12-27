@@ -53,6 +53,7 @@ public abstract class MenuWidget extends AppWidgetProvider {
     /** The school a widget shows, and whether to say which one it is (when there's more than one). */
     static final class Look {
         final School school; final boolean several; final String app;
+        boolean none;      // no school is in the app right now
         Look(School school, boolean several, String app) { this.school = school; this.several = several; this.app = app; }
     }
 
@@ -130,14 +131,16 @@ public abstract class MenuWidget extends AppWidgetProvider {
     static void drawAll(Context c, List<School> schools) {
         AppWidgetManager mgr = AppWidgetManager.getInstance(c);
         ZonedDateTime now = Menu.now();
-        boolean several = schools != null && schools.size() > 1;
+        boolean several = schools != null && schools.size() > 1, none = schools != null && schools.isEmpty();
         Map<String, Menu> menus = new HashMap<>();
         for (Map.Entry<MenuWidget, int[]> e : widgets(c).entrySet()) for (int id : e.getValue()) {
             School s = schoolOf(c, id, schools);
             if (s != null && !menus.containsKey(s.id)) menus.put(s.id, cached(c, s));
-            RemoteViews v = e.getKey().render(c, new Look(s, several, c.getString(R.string.appName)), s == null ? null : menus.get(s.id), now);
+            Look look = new Look(s, several, c.getString(R.string.appName));
+            look.none = none;
+            RemoteViews v = e.getKey().render(c, look, s == null ? null : menus.get(s.id), now);
             v.setInt(R.id.card, "setColorFilter", (s == null ? School.HELLGATE : s).main);
-            v.setOnClickPendingIntent(R.id.widget_root, s == null ? pickSchool(c, id) : openApp(c, several ? s : null));
+            v.setOnClickPendingIntent(R.id.widget_root, s == null && !none ? pickSchool(c, id) : openApp(c, several ? s : null));
             mgr.updateAppWidget(id, v);
         }
     }
@@ -196,19 +199,17 @@ public abstract class MenuWidget extends AppWidgetProvider {
     static final String SCHOOLS = "schools.json";
 
     static List<School> cachedSchools(Context c) {
-        try { return some(School.parse(read(c, SCHOOLS))); } catch (Exception e) { return null; }
+        try { return School.parse(read(c, SCHOOLS)); } catch (Exception e) { return null; }
     }
 
     static List<School> downloadSchools(Context c) {
         try {
             byte[] data = get(School.SITE + "data/schools.json");
-            List<School> list = some(School.parse(new String(data, StandardCharsets.UTF_8)));
-            if (list != null) keep(c, SCHOOLS, data);
+            List<School> list = School.parse(new String(data, StandardCharsets.UTF_8));
+            keep(c, SCHOOLS, data);
             return list;
         } catch (Exception e) { return null; }
     }
-
-    private static List<School> some(List<School> list) { return list.isEmpty() ? null : list; }
 
     static Menu cached(Context c, School s) {
         try { return Menu.parse(read(c, s.menuFile())); } catch (Exception e) { return null; }
@@ -271,7 +272,7 @@ public abstract class MenuWidget extends AppWidgetProvider {
         Shown(Look look, Menu menu, ZonedDateTime now) {
             if (menu == null) {
                 title = look.app; date = ""; ok = false; day = now.toLocalDate();
-                note = look.school == null ? "Tap to pick a school" : "Tap to open the app and load the menu";
+                note = look.none ? "No menus right now" : look.school == null ? "Tap to pick a school" : "Tap to open the app and load the menu";
                 return;
             }
             Menu.Pick p = menu.pick(now);

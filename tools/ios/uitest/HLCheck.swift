@@ -5,10 +5,13 @@ import XCTest
 final class HLCheck: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "com.l33dot.hawkslunch")
 
+    /// A copy of the site on the same Mac, with Hellgate's real menus (or made-up schools).
+    private let site = ["-HLSite", "http://localhost:8791/"]
+
     override func setUp() { continueAfterFailure = true }
 
     private func open(_ extra: [String] = []) {
-        app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}"] + extra
+        app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}"] + site + extra
         app.launch()
         XCTAssertTrue(text("Wednesday").waitForExistence(timeout: 40), "the menu didn't show up")
         sleep(3)
@@ -74,10 +77,10 @@ final class HLCheck: XCTestCase {
         button("Friday, Dec 11").tap(); usleep(900_000); expectDate("Friday, Dec 11", "a tap in Week At A Glance")
         let y = Double(button("Friday, Dec 11").frame.midY / app.windows.firstMatch.frame.height)
         swipe(y); expectDate("Friday, Dec 18", "a swipe on Week At A Glance is a whole week"); snap("glance-1-next-week")
-        // The posted menus end on Thursday, December 31: that's as far as it goes, like the website.
-        swipe(y); swipe(y); expectDate("Thursday, Dec 31", "the last day posted"); snap("glance-2-last-day")
-        swipe(y); expectDate("Thursday, Dec 31", "nothing after the last day")
-        swipe(y, back: true); expectDate("Thursday, Dec 24", "and a week back")
+        // The posted menus end in December: one step further says January isn't posted yet, and that's as far as it goes.
+        swipe(y); expectDate("Friday, Dec 25", "a week in the break"); swipe(y); expect("January, 2027", "the month after the last menu"); expect("Menu not posted yet", "January has no menus"); snap("glance-2-next-month")
+        swipe(y); expect("January, 2027", "nothing after that")
+        swipe(y, back: true); expectDate("Friday, Dec 25", "and a week back")
     }
 
     func test4Week() {
@@ -125,7 +128,7 @@ final class HLCheck: XCTestCase {
     }
 
     func test7DaysOff() {
-        app.launchArguments = ["-HLNow", "2026-12-24-09", "-hl-likes-hint", "NO", "-hl-likes", "()", "-hl-plan", "{}"]
+        app.launchArguments = ["-HLNow", "2026-12-24-09", "-hl-likes-hint", "NO", "-hl-likes", "()", "-hl-plan", "{}"] + site
         app.launch(); sleep(8); expect("Menu not posted", "January"); snap("off-1-break")
         app.buttons["Week"].tap(); sleep(1); snap("off-2-week")
         app.buttons["Month"].tap(); sleep(1); snap("off-3-month")
@@ -157,8 +160,9 @@ final class HLCheck: XCTestCase {
         button("River Bend School, Billings").tap(); XCTAssertTrue(app.buttons["Show menu"].isEnabled, "one picked"); snap("schools-03-one")
         app.buttons["Show menu"].tap()
         for i in 0..<8 { snap("schools-04-grow-\(i)") }
-        XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 10), "its menu opens"); sleep(2); snap("schools-05-river")
-        XCTAssertTrue(text("Beef Taco").exists || text("Chicken Alfredo").exists || text("Grilled Cheese").exists, "its own lunch")
+        XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 10), "its menu opens")
+        let own = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Beef Taco' OR label BEGINSWITH 'Chicken Alfredo' OR label BEGINSWITH 'Grilled Cheese'")).firstMatch
+        XCTAssertTrue(own.waitForExistence(timeout: 20), "its own lunch"); sleep(1); snap("schools-05-river")
         XCTAssertFalse(text("Break").exists && app.buttons["Show Breakfast @ Break"].exists, "it serves no break")
         // Two more: three is the most.
         for _ in 0..<4 where !(app.buttons["Choose schools"].exists && app.buttons["Choose schools"].isHittable) { app.swipeUp() }
@@ -222,7 +226,7 @@ final class HLCheck: XCTestCase {
         app.buttons["Day"].tap(); sleep(1); button("River Bend School. Go").tap(); sleep(1)
         // No connection: what the phone saved, also after starting again.
         planner("{\"site\":false}")
-        schools([]); XCTAssertTrue(text("Veggie Wrap").waitForExistence(timeout: 40), "no connection: the saved menu"); sleep(3)
+        schools(["-HLStay", "20"]); XCTAssertTrue(text("Veggie Wrap").waitForExistence(timeout: 40), "no connection: the saved menu"); sleep(3)
         XCTAssertTrue(app.buttons["Pine Ridge Bears"].exists && !app.staticTexts["Find your school"].exists, "no connection isn't gone")
         pull(); XCTAssertTrue(text("Couldn't check").waitForExistence(timeout: 12), "pulled down without a connection"); snap("planner-4-offline")
         planner("{\"site\":true}")
@@ -232,6 +236,14 @@ final class HLCheck: XCTestCase {
         app.buttons["Close"].tap(); sleep(1); XCTAssertTrue(text("Veggie Wrap").exists, "the other school stays"); snap("planner-6-other")
         planner("{\"hide\":\"river-bend\"}"); away()
         XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 15) && !app.buttons["Close"].exists, "its only school left: the list"); sleep(1); snap("planner-7-none")
+        // Every school's app is off, also after starting again; then one is turned on.
+        let none = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'in the app right now. Please check back later.'")).firstMatch
+        for s in ["hellgate", "cedar-creek"] { planner("{\"hide\":\"\(s)\"}") }
+        away(); XCTAssertTrue(none.waitForExistence(timeout: 15), "no school at all"); sleep(1); snap("planner-8-no-schools")
+        schools([]); XCTAssertTrue(none.waitForExistence(timeout: 40), "still none after starting again")
+        XCTAssertFalse(text("Veggie Wrap").exists || app.buttons["Pick a school"].exists, "no menu, and nothing to pick")
+        planner("{\"show\":\"river-bend\"}"); away()
+        XCTAssertTrue(text("Veggie Wrap").waitForExistence(timeout: 15), "turned on again: back to its menu"); sleep(1); snap("planner-9-back")
     }
 
     /// Changing screens at any moment of the opening must never leave half of the old one behind.
@@ -243,7 +255,7 @@ final class HLCheck: XCTestCase {
         print(String(format: "HLCheck.swift: launch of Settings took %.1f s", Date().timeIntervalSince(t0)))
         other.terminate()
         for d in delays {
-            app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}", "-HLScreen", "week", "-HLDelay", String(d)]
+            app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}", "-HLScreen", "week", "-HLDelay", String(d)] + site
             let start = Date()
             app.launch()
             print(String(format: "HLCheck.swift: launch %.2f took %.1f s", d, Date().timeIntervalSince(start)))

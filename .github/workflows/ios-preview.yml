@@ -49,12 +49,20 @@ jobs:
           PY
           )
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-      - name: Made-up schools to pick from, on this Mac
-        if: matrix.part == 'schools'
+      # The checks read from this Mac: it's so busy that a secure connection to the real site can take too long. (The
+      # pictures come from the real site.) For the schools part: made-up schools; for the others: Hellgate's real menus.
+      - name: A copy of the site on this Mac
+        if: matrix.part != 'pictures'
+        env:
+          PART: ${{ matrix.part }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund > /dev/null
-          SAMPLES=2026-12-09 nohup node tools/try-it.mjs > "$RUNNER_TEMP/try-it.log" 2>&1 &
-          for i in $(seq 1 40); do grep -q "samples are in" "$RUNNER_TEMP/try-it.log" && break; sleep 0.5; done
+          if [ "$PART" = schools ]; then export SAMPLES=2026-12-09; READY="samples are in"; else
+            export DAY=2026-12-09 PLANNER=empty; READY="app: "
+            curl -sf --retry 5 --retry-all-errors https://hawkslunch.netlify.app/data/menu.json -o web/data/menu.json
+          fi
+          nohup node tools/try-it.mjs > "$RUNNER_TEMP/try-it.log" 2>&1 &
+          for i in $(seq 1 60); do grep -q "$READY" "$RUNNER_TEMP/try-it.log" && break; sleep 0.5; done
           curl -sf http://localhost:8791/data/schools.json | head -c 300
           # Only in this copy: let the app read from this Mac.
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" ios/HawksLunch/Info.plist
@@ -149,7 +157,7 @@ jobs:
           for t in json.load(open(os.path.join(d, "manifest.json"))):
               for a in t["attachments"]:
                   n = a["suggestedHumanReadableName"].rsplit("_", 2)[0]
-                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big", "race", "schools"):
+                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big", "race", "schools", "planner"):
                       shutil.copy(os.path.join(d, a["exportedFileName"]), f"preview/steps/{n}.png")
           PY
           cp "$RUNNER_TEMP/check.log" preview/check.log

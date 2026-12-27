@@ -9,7 +9,7 @@
 // Keys in the store:  list.json · logos/<file>
 import { makeIcs } from "./calendar.mjs";
 import { pngProblem, safeParse } from "./schema.mjs";
-import { BUILT_IN, FIRST_LOGO, FIRST_SCHOOL, LOGO_FILE, SCHOOL_ID, listForApps, readList, sameSchools } from "./schools.mjs";
+import { BUILT_IN, EMPTY_MENU, FIRST_LOGO, FIRST_SCHOOL, LOGO_FILE, SCHOOL_ID, listForApps, readList, sameSchools } from "./schools.mjs";
 import { plannerList, plannerLogo, plannerMenu } from "./planner.mjs";
 import { SITE } from "./site-store.mjs";
 
@@ -57,7 +57,6 @@ export async function pullSchools({ store, from, get = fetch, purge, log = conso
 }
 
 // A school's menu (Hellgate's keeps its old place). A school with nothing posted yet gets an empty menu.
-export const EMPTY_MENU = { months: {}, days: {}, noLunch: [], typed: {}, breakfast: { months: {}, days: {}, noLunch: [] } };
 export async function schoolMenuText(menus, id) {
   return (await menus.get(`schools/${id}/menu.json`, { type: "text" })) || JSON.stringify(EMPTY_MENU);
 }

@@ -97,4 +97,7 @@ export function listForApps(list) {
 }
 
 export const BUILT_IN = makeList([HELLGATE], "2026-12-26T00:00:00.000Z");
+
+// The menu.json of a school with nothing posted yet.
+export const EMPTY_MENU = { months: {}, days: {}, noLunch: [], typed: {}, breakfast: { months: {}, days: {}, noLunch: [] } };
 export const sameSchools = (a, b) => same(a.schools, b.schools);

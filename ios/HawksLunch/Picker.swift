@@ -122,7 +122,7 @@ struct PickerView: View {
                 }
                 let found = hits
                 ForEach(found) { row($0, full: full) }
-                if found.isEmpty {
+                if found.isEmpty && (several || m.gone == nil) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(several ? "No school found" : "No schools yet").font(.hl(20, .heavy)).foregroundColor(Theme.ink)
                         Text(several ? "Check the spelling, or search by town." : "Please check back soon.").font(.hl(15)).foregroundColor(Theme.muted)
@@ -134,7 +134,7 @@ struct PickerView: View {
             .frame(maxWidth: 480).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.immediately)
-        .safeAreaInset(edge: .bottom, spacing: 0) { foot(full && m.schools.count > SchoolInfo.most) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !m.schools.isEmpty { foot(full && m.schools.count > SchoolInfo.most) } }
         .background(Theme.bg.ignoresSafeArea())
         .onPreferenceChange(Spots.self) { spots = $0 }
         .accessibilityAddTraits(.isModal)

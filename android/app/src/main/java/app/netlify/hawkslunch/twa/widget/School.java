@@ -66,6 +66,8 @@ public final class School {
             boolean b = served.contains("breakfast"), l = served.contains("lunch");
             if ((b || l) && seen.add(id)) out.add(new School(id, name, town == null ? "" : town, color(main), color(high), b, l));
         }
+        // An empty list is an answer (every school is off); a list with nothing usable in it is trouble.
+        if (out.isEmpty() && all.length() > 0) throw new JSONException("no school in the list can be used");
         return out;
     }
 

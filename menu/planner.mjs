@@ -17,7 +17,7 @@ import { shades } from "../schools-site/web/colors.js";
 import { ROOT } from "../lib/root.mjs";
 import { schoolClock } from "./reminder.mjs";
 import { cleanText, isDate, safeParse } from "./schema.mjs";
-import { BUILT_IN, FIRST_SCHOOL, HELLGATE, LOGO_SIZE, MEAL_IDS, SCHOOL_ID, calendarPath, listForApps, logoPath, menuPath } from "./schools.mjs";
+import { BUILT_IN, EMPTY_MENU, FIRST_SCHOOL, HELLGATE, LOGO_SIZE, MEAL_IDS, SCHOOL_ID, calendarPath, listForApps, logoPath, menuPath } from "./schools.mjs";
 
 const ADDRESS = "https://saaufoehjnfyxamuemko.supabase.co", KEY = "sb_publishable_f0CWDJan7uYAn0p8RfIrGQ_VX3M_CiS";
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -107,20 +107,19 @@ const saved = async (store, key) => { try { return safeParse(await store.get(key
 async function keep(store, key, was, now) { if (JSON.stringify(was) !== JSON.stringify(now)) try { await store.set(key, JSON.stringify(now)); } catch (e) { console.log(`${key} wasn't kept: ${e.message}`); } }
 
 const SCHOOLS = "schools?select=id,slug,name,timezone,brand,logo_url,settings,meals(key,sublabel,sort,salad_bar)&order=name&limit=1000";
-// Every school that is switched on. Without an answer from the planner: the last ones it gave, or null if it never did.
+// Every school whose app is turned on in the planner (none is an answer too). Without an answer from the planner: the last ones it gave, or null if it never did.
 export async function plannerSchools({ planner, store, log = console.log }) {
   const [answer, was] = await Promise.all([planner.ask(SCHOOLS).catch(e => e), saved(store, "planner/schools.json")]);
   try {
     if (answer instanceof Error) throw answer;
     const seen = new Set(), schools = answer.map(row => schoolFrom(row, planner.origin)).filter(s => s && !seen.has(s.id) && seen.add(s.id));
-    // Switching the last school off isn't something anyone means to do, so an empty list is taken as trouble.
-    if (!schools.length) throw new Error("the planner has no schools switched on");
+    if (answer.length && !schools.length) throw new Error("none of the planner's schools can be used");
     schools.sort((a, b) => a.name.localeCompare(b.name, "en"));
     await keep(store, "planner/schools.json", was, schools);
     return schools;
   } catch (e) {
     log("Keeping the last school list: " + e.message);
-    return Array.isArray(was) && was.length ? was : null;
+    return Array.isArray(was) ? was : null;
   }
 }
 // What the apps get at /data/schools.json.
@@ -128,10 +127,13 @@ export async function plannerList(o) {
   const schools = await plannerSchools(o);
   return schools ? { v: 1, updated: (o.now || new Date()).toISOString(), schools: schools.map(forApps) } : listForApps(BUILT_IN);
 }
-// One school. The saved list is enough for one we know; a new one is looked up.
+// One school. The saved list is enough for one we know; a new one is looked up. null: its app is off. undefined: the
+// planner has never answered.
 async function findSchool(o, id) {
   const was = await saved(o.store, "planner/schools.json"), hit = Array.isArray(was) && was.find(s => s.id === id);
-  return hit || ((await plannerSchools(o)) || []).find(s => s.id === id) || null;
+  if (hit) return hit;
+  const list = await plannerSchools(o);
+  return list ? list.find(s => s.id === id) || null : undefined;
 }
 
 // ---------- menus ----------
@@ -205,10 +207,11 @@ export function addPublished(base, rows) {
   return out;
 }
 
-// A school's menu with everything it has published. baseText: the menu.json there is without the planner.
+// A school's menu with everything it has published. baseText: the menu.json there is without the planner. A school whose
+// app is off has an empty one, for the calendars and older apps that still ask for it.
 export async function plannerMenu(o, id, baseText) {
   const base = safeParse(baseText), school = await findSchool(o, id);
-  return { school: school && forApps(school), menu: school ? addPublished(base, await plannerDays(o, school)) : base };
+  return { school: school ? forApps(school) : null, menu: school ? addPublished(base, await plannerDays(o, school)) : school === null ? EMPTY_MENU : base };
 }
 
 // ---------- logos ----------

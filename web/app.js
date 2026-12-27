@@ -30,11 +30,13 @@
   // Only schools that look right; anything odd is left out.
   function cleanList(o) {
     if (!o || o.v !== 1 || !Array.isArray(o.schools)) throw new Error("not a list of schools");
-    return o.schools.filter(function (x) {
+    var good = o.schools.filter(function (x) {
       return x && SCHOOL_ID.test(x.id) && words(x.name, 60) && x.name && words(x.town, 60) && words(x.full, 100) && words(x.breakNote, 40) && SchoolLook.ok(x)
         && Array.isArray(x.meals) && x.menu === (x.id === FIRST_SCHOOL ? "data/menu.json" : "data/schools/" + x.id + "/menu.json")
         && x.calendar === (x.id === FIRST_SCHOOL ? "calendar.ics" : "data/schools/" + x.id + "/calendar.ics");
     });
+    if (o.schools.length && !good.length) throw new Error("no school in the list can be used"); // an empty list is an answer: every school is off
+    return good;
   }
   function byId(id) { return LIST.filter(function (x) { return x.id === id; })[0] || null; }
   // The name something is saved under: Hellgate's as always, any other school's with the school's name behind it.
@@ -674,7 +676,7 @@
     store("hl-gone", JSON.stringify(gone));
     if (!gone.length || (!always && gone.every(function (id) { return told.indexOf(id) >= 0; }))) return "";
     var who = gone.map(function (id) { return words(names[id], 60) && names[id] || "Your school"; });
-    return (who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who[who.length - 1] + " aren't" : who[0] + " isn't") + " in the app right now. You can pick another school, or check back later.";
+    return (who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who[who.length - 1] + " aren't" : who[0] + " isn't") + " in the app right now. " + (LIST.length ? "You can pick another school, or check back later." : "Please check back later.");
   }
   function keep() {
     store("hl-school", SCH.id);
@@ -715,7 +717,7 @@
     var hit = LIST.filter(function (x) { var t = " " + plainWords([x.name, x.full, x.town].join(" ")); return q.every(function (w) { return t.indexOf(" " + w) >= 0; }); });
     $("list").innerHTML = hit.map(function (x) {
       return '<button type="button" class="sch" data-pick="' + x.id + '" style="--c:' + x.colors.main + '"><i class="ck">' + svg(CHECK) + "</i><span><b>" + esc(x.name) + "</b>" + (x.town ? "<span>" + esc(x.town) + "</span>" : "") + '</span><img src="' + x.logo + '" width="774" height="448" alt=""></button>';
-    }).join("") || '<div class="none"><b>' + (LIST.length ? "No school found" : "No schools yet") + "</b><p>" + (LIST.length ? "Check the spelling, or search by town." : "Please check back soon.") + "</p></div>";
+    }).join("") || (!LIST.length && !$("pick-note").hidden ? "" : '<div class="none"><b>' + (LIST.length ? "No school found" : "No schools yet") + "</b><p>" + (LIST.length ? "Check the spelling, or search by town." : "Please check back soon.") + "</p></div>");
     $("pick-sub").textContent = LIST.length > 1 ? "Pick up to " + MOST + " schools." : "";
     $("find").hidden = LIST.length < 2;
     $("pick-close").hidden = !SCH;
@@ -723,7 +725,7 @@
   }
   function ready() {
     var b = $("pick-show"), n = want.length, full = n >= MOST;
-    b.disabled = !n;
+    b.disabled = !n; b.hidden = !LIST.length;
     b.textContent = n > 1 ? "Show " + n + " schools" : n ? "Show menu" : "Pick a school";
     Array.prototype.forEach.call(document.querySelectorAll(".sch"), function (e) { var on = want.indexOf(e.getAttribute("data-pick")) >= 0; e.setAttribute("aria-pressed", String(on)); e.disabled = full && !on; });
     $("most").hidden = !full || LIST.length <= MOST;
@@ -829,13 +831,14 @@
     if (text !== null) try { list = newList(text); } catch (e) { list = LIST; }
     if (JSON.stringify(list) !== JSON.stringify(LIST)) {
       LIST = list; news = true;
+      Object.keys(menus).forEach(function (path) { if (!LIST.some(function (x) { return x.menu === path; })) { delete menus[path]; delete texts[path]; } }); // off: its menu is asked for again when it's back
       mine = savedSchools();
       note = goneNote(!mine.length);
       if (!mine.length) { SCH = null; M = null; s.day = ""; return start(note); }
       keepNames();
     }
     var open = !$("pick").hidden, x = was && byId(was.id) && mine.indexOf(was.id) >= 0 ? byId(was.id) : byId(mine[0]);
-    if (!x) { if (open) openPicker(); return; }
+    if (!x) return; // still picking
     if (!news && M) return;
     return use(x).then(function (ok) {
       if (!ok) return;

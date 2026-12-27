@@ -65,7 +65,10 @@ enum SchoolList {
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               (root["v"] as? NSNumber)?.intValue == 1, let list = root["schools"] as? [[String: Any]] else { throw URLError(.cannotParseResponse) }
         var seen = Set<String>()
-        return list.compactMap(school).filter { seen.insert($0.id).inserted }
+        let good = list.compactMap(school).filter { seen.insert($0.id).inserted }
+        // An empty list is an answer (every school is off); a list with nothing usable in it is trouble.
+        if good.isEmpty && !list.isEmpty { throw URLError(.cannotParseResponse) }
+        return good
     }
 
     private static func school(_ o: [String: Any]) -> SchoolInfo? {

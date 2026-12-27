@@ -89,6 +89,8 @@ public class MenuTest {
         String ok = "{\"id\":\"river-bend\",\"name\":\"River Bend School\",\"town\":\"Billings, Montana\",\"colors\":{\"main\":\"#1D4F91\",\"high\":\"#FFC72C\"},\"meals\":[\"lunch\"]}";
         String[] odd = {ok.replace("river-bend", "../x"), ok.replace("#1D4F91", "red"), ok.replace("[\"lunch\"]", "[]"), ok.replace("River Bend School", "<b>River</b>"), ok, "7"};
         List<School> list = School.parse("{\"v\":1,\"schools\":[" + ok + "," + String.join(",", odd) + "]}");
+        assertTrue("every school is off", School.parse("{\"v\":1,\"schools\":[]}").isEmpty());
+        try { School.parse("{\"v\":1,\"schools\":[" + odd[0] + "," + odd[1] + "]}"); org.junit.Assert.fail("nothing usable is trouble"); } catch (org.json.JSONException expected) { }
         assertEquals(1, list.size());
         School s = list.get(0);
         assertEquals(0xFF1D4F91, s.main);

@@ -180,6 +180,25 @@ await test("the evening reminder names the published lunch, for every school", a
   const says = id => reminderFor(all.find(s => s.id === id).menu, "2027-01-04");
   assert.match(says("hellgate").title, /Chili/); assert.match(says("river-bend").title, /Stew/); assert.equal(says("cedar-creek"), null);
 });
+await test("the app turned off for the only school: no school, no menus and no reminder, also when the planner is down; on again, all is back", async () => {
+  const t = setup(), menus = memStore(); menus.m.set("menu.json", JSON.stringify(base()));
+  const read = async p => (await serve({ store: menus, pathname: p, seed: { cells: new Map() }, published: t.o, log: () => {} })).body;
+  const reminders = () => allMenus({ store: t.o.store, menus: memStore(), first: JSON.stringify(base()), planner: t.o.planner, now: NOW, log: () => {} });
+  t.publish("hellgate", "lunch", "2027-01", { "2027-01-05": ["Chili"] });
+  const on = [await t.list(), await read("/data/menu.json"), await read("/calendar.ics")]; assert.match(on[1], /Chili/); assert.match(on[2], /Chili/);
+  t.app("hellgate", false);
+  for (const planner of [true, false]) {
+    t.state.on = planner;
+    assert.deepEqual(await t.list(), []); assert.deepEqual(await reminders(), []);
+    assert.deepEqual(JSON.parse(await read("/data/menu.json")), S.EMPTY_MENU); assert.ok(!/BEGIN:VEVENT/.test(await read("/calendar.ics")));
+  }
+  t.state.on = true; t.app("hellgate", true);
+  assert.deepEqual([await t.list(), await read("/data/menu.json"), await read("/calendar.ics")], on); assert.equal((await reminders()).length, 1);
+  assert.ok(menus.m.get("menu.json").includes("Old Dec"), "the app's own menus were never touched");
+});
+await test("an answer with schools but none the app can use is trouble, not every school off", async () => {
+  const t = setup(); await t.list(); t.find("hellgate").meals = []; assert.equal((await t.list()).length, 1);
+});
 await test("the planner is only ever read, with the publishable key and nothing about the family", async () => {
   const t = many(); await t.list(); await t.menu(base()); await P.plannerLogo(t.o, "pine-ridge", (await t.list()).find(s => s.id === "pine-ridge").logo.split("/").pop());
   assert.ok(t.sent.length > 3);

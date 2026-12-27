@@ -80,7 +80,7 @@ enum Family {
         guard !gone.isEmpty, always || !gone.allSatisfy(told.contains) else { return nil }
         let names = (d.dictionary(forKey: Keys.names) as? [String: String]) ?? [:], who = gone.map { names[$0] ?? "Your school" }
         let start = who.count > 1 ? who.dropLast().joined(separator: ", ") + " and \(who[who.count - 1]) aren't" : "\(who[0]) isn't"
-        return start + " in the app right now. You can pick another school, or check back later."
+        return start + " in the app right now. " + (list.isEmpty ? "Please check back later." : "You can pick another school, or check back later.")
     }
 
     private static var usedBefore: Bool {
@@ -201,9 +201,14 @@ final class AppModel: ObservableObject {
         let started = asked
         now = School.now()
         let listing = Task { try? await SchoolList.fetch() }
-        if mine.isEmpty, let list = await listing.value { take(list) }      // the first time: which schools are there?
+        // The first time, or nothing left of what they picked: which schools are there? (Without an answer, the last list.)
+        if mine.isEmpty, let list = await listing.value ?? SchoolList.cached() { take(list) }
         ready = true
-        if mine.isEmpty && picking { return true }
+        if mine.isEmpty && picking {
+            WidgetCenter.shared.reloadAllTimelines()
+            await remind()
+            return true
+        }
         await fetchMenu(school)
         if let list = await listing.value, list != schools { await landed(); take(list) }
         await fetchOthers(all: true)
@@ -218,7 +223,11 @@ final class AppModel: ObservableObject {
         let ok = await Task { await refresh() }.value
         offline = !ok
         guard !ok else { return }
-        Task { try? await Task.sleep(nanoseconds: 3_500_000_000); offline = false }
+        var stay = 4.0
+        #if DEBUG
+        stay = max(stay, defaults.double(forKey: "HLStay"))     // the simulator checks need longer to find it
+        #endif
+        Task { try? await Task.sleep(nanoseconds: UInt64(stay * 1_000_000_000)); offline = false }
     }
 
     private func fetchMenu(_ s: SchoolInfo) async {
@@ -249,7 +258,7 @@ final class AppModel: ObservableObject {
     }
     private func remind() async {
         var all: [Reminders.Source] = []
-        for s in mine.isEmpty ? [school] : mine { if let menu = menus[s.id] ?? MenuLoader.cached(s) { all.append((s, menu)) } }
+        for s in mine.isEmpty ? schools.filter({ $0 == school }) : mine { if let menu = menus[s.id] ?? MenuLoader.cached(s) { all.append((s, menu)) } }
         await Reminders.update(all, on: reminderOn)
     }
 

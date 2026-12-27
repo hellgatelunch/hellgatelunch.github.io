@@ -17,10 +17,12 @@ export const HELLGATE = {
   meals: [["breakfast", null], ["break", "Middle school"], ["lunch", null]].map(([key, sublabel], i) => ({ key, sublabel, sort: i + 1, salad_bar: key === "lunch" })),
 };
 export function makePlanner({ schools = [HELLGATE] } = {}) {
-  const state = { on: true, site: true, schools: structuredClone(schools), days: [], logos: new Map(), asked: [] };
+  const state = { on: true, site: true, schools: structuredClone(schools), off: [], days: [], logos: new Map(), asked: [] };
   const find = slug => state.schools.find(s => s.slug === slug);
   return {
     state, find,
+    // The app switch on the planner's Schools page: a school that is off is left out of every answer.
+    app(slug, on) { state.off = state.off.filter(s => s !== slug).concat(on ? [] : slug); },
     // Press Publish: replaces that school's whole month, like the planner does. days: { "2027-01-05": ["Chili", "Roll"] | "Winter break" }
     publish(slug, meal, month, days) {
       const school_id = find(slug).id;
@@ -43,9 +45,10 @@ export function makePlanner({ schools = [HELLGATE] } = {}) {
       if (logo) return state.logos.has(logo[1]) ? { status: 200, body: state.logos.get(logo[1]), type: "image/png" } : { status: 404, body: "" };
       state.asked.push(u.pathname + u.search);
       if (key !== KEY) return { status: 401, body: '{"message":"Invalid API key"}' };
-      if (u.pathname === "/rest/v1/schools") return { status: 200, body: JSON.stringify(state.schools) };
+      if (u.pathname === "/rest/v1/schools") return { status: 200, body: JSON.stringify(state.schools.filter(s => !state.off.includes(s.slug))) };
       if (u.pathname !== "/rest/v1/published_days") return { status: 401, body: '{"code":"42501"}' };
       const school = q("school_id")[0].replace(/^eq\./, ""), from = q("day").find(d => d.startsWith("gte.")).slice(4), to = q("day").find(d => d.startsWith("lte.")).slice(4);
+      if (state.off.some(s => find(s)?.id === school)) return { status: 200, body: "[]" };
       return { status: 200, body: JSON.stringify(state.days.filter(d => d.school_id === school && d.day >= from && d.day <= to).sort((a, b) => a.day < b.day ? -1 : 1).slice(0, 1000)) };
     },
   };
@@ -65,7 +68,7 @@ export const BREAKFASTS = [["Oatmeal", "Raisins", "Milk"], ["Egg Sandwich", "Ban
 export const BREAKS = [["Granola Bar", "Cheese Stick"], ["Muffin", "Apple Slices"]];
 
 // Hellgate with this month and the next one published, and with SAMPLES the made-up schools too. Change it while it runs:
-//   POST /pretend {"on":false} the planner can't be reached · {"site":false} the app's own site can't · {"hide":"pine-ridge"} · {"publish":["hellgate","lunch","2027-01",{…}]}
+//   POST /pretend {"on":false} the planner can't be reached · {"site":false} the app's own site can't · {"hide":"pine-ridge"} its app is off, {"show":…} on · {"publish":["hellgate","lunch","2027-01",{…}]}
 export async function startPlanner({ port, samples = false, from = new Date(), host = "127.0.0.1", publish = true }) {
   const planner = makePlanner(), address = `http://localhost:${port}`;
   const months = [0, 1].map(n => { const d = new Date(from.getFullYear(), from.getMonth() + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
@@ -79,7 +82,8 @@ export async function startPlanner({ port, samples = false, from = new Date(), h
       let body = ""; for await (const c of q) body += c;
       const o = JSON.parse(body);
       for (const k of ["on", "site"]) if (k in o) planner.state[k] = o[k];
-      if (o.hide) planner.state.schools = planner.state.schools.filter(s => s.slug !== o.hide);
+      if (o.hide) planner.app(o.hide, false);
+      if (o.show) planner.app(o.show, true);
       if (o.publish) planner.publish(...o.publish);
       return r.writeHead(204).end();
     }

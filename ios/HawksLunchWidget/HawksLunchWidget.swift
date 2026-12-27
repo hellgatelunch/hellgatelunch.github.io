@@ -101,6 +101,7 @@ struct Entry: TimelineEntry {
     let school: SchoolInfo?      // nil: the one picked isn't in the app any more
     let several: Bool            // there's more than one school, so say which one this is
     let menu: LunchMenu?
+    var none = false             // no school is in the app right now
 
     static var sample: Entry { Entry(date: Date(), school: .hellgate, several: false, menu: Sample.menu) }
 
@@ -118,7 +119,7 @@ struct Entry: TimelineEntry {
             let d = School.add(today, i)
             for t in [School.at(d, hour: 0), School.at(d, hour: School.switchHour)] where t > now { times.append(t) }
         }
-        let entries = times.sorted().prefix(6).map { Entry(date: $0, school: school, several: list.count > 1, menu: menu) }
+        let entries = times.sorted().prefix(6).map { Entry(date: $0, school: school, several: list.count > 1, menu: menu, none: list.isEmpty) }
         // Look for a new menu again in two hours (sooner if there's none at all). Opening the app looks at once.
         return (entries, now.addingTimeInterval(menu == nil ? 30 * 60 : 2 * 3600))
     }
@@ -186,7 +187,7 @@ struct Shown {
     init(_ entry: Entry) {
         guard let menu = entry.menu else {
             title = Brand.name; date = ""; ok = false
-            note = entry.school == nil ? "Touch and hold, then Edit Widget to pick a school" : "Open the app to load the menu"
+            note = entry.none ? "No menus right now" : entry.school == nil ? "Touch and hold, then Edit Widget to pick a school" : "Open the app to load the menu"
             lunch = nil; breakfast = nil; day = entry.date
             return
         }
