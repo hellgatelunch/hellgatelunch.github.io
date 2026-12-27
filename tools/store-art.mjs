@@ -86,14 +86,14 @@ function save(file, buf, w, h) {
 const FONT = `@font-face{font-family:R;font-weight:900;src:url(${SITE}/fonts/roboto-latin-900-normal.woff2)}
   @font-face{font-family:R;font-weight:700;src:url(${SITE}/fonts/roboto-latin-700-normal.woff2)}`;
 
-/** One store screenshot: the caption on black, and the app below it, running off the bottom. */
+/** One store screenshot: the caption on black, and the app below it: down to the edge, or `whole` (a full screen, with its bar). */
 async function compose(file, W, H, caption, inner) {
-  const cap = Math.round(H * 0.175), w = Math.round(W * 0.88), radius = Math.round(W * 0.05);
+  const cap = Math.round(H * 0.175), whole = inner.whole, w = Math.round(W * (whole ? 0.795 : 0.88)), radius = Math.round(W * 0.05);
   const html = `<style>${FONT}
     html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:#151515;font-family:R}
     .cap{height:${cap}px;display:flex;flex-direction:column;justify-content:center;text-align:center;color:#fff}
     h1{margin:0;font:900 ${Math.round(W * 0.08)}px/1.1 R;letter-spacing:-.01em} p{margin:${Math.round(W * 0.016)}px 0 0;font:700 ${Math.round(W * 0.042)}px/1.2 R;color:#C9C9C9}
-    .app{margin:0 auto;width:${w}px;height:${H - cap}px;overflow:hidden;border-radius:${radius}px ${radius}px 0 0}
+    .app{margin:0 auto;width:${w}px;height:${whole ? Math.round(w * H / W) : H - cap}px;overflow:hidden;border-radius:${whole ? Math.round(W * 0.09) + "px" : `${radius}px ${radius}px 0 0`}}
     .app>img{display:block;width:100%} ${inner.css || ""}</style>
     <div class="cap"><h1>${caption[0]}</h1><p>${caption[1]}</p></div><div class="app">${inner.html}</div>`;
   await view(W, H, 1);
@@ -126,9 +126,9 @@ try {
   // ---------- Google Play ----------
   const P = path.join(KIT, "Google Play");
   fs.rmSync(path.join(P, "screenshots"), { recursive: true, force: true });
-  const W = 1080, H = 1920, appW = Math.round(W * 0.88), appH = H - Math.round(H * 0.175), css = 360, scale = appW / css;
+  const W = 1080, H = 1920, appW = Math.round(W * 0.88), appH = H - Math.round(H * 0.175), css = 412, scale = appW / css;
   const tap = name => `[...document.querySelectorAll("button")].find(b => b.textContent.trim() === "${name}").click()`;
-  const SCENES = { today: "0", week: tap("Week"), month: tap("Month"), reminder: "window.scrollTo(0, 1e6)", dark: "0" };
+  const SCENES = { today: "0", week: tap("Week"), month: tap("Month"), reminder: tap("Settings"), dark: "0" };
   const tmp = path.join(RAW, "android"); fs.mkdirSync(tmp, { recursive: true });
   for (const name of ORDER) {
     await view(css, Math.ceil(appH / scale), scale, name === "dark" ? "dark" : "light");
@@ -169,7 +169,7 @@ try {
     if (!fs.existsSync(raw)) { console.log(`(no iPhone pictures yet in ${path.relative(ROOT, raw)})`); continue; }
     fs.rmSync(path.join(A, folder), { recursive: true, force: true });
     let k = 1;
-    for (const name of ORDER) await compose(path.join(A, folder, `${k}-${name}.png`), w, h, CAPTIONS[name], { html: `<img src="${SITE}/raw/iphone/${size}/${name}.png">` }), k++;
+    for (const name of ORDER) await compose(path.join(A, folder, `${k}-${name}.png`), w, h, CAPTIONS[name], { whole: true, html: `<img src="${SITE}/raw/iphone/${size}/${name}.png">` }), k++;
   }
 } finally {
   try { ws && ws.close(); } catch (e) {}
