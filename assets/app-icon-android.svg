@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<!-- The same icon for Android, which cuts it to its own shape and keeps only the middle: everything smaller, and the colors run on to the edges. app-icon-android.png is this at 2048 px. -->
+<rect width="1024" height="1024" fill="#FF7A1A"/>
+<g transform="translate(512 512) scale(.67) translate(-512 -512)">
+<path fill="#FFFFFF" transform="translate(400 372) scale(1.12)" d="M-78 -200 a20 20 0 0 1 40 0 V-80 H-20 V-200 a20 20 0 0 1 40 0 V-80 H38 V-200 a20 20 0 0 1 40 0 V-60 C78 -5 26 10 26 50 V194 a26 26 0 0 1 -52 0 V50 C-26 10 -78 -5 -78 -60Z"/>
+<path fill="#FFFFFF" transform="translate(632 372) scale(1.12)" d="M-26 -220 C44 -205 62 -90 56 30 Q55 46 40 46 H26 V194 a26 26 0 0 1 -52 0Z"/>
+<path fill="#0F2F66" d="M-700 1700 V1330 L300 676 L494 852 L634 744 L1724 1500 V1700Z"/>
+</g>
+</svg>

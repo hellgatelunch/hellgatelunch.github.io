@@ -77,10 +77,11 @@ final class HLCheck: XCTestCase {
         button("Friday, Dec 11").tap(); usleep(900_000); expectDate("Friday, Dec 11", "a tap in Week At A Glance")
         let y = Double(button("Friday, Dec 11").frame.midY / app.windows.firstMatch.frame.height)
         swipe(y); expectDate("Friday, Dec 18", "a swipe on Week At A Glance is a whole week"); snap("glance-1-next-week")
-        // The posted menus end in December: one step further says January isn't posted yet, and that's as far as it goes.
-        swipe(y); expectDate("Friday, Dec 25", "a week in the break"); swipe(y); expect("January, 2027", "the month after the last menu"); expect("Menu not posted yet", "January has no menus"); snap("glance-2-next-month")
-        swipe(y); expect("January, 2027", "nothing after that")
-        swipe(y, back: true); expectDate("Friday, Dec 25", "and a week back")
+        // January is posted too. One step past the last menu says February isn't posted yet, and that's as far as it goes.
+        for d in ["Dec 25", "Jan 1", "Jan 8", "Jan 15", "Jan 22", "Jan 29"] { swipe(y); expectDate("Friday, \(d)", "a week further") }
+        swipe(y); expect("February, 2027", "the month after the last menu"); expect("Menu not posted yet", "February has no menus"); snap("glance-2-next-month")
+        swipe(y); expect("February, 2027", "nothing after that")
+        swipe(y, back: true); expectDate("Friday, Jan 29", "and a week back")
     }
 
     func test4Week() {
@@ -129,9 +130,12 @@ final class HLCheck: XCTestCase {
 
     func test7DaysOff() {
         app.launchArguments = ["-HLNow", "2026-12-24-09", "-hl-likes-hint", "NO", "-hl-likes", "()", "-hl-plan", "{}"] + site
-        app.launch(); sleep(8); expect("Menu not posted", "January"); snap("off-1-break")
+        app.launch(); sleep(8); expect("Monday", "the first day after the break"); snap("off-1-break")
         app.buttons["Week"].tap(); sleep(1); snap("off-2-week")
         app.buttons["Month"].tap(); sleep(1); snap("off-3-month")
+        // The afternoon of the last day with a menu: the next one isn't posted yet.
+        app.launchArguments[1] = "2027-01-29-15"
+        app.launch(); sleep(8); expect("Menu not posted", "February"); snap("off-4-february")
     }
 
     func test8BigText() {

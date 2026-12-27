@@ -5,20 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>School Lunch store kit</title>
 <style>
-  :root { --bg:#F2F2F2; --card:#fff; --ink:#151515; --muted:#5C5C5C; --line:#DEDEDE; --soft:#F2F2F2; --green:#151515; --link:#151515; --gold:#D9D9D9; --warn:#FFF6D6; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#0F0F0F; --card:#1C1C1C; --ink:#EFEFEF; --muted:#A6A6A6; --line:#333; --soft:#141414; --link:#EFEFEF; --warn:#3A3313; } }
+  :root { --bg:#FFF4EA; --card:#fff; --ink:#0F2F66; --muted:#4F6186; --line:#E3E8F1; --soft:#F3F6FB; --band:#0F2F66; --link:#0F2F66; --button:#FF7A1A; --warn:#FFE9D6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0B1526; --card:#14223A; --ink:#EAF0FA; --muted:#A9B7D0; --line:#2A3B59; --soft:#0F1B30; --link:#FFC79B; --warn:#3B2A1C; } }
   * { box-sizing: border-box; }
   body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI", system-ui, sans-serif; }
-  header { background:var(--green); color:#fff; padding:22px 20px; }
+  header { background:var(--band); color:#fff; padding:22px 20px; }
   header div, main { max-width:820px; margin:0 auto; }
-  header h1 { margin:0; font-size:26px; } header p { margin:4px 0 0; color:#D9D9D9; font-weight:600; }
+  header h1 { margin:0; font-size:26px; } header p { margin:4px 0 0; color:#FFC79B; font-weight:600; }
   nav { margin-top:14px; display:flex; flex-wrap:wrap; gap:8px; }
   nav a { color:#fff; border:1px solid rgba(255,255,255,.5); border-radius:99px; padding:5px 14px; text-decoration:none; font-weight:600; font-size:14px; }
   main { padding:8px 16px 60px; }
   h2 { margin:34px 0 6px; font-size:24px; }
   section { background:var(--card); border-radius:16px; padding:16px 18px; margin:12px 0; }
   h3 { margin:0 0 4px; font-size:18px; display:flex; gap:10px; align-items:flex-start; }
-  h3 input { width:20px; height:20px; margin:4px 0 0; accent-color:var(--green); flex:none; }
+  h3 input { width:20px; height:20px; margin:4px 0 0; accent-color:var(--band); flex:none; }
   section.done { opacity:.55; }
   .where { color:var(--muted); font-size:14px; margin:0 0 8px; }
   p { margin:8px 0; } ul,ol { margin:8px 0; padding-left:22px; } li { margin:4px 0; }
@@ -26,7 +26,7 @@
   .f { border-top:1px solid var(--line); padding:10px 0; }
   .f > b { display:flex; justify-content:space-between; align-items:center; gap:10px; font-size:14px; color:var(--muted); }
   pre { margin:6px 0 0; padding:10px 12px; background:var(--soft); border-radius:10px; white-space:pre-wrap; overflow-wrap:anywhere; font:15px/1.5 "Segoe UI", system-ui, sans-serif; }
-  button { border:0; border-radius:99px; padding:5px 14px; background:var(--gold); color:#000; font:700 13px "Segoe UI", system-ui, sans-serif; cursor:pointer; }
+  button { border:0; border-radius:99px; padding:5px 14px; background:var(--button); color:#0F2F66; font:700 13px "Segoe UI", system-ui, sans-serif; cursor:pointer; }
   table { width:100%; border-collapse:collapse; font-size:15px; } td, th { text-align:left; border-top:1px solid var(--line); padding:7px 8px 7px 0; vertical-align:top; }
   .note { background:var(--warn); border-radius:10px; padding:10px 12px; }
 </style>

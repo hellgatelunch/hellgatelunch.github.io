@@ -1,6 +1,7 @@
 // Draws every logo and icon image:
 //   - from the app's own icon (assets/app-icon.png, 2048x2048, which is assets/app-icon.svg): the icons of the
 //     website, Android and the iPhone (1024px for the App Store, which Apple wants without transparency)
+//   - from assets/app-icon-android.png (assets/app-icon-android.svg): the icons Android cuts to its own shape
 //   - from the school's high-resolution Hawks logo (assets/hawks-logo.png, 3000x1736, see-through, from the
 //     school's website): the logo tile, and the opening screens of the Android and iPhone apps, where the logo
 //     stands alone so the green behind it shows
@@ -16,8 +17,6 @@ const RES = path.join(ROOT, "android", "app", "src", "main", "res");
 const IOS = path.join(ROOT, "ios", "HawksLunch", "Assets.xcassets");
 const WEB = path.join(ROOT, "web", "icons");
 
-const BLACK = [21, 21, 21];   // the icon's background, the same as in assets/app-icon.svg
-
 /** A picture with its colors multiplied by their opacity (0..1), so shrinking doesn't darken the edges. */
 function read(name) {
   const src = PNG.sync.read(fs.readFileSync(path.join(ROOT, "assets", name)));
@@ -29,7 +28,7 @@ function read(name) {
   }
   return { width: src.width, height: src.height, full, sized: new Map() };
 }
-const HAWKS = read("hawks-logo.png"), APP = read("app-icon.png"), NOTE = read("notification-icon.png");
+const HAWKS = read("hawks-logo.png"), APP = read("app-icon.png"), ANDROID = read("app-icon-android.png"), NOTE = read("notification-icon.png");
 
 // Shrinks one way (n pixels → m), averaging everything that lands in each new pixel.
 function weights(n, m) {
@@ -75,16 +74,12 @@ function bare(file, w, size, src = HAWKS) {
 }
 
 // opts.maskable: Android crops app icons to its own shape (circle, squircle...), keeping only the
-// middle 80% circle. So the whole icon is drawn smaller there, on more of the same black.
+// middle 80% circle, so those come from their own drawing.
 function icon(size, file, opts = {}) {
-  const png = new PNG({ width: size, height: size });
-  const logo = at(APP, Math.round(size * (opts.maskable ? 0.8 : 1)));
-  const ox = Math.round((size - logo.w) / 2), oy = ox;
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const inside = x >= ox && x < ox + logo.w && y >= oy && y < oy + logo.h;
-    const s = inside ? ((y - oy) * logo.w + x - ox) * 4 : -1, a = inside ? logo.px[s + 3] : 0, d = (y * size + x) * 4;
-    for (let c = 0; c < 3; c++) png.data[d + c] = clamp((inside ? logo.px[s + c] : 0) + BLACK[c] * (1 - a));
-    png.data[d + 3] = 255;
+  const png = new PNG({ width: size, height: size }), { px } = at(opts.maskable ? ANDROID : APP, size);
+  for (let i = 0; i < px.length; i += 4) {
+    for (let c = 0; c < 3; c++) png.data[i + c] = clamp(px[i + c]);
+    png.data[i + 3] = 255;
   }
   save(file, png, opts.opaque ? { colorType: 2 } : undefined);
 }

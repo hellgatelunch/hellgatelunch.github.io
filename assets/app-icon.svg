@@ -1,22 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-<!-- The app's icon: a lunch tray made of the app's own tiles, in black, white and grey so it is no school's. app-icon.png is this at 2048 px. -->
-<rect x="0" y="0" width="1024" height="1024" rx="0" fill="#151515"/>
-<rect x="164" y="164" width="334" height="260" rx="78" fill="#8C8C8C"/>
-<rect x="526" y="164" width="334" height="260" rx="78" fill="#FFFFFF"/>
-<g transform="translate(576 186) scale(9)" fill="none" stroke="#151515" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-<path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/>
-<path d="M8.5 3v18"/>
-<path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/>
-</g>
-<defs>
-<clipPath id="tile">
-<rect x="164" y="452" width="696" height="408" rx="96"/>
-</clipPath>
-</defs>
-<g clip-path="url(#tile)">
-<rect x="164" y="452" width="696" height="408" rx="0" fill="#D9D9D9"/>
-<path d="M100 900 L388 548 L520 706 L632 588 L920 900Z" fill="#4A4A4A"/>
-<path d="M388 548 L306 648 L352 632 L390 668 L430 630 L462 636Z" fill="#FFFFFF"/>
-<path d="M632 588 L578 645 L612 640 L634 662 L660 640 L688 648Z" fill="#FFFFFF"/>
-</g>
+<!-- The app's icon: a fork and knife over the mountains, in orange, navy and white, so it is no school's. app-icon.png is this at 2048 px. -->
+<rect width="1024" height="1024" fill="#FF7A1A"/>
+<path fill="#FFFFFF" transform="translate(400 372) scale(1.12)" d="M-78 -200 a20 20 0 0 1 40 0 V-80 H-20 V-200 a20 20 0 0 1 40 0 V-80 H38 V-200 a20 20 0 0 1 40 0 V-60 C78 -5 26 10 26 50 V194 a26 26 0 0 1 -52 0 V50 C-26 10 -78 -5 -78 -60Z"/>
+<path fill="#FFFFFF" transform="translate(632 372) scale(1.12)" d="M-26 -220 C44 -205 62 -90 56 30 Q55 46 40 46 H26 V194 a26 26 0 0 1 -52 0Z"/>
+<path fill="#0F2F66" d="M-700 1700 V1330 L300 676 L494 852 L634 744 L1724 1500 V1700Z"/>
 </svg>
