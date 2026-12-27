@@ -142,7 +142,7 @@ jobs:
             schools) ONLY="testSchools1Pick testSchools2Hellgate testSchools3Planner";;
             race) ONLY="test9RaceA test9RaceB";;
             race-1*) ONLY="test9RaceA";;
-            swipe*) ONLY="test9FirstSwipe";;
+            swipe*) ONLY="test9FirstSwipe test9BusySwipe";;
             *) ONLY="test0First test5Month test6Below test7DaysOff test8BigText";;
           esac
           ARGS=""; for t in $ONLY; do ARGS="$ARGS -only-testing:HLCheck/HLCheck/$t"; done

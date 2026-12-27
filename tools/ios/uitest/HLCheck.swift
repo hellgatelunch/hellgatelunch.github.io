@@ -318,6 +318,20 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(lost.isEmpty, "first swipes lost: \(lost)")
     }
 
+    /// A phone that is busy during the whole swipe still goes on by one day, and only one.
+    func test9BusySwipe() {
+        open(["-HLBusy", "0.7"])
+        swipe(0.6); expectDate("Thursday", "a swipe on a busy phone"); snap("day-busy-1")
+        swipe(0.6); expectDate("Friday", "and one more")
+        swipe(0.6, back: true); expectDate("Thursday", "and back"); snap("day-busy-2")
+        // Up and down is still scrolling, and a short pull still stays.
+        at(0.5, 0.75).press(forDuration: 0.02, thenDragTo: at(0.5, 0.45), withVelocity: 900, thenHoldForDuration: 0); usleep(900_000)
+        at(0.5, 0.45).press(forDuration: 0.02, thenDragTo: at(0.5, 0.8), withVelocity: 900, thenHoldForDuration: 0); usleep(900_000)
+        expectDate("Thursday", "scrolling keeps the day")
+        at(0.6, 0.6).press(forDuration: 0.05, thenDragTo: at(0.45, 0.6), withVelocity: 120, thenHoldForDuration: 0.4); usleep(900_000)
+        expectDate("Thursday", "a short pull stays")
+    }
+
     func test9RaceA() { race(stride(from: 0.0, to: 1.4, by: 0.1).map { $0 }) }
     func test9RaceB() { race([1.4, 1.5, 1.6, 1.7, 1.75, 1.8, 1.83, 1.86, 1.89, 1.92, 1.95, 2.0, 2.1, 2.3]) }
 }

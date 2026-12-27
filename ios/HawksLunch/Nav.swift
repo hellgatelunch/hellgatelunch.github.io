@@ -172,6 +172,15 @@ final class Nav: ObservableObject {
         p = max(0, min(1, -dir * x / (width * 0.85)))
     }
 
+    /// A whole swipe at once, from a phone that was too busy to follow the finger: the same rule, without the dragging.
+    func flick(_ at: CGPoint, _ x: CGFloat, speed: CGFloat) {
+        swiped = Date()
+        guard abs(x + speed * 0.16) / (width * 0.85) > 0.4 else { return }
+        if arrows { arrows(true) }
+        finish()
+        go(step(day, x < 0 ? 1 : -1, screen == .day && glance.contains(at) ? .week : screen))
+    }
+
     /// It lets go: on to the next day if it went far or fast enough, otherwise back.
     func letGo(_ x: CGFloat, speed: CGFloat) {
         guard dragging else { return }
@@ -216,6 +225,8 @@ struct Swipes: UIViewRepresentable {
         let nav: Nav
         let pan = UIPanGestureRecognizer()
         weak var page: UIView?
+        private var touch: UITouch?, from = CGPoint.zero, since: TimeInterval = 0     // the finger, and where and when it came down
+        private var told = false                                                       // its swipe has been dealt with
 
         init(_ nav: Nav) {
             self.nav = nav
@@ -228,8 +239,9 @@ struct Swipes: UIViewRepresentable {
         @objc private func moved() {
             let x = pan.translation(in: page).x, speed = pan.velocity(in: page).x
             #if DEBUG
-            if pan.state != .changed { NSLog("HLFinger state %d x %.0f speed %.0f", pan.state.rawValue, x, speed) }
+            if pan.state != .changed { NSLog("HLFinger state %ld x %.0f speed %.0f", pan.state.rawValue, x, speed) }
             #endif
+            if pan.state == .began { if told { return }; told = true }
             switch pan.state {
             case .began: nav.grab(pan.location(in: page), left: speed < 0); nav.drag(x)
             case .changed: nav.drag(x)
@@ -240,13 +252,23 @@ struct Swipes: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            // A busy phone can hand over a quick swipe in one piece, without a speed: then how far it went decides.
-            let v = pan.velocity(in: page), t = pan.translation(in: page)
-            let way = v == .zero ? t : v, ok = abs(way.x) > abs(way.y) * 1.3
+            let v = pan.velocity(in: page), ok = abs(v.x) > abs(v.y) * 1.3
             #if DEBUG
-            NSLog("HLFinger begin v %.0f,%.0f t %.0f,%.0f %@", v.x, v.y, t.x, t.y, ok ? "yes" : "no")
+            NSLog("HLFinger begin v %.0f,%.0f x %.0f %@", v.x, v.y, pan.translation(in: page).x, ok ? "yes" : "no")
             #endif
+            if ok, let touch { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.missed(touch) } }
             return ok
+        }
+        /// A phone that was busy for a moment (just after opening, say) hands over a quick swipe in one piece, with the
+        /// finger already up again. Then the recognizer never says that it began, and the swipe would be lost.
+        private func missed(_ t: UITouch) {
+            guard t === touch, !told, t.phase == .ended else { return }
+            told = true
+            let x = t.location(in: page).x - from.x, took = max(0.05, t.timestamp - since)
+            #if DEBUG
+            NSLog("HLFinger missed x %.0f in %.2f s", x, took)
+            #endif
+            nav.flick(from, x, speed: x / took)
         }
         /// Scrolling waits the few points it takes to see which way the finger goes.
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
@@ -254,11 +276,15 @@ struct Swipes: UIViewRepresentable {
         }
         /// The reminder switch has its own sideways drag.
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-            #if DEBUG
-            NSLog("HLFinger touch at %.0f,%.0f", touch.location(in: nil).x, touch.location(in: nil).y)
-            #endif
             var v = touch.view
             while let x = v, x !== g.view { if x is UIControl { return false }; v = x.superview }
+            (self.touch, from, since, told) = (touch, touch.location(in: page), touch.timestamp, false)
+            #if DEBUG
+            NSLog("HLFinger touch at %.0f,%.0f", from.x, from.y)
+            // For the simulator checks only: "-HLBusy 0.6" keeps the phone busy that long as soon as a finger comes down.
+            let busy = UserDefaults.standard.double(forKey: "HLBusy")
+            if busy > 0 { Thread.sleep(forTimeInterval: busy) }
+            #endif
             return true
         }
     }
