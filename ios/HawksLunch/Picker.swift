@@ -1,4 +1,4 @@
-// Choosing schools: the list (the first thing a new family sees once there is more than one school), the small
+// Choosing schools: the list (the first thing a new family sees), the small
 // switcher under Day / Week / Month, and the "Your schools" tile. Families only pick; schools are added on the
 // add-a-school site. The same look and rules as the website (web/app.js).
 import SwiftUI

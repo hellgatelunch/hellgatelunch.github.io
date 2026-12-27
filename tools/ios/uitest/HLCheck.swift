@@ -103,6 +103,20 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(icon.isHittable, "the app is on the home screen"); snap("home-screen")
     }
 
+    /// The very first time: the list, even with one school in it. After that, straight to the menu.
+    func test0First() {
+        let now = ["-HLNow", "2026-12-09-09"] + site
+        app.launchArguments = ["-HLFresh", "YES"] + now
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40), "a new family sees the list"); sleep(2); snap("home-first-1-list")
+        XCTAssertTrue(app.staticTexts["Big Sky Lunch"].exists && !app.buttons["Pick a school"].isEnabled, "the app's name, and nothing picked yet")
+        button("Hellgate Hawks, Missoula").tap(); app.buttons["Show menu"].tap()
+        XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 15), "its menu opens"); sleep(2); snap("home-first-2-menu")
+        app.launchArguments = now
+        app.launch()
+        XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 40) && !app.staticTexts["Find your school"].exists, "the next time, straight to the menu")
+    }
+
     func test5Month() {
         open(["-hl-plan", "{\"2026-12-07\"=school;\"2026-12-08\"=home;\"2026-12-09\"=school;}"])
         app.buttons["Month"].tap(); sleep(1); expect("December, 2026", "Month"); snap("month-1")

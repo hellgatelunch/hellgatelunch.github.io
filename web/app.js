@@ -1186,10 +1186,9 @@
     var a = null;
     try { a = JSON.parse(store("hl-schools") || "null"); } catch (e) { /* nothing saved */ }
     a = Array.isArray(a) ? a.filter(function (id, i) { return byId(id) && a.indexOf(id) === i; }).slice(0, MOST) : [];
-    // Hellgate's families from before there were several schools, and everyone while there's only one: nothing to pick.
+    // Hellgate's families from before there were several schools: nothing to pick. Everyone else picks, even from one.
     var used = ["hl-likes", "hl-plan", "hl-meals", "hl-reminder", "hl-likes-hint", "hl-install-dismissed"].some(function (k) { return store(k) !== null; });
     if (!a.length && !store("hl-schools") && used && byId(FIRST_SCHOOL)) a = [FIRST_SCHOOL];
-    if (!a.length && !saved("hl-schools", []).length && LIST.length === 1) a = [LIST[0].id];
     return a;
   }
   // A new family: the school list, once the opening's green has faded.

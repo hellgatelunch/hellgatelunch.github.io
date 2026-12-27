@@ -52,16 +52,15 @@ enum Keys {
 
 /// The schools this family picked.
 enum Family {
-    /// Without any that are switched off now. Empty: there are several schools and nobody has picked yet.
+    /// Without any that are switched off now. Empty: nobody has picked yet.
     static func schools(in list: [SchoolInfo]) -> [SchoolInfo] {
         let d = UserDefaults.standard, saved = d.stringArray(forKey: Keys.schools)
         var mine: [SchoolInfo] = []
         for id in saved ?? [] where mine.count < SchoolInfo.most && !mine.contains(where: { $0.id == id }) {
             if let s = list.first(where: { $0.id == id }) { mine.append(s) }
         }
-        // Hellgate's families from before there were several schools, and everyone while there's only one: nothing to pick.
+        // Hellgate's families from before there were several schools: nothing to pick. Everyone else picks, even from one.
         if mine.isEmpty, saved == nil, usedBefore, let s = list.first(where: \.isFirst) { mine = [s] }
-        if mine.isEmpty, (saved ?? []).isEmpty, list.count == 1 { mine = list }
         return mine
     }
     static func save(_ mine: [SchoolInfo]) { UserDefaults.standard.set(mine.map(\.id), forKey: Keys.schools); keepNames(mine) }
@@ -129,7 +128,7 @@ final class AppModel: ObservableObject {
         #endif
         let list = SchoolList.cached(), all = list ?? [.hellgate]
         var picked = Family.schools(in: all)
-        // Never opened before: wait for the list, there may be several to pick from.
+        // Never opened before: wait for the list to pick from.
         if list == nil, d.object(forKey: Keys.schools) == nil, MenuLoader.cached(.hellgate) == nil { picked = [] }
         let last = d.string(forKey: Keys.school), now = picked.first { $0.id == last } ?? picked.first ?? .hellgate
         schools = all
