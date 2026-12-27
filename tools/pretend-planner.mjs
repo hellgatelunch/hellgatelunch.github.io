@@ -68,7 +68,7 @@ export const BREAKFASTS = [["Oatmeal", "Raisins", "Milk"], ["Egg Sandwich", "Ban
 export const BREAKS = [["Granola Bar", "Cheese Stick"], ["Muffin", "Apple Slices"]];
 
 // Hellgate with this month and the next one published, and with SAMPLES the made-up schools too. Change it while it runs:
-//   POST /pretend {"on":false} the planner can't be reached · {"site":false} the app's own site can't · {"hide":"pine-ridge"} its app is off, {"show":…} on · {"publish":["hellgate","lunch","2027-01",{…}]}
+//   POST /pretend {"on":false} the planner can't be reached · {"site":false} the app's own site can't · {"hide":"pine-ridge"} its app is off, {"show":…} on · {"edit":["hellgate",{"brand":{…},"logo_url":"…"}]} "Name, logo & colors" · {"publish":["hellgate","lunch","2027-01",{…}]}
 export async function startPlanner({ port, samples = false, from = new Date(), host = "127.0.0.1", publish = true }) {
   const planner = makePlanner(), address = `http://localhost:${port}`;
   const months = [0, 1].map(n => { const d = new Date(from.getFullYear(), from.getMonth() + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
@@ -84,6 +84,7 @@ export async function startPlanner({ port, samples = false, from = new Date(), h
       for (const k of ["on", "site"]) if (k in o) planner.state[k] = o[k];
       if (o.hide) planner.app(o.hide, false);
       if (o.show) planner.app(o.show, true);
+      if (o.edit) Object.assign(planner.find(o.edit[0]), o.edit[1]);
       if (o.publish) planner.publish(...o.publish);
       return r.writeHead(204).end();
     }
