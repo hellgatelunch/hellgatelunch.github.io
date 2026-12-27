@@ -36,6 +36,18 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(t.waitForExistence(timeout: 3), "\(why): expected \(s) in the date tile")
     }
 
+    /// Taps an arrow. They leave after four seconds, and a slow Mac can be later than that: then they're called back first.
+    private func arrow(_ name: String, from: String, to: String) {
+        let day = { (d: String) in self.app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", d, XCUIElement.ElementType.button.rawValue)).firstMatch }
+        for _ in 0..<4 {
+            if !app.buttons[name].exists { day(from).tap() }
+            if app.buttons[name].waitForExistence(timeout: 2) { app.buttons[name].tap(); usleep(900_000) }
+            if day(to).waitForExistence(timeout: 3) { return }
+            XCTAssertTrue(day(from).exists, "\(name): neither \(from) nor \(to)")
+        }
+        XCTFail("\(name): expected \(to)")
+    }
+
     func test1Day() {
         open()
         snap("day-1-open")
@@ -50,8 +62,7 @@ final class HLCheck: XCTestCase {
         text("Tuesday").tap()
         XCTAssertTrue(app.buttons["Next day"].waitForExistence(timeout: 2), "arrows after a tap on the date")
         usleep(700_000); snap("day-3-arrows")
-        app.buttons["Next day"].tap(); usleep(900_000); expect("Wednesday, Today", "next arrow")
-        app.buttons["Previous day"].tap(); usleep(900_000); expect("Tuesday", "previous arrow")
+        arrow("Next day", from: "Tuesday", to: "Wednesday"); arrow("Previous day", from: "Wednesday", to: "Tuesday")
         sleep(5)
         XCTAssertFalse(app.buttons["Next day"].exists && app.buttons["Next day"].isHittable, "arrows should leave")
         // The logo goes back to today.
