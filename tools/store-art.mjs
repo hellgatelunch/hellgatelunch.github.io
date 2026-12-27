@@ -22,7 +22,7 @@ const LIKES = { "lunch|beef pepperoni pizza": 1, "breakfast|cinnamon roll": 1, "
 const PLAN = { "2026-12-07": "school", "2026-12-08": "home", "2026-12-09": "school", "2026-12-10": "school", "2026-12-11": "home" };
 
 const CAPTIONS = {
-  today: ["Know what's for lunch", "Hellgate K-8 breakfast and lunch"],
+  today: ["Know what's for lunch", "Breakfast and lunch at your school"],
   week: ["School lunch or home?", "Plan each day of the week"],
   month: ["The whole month", "Straight from the school's menus"],
   reminder: ["A nightly reminder", "Tomorrow's lunch, at 7:30 PM"],
@@ -86,13 +86,13 @@ function save(file, buf, w, h) {
 const FONT = `@font-face{font-family:R;font-weight:900;src:url(${SITE}/fonts/roboto-latin-900-normal.woff2)}
   @font-face{font-family:R;font-weight:700;src:url(${SITE}/fonts/roboto-latin-700-normal.woff2)}`;
 
-/** One store screenshot: the caption on Hawks green, and the app below it, running off the bottom. */
+/** One store screenshot: the caption on the app's black, and the app below it, running off the bottom. */
 async function compose(file, W, H, caption, inner) {
   const cap = Math.round(H * 0.175), w = Math.round(W * 0.88), radius = Math.round(W * 0.05);
   const html = `<style>${FONT}
-    html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:#29610B;font-family:R}
+    html,body{margin:0;width:${W}px;height:${H}px;overflow:hidden;background:#151515;font-family:R}
     .cap{height:${cap}px;display:flex;flex-direction:column;justify-content:center;text-align:center;color:#fff}
-    h1{margin:0;font:900 ${Math.round(W * 0.08)}px/1.1 R;letter-spacing:-.01em} p{margin:${Math.round(W * 0.016)}px 0 0;font:700 ${Math.round(W * 0.042)}px/1.2 R;color:#F2C200}
+    h1{margin:0;font:900 ${Math.round(W * 0.08)}px/1.1 R;letter-spacing:-.01em} p{margin:${Math.round(W * 0.016)}px 0 0;font:700 ${Math.round(W * 0.042)}px/1.2 R;color:#C9C9C9}
     .app{margin:0 auto;width:${w}px;height:${H - cap}px;overflow:hidden;border-radius:${radius}px ${radius}px 0 0}
     .app>img{display:block;width:100%} ${inner.css || ""}</style>
     <div class="cap"><h1>${caption[0]}</h1><p>${caption[1]}</p></div><div class="app">${inner.html}</div>`;
@@ -143,20 +143,20 @@ try {
   // Widgets, cut out of the emulator picture (1080x2400).
   const cut = (x, y, w, h, z) => `<div class="w" style="width:${w * z}px;height:${h * z}px;border-radius:${58 * z}px;background:url(${SITE}/raw/android-widgets.png) ${-x * z}px ${-y * z}px/${1080 * z}px auto"></div>`;
   await compose(path.join(P, "screenshots", `${n}-widgets.png`), W, H, CAPTIONS.widgets, {
-    css: ".app{background:linear-gradient(160deg,#dfe8d8,#f4f1dc)}.in{padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:44px}.w{box-shadow:0 10px 30px rgba(0,0,0,.22)}.row{display:flex;gap:40px;align-items:flex-start}",
+    css: ".app{background:linear-gradient(160deg,#E9E9E9,#CFCFCF)}.in{padding:64px 0;display:flex;flex-direction:column;align-items:center;gap:44px}.w{box-shadow:0 10px 30px rgba(0,0,0,.22)}.row{display:flex;gap:40px;align-items:flex-start}",
     html: `<div class="in">${cut(42, 1130, 946, 446, 0.9)}<div class="row">${cut(42, 574, 446, 446, 0.9)}${cut(42, 296, 446, 168, 0.9)}</div><div style="height:585px;overflow:hidden">${cut(42, 1686, 946, 650, 0.9)}</div></div><img src="${SITE}/raw/android-widgets.png" style="display:none">`,
   });
 
   // The banner
-  const logo = `${SITE}/img/hawks-logo.png`;
+  const logo = `${SITE}/icons/icon-512.png`;
   await view(1024, 500, 1);
   await send("Page.navigate", { url: SITE + "/blank" });
   await sleep(300);
   await run(`document.head.innerHTML='';document.body.innerHTML=${JSON.stringify(`<style>${FONT}
     html,body{margin:0;width:1024px;height:500px;overflow:hidden}
-    body{background:#29610B;font-family:R;color:#fff;display:flex;align-items:center;gap:56px;padding:0 72px;box-sizing:border-box}
-    img{width:330px;height:auto;flex:none} h1{margin:0;font:900 84px/1 R;letter-spacing:-1px} p{margin:18px 0 0;font:700 34px/1.25 R;color:#F2C200}</style>
-    <img src="${logo}"><div><h1>Hawks<br>Lunch</h1><p>Hellgate K-8 breakfast<br>and lunch</p></div>`)};
+    body{background:#151515;font-family:R;color:#fff;display:flex;align-items:center;gap:20px;padding:0 60px 0 40px;box-sizing:border-box}
+    img{width:400px;height:auto;flex:none} h1{margin:0;font:900 104px/.98 R;letter-spacing:-2px} p{margin:20px 0 0;font:700 34px/1.25 R;color:#C9C9C9}</style>
+    <img src="${logo}"><div><h1>School<br>Lunch</h1><p>Breakfast and lunch menus</p></div>`)};
     Promise.all([document.fonts.load('900 40px R'),document.fonts.load('700 40px R'),document.images[0].decode()]).then(()=>1)`);
   await sleep(400);
   save(path.join(P, "feature-graphic.png"), await grab(), 1024, 500);

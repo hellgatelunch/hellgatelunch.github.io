@@ -2,6 +2,7 @@
 "What's New", picks the build, and swaps the screenshots for the ones in store-kit/App Store.
 It does NOT send the version to Apple for review: that is a separate, deliberate step (SUBMIT=yes).
 REPLACE=yes first takes the version back out of review, but only while Apple hasn't started on it.
+Also sets the app's name and subtitle in the App Store, which Apple only allows together with a new version.
 Environment: VERSION ("1.1"), BUILD_NUMBER (empty = leave the build alone), SUBMIT, REPLACE. Texts come from store-kit/app-store.json."""
 import hashlib, json, os, sys, time, urllib.request
 import asc
@@ -65,7 +66,29 @@ if state not in EDITABLE:
 vid = v["id"]
 
 # 2. the words
-words = json.load(open(os.path.join(ROOT, "store-kit", "app-store.json"), encoding="utf8"))
+kit = json.load(open(os.path.join(ROOT, "store-kit", "app-store.json"), encoding="utf8"))
+words = kit["version"]
+# The name first: if another app has it, nothing else changes.
+info = next((i for i in asc.get(f"/v1/apps/{app_id}/appInfos?limit=10")["data"]
+             if (i["attributes"].get("appStoreState") or i["attributes"].get("state")) in EDITABLE), None)
+if not info:
+    sys.exit("The app's name can't be changed right now.")
+named = next(l for l in asc.get(f"/v1/appInfos/{info['id']}/appInfoLocalizations?limit=20")["data"] if l["attributes"]["locale"] == "en-US")
+if any(named["attributes"].get(k) != x for k, x in kit["app"].items()):
+    try:
+        asc.call("PATCH", f"/v1/appInfoLocalizations/{named['id']}",
+                 {"data": {"type": "appInfoLocalizations", "id": named["id"], "attributes": kit["app"]}})
+    except ApiError as e:
+        sys.exit(f"Apple didn't take the name \"{kit['app']['name']}\" (it may belong to another app): {e}")
+    say(f"The name is now {kit['app']['name']} ({kit['app']['subtitle']}).")
+asc.call("PATCH", f"/v1/appStoreVersions/{vid}",
+         {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"copyright": kit["copyright"]}}})
+detail = asc.get(f"/v1/appStoreVersions/{vid}/appStoreReviewDetail").get("data")
+if detail:
+    asc.call("PATCH", f"/v1/appStoreReviewDetails/{detail['id']}",
+             {"data": {"type": "appStoreReviewDetails", "id": detail["id"], "attributes": {"notes": kit["reviewNotes"]}}})
+else:
+    say("There are no App Review contact details on this version yet: add them in App Store Connect.")
 loc = next(l for l in asc.get(f"/v1/appStoreVersions/{vid}/appStoreVersionLocalizations")["data"] if l["attributes"]["locale"] == "en-US")
 asc.call("PATCH", f"/v1/appStoreVersionLocalizations/{loc['id']}",
          {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": words}})

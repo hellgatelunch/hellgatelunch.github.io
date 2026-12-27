@@ -61,7 +61,7 @@ public class WidgetTest {
     }
 
     private View draw(String name, MenuWidget w, School s, boolean several, Menu m, int wide, int high) throws Exception {
-        RemoteViews v = w.render(c, new MenuWidget.Look(s, several, "Hawks Lunch"), m, MORNING);
+        RemoteViews v = w.render(c, new MenuWidget.Look(s, several, "School Lunch"), m, MORNING);
         v.setInt(R.id.card, "setColorFilter", (s == null ? School.HELLGATE : s).main);
         View out = v.apply(c, new FrameLayout(c));
         float d = c.getResources().getDisplayMetrics().density;
@@ -95,7 +95,7 @@ public class WidgetTest {
             }
             assertEquals(several ? "TODAY · " + s.name.toUpperCase() : "TODAY · TUE 17", text(thin, R.id.title));
             assertEquals("names the school only when there are several", several ? View.VISIBLE : View.GONE, small.findViewById(R.id.school).getVisibility());
-            assertEquals(several ? s.name.toUpperCase() : "HAWKS LUNCH", text(week, R.id.title));
+            assertEquals(several ? s.name.toUpperCase() : "SCHOOL LUNCH", text(week, R.id.title));
             assertEquals("no breakfast where none is served", s.breakfast ? View.VISIBLE : View.GONE, day.findViewById(R.id.b_col).getVisibility());
             assertEquals(s.breakfast, text(week, R.id.r1_sub).contains("Breakfast"));
             assertEquals("only today is highlighted", View.VISIBLE, week.findViewById(R.id.r1_on).getVisibility());

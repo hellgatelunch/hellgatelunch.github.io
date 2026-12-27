@@ -57,10 +57,10 @@ export function makeIcs(menu, site = "https://hellgatelunch.github.io/", school 
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    `PRODID:-//Hawks Lunch//${host}//EN`,
+    `PRODID:-//School Lunch//${host}//EN`,
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
-    "X-WR-CALNAME:" + esc(other ? `${other.name} Lunch` : "Hawks Lunch"),
+    "X-WR-CALNAME:" + esc(other ? `${other.name} Lunch` : "Hellgate Hawks Lunch"),
     "X-WR-CALDESC:" + esc(`Breakfast and lunch at ${other ? other.full || other.name : "Hellgate Elementary K-8"}, from the school's menus. ` + site),
     "X-WR-TIMEZONE:America/Denver",
     "REFRESH-INTERVAL;VALUE=DURATION:PT6H",

@@ -1,4 +1,6 @@
-# Hawks Lunch
+# School Lunch
+
+(Called Hawks Lunch until December 2026. The web address, the store IDs and the file names still say so.)
 
 Breakfast, middle school Breakfast @ Break and lunch at Hellgate Elementary K-8 (Hawks), straight from the school's own monthly menus.
 

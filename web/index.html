@@ -5,12 +5,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Hawks Lunch</title>
+<title>School Lunch</title>
 <meta name="description" content="Today's breakfast and lunch, plus this week's menus, at your kid's school, straight from the school's monthly menus.">
 <meta name="theme-color" content="#29610B" data-then="#F2F3F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#29610B" data-then="#0F110F" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Hawks Lunch">
+<meta name="apple-mobile-web-app-title" content="School Lunch">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
@@ -21,7 +21,7 @@
 <div id="intro" class="intro" aria-hidden="true"><i></i><img src="img/hawks-logo.png" width="774" height="448" alt="" decoding="sync" fetchpriority="high"><p>Loading the menu…</p></div>
 <script src="school.js"></script>
 <main id="app" class="app">
-  <h1 id="title" class="sr">Hawks Lunch: breakfast and lunch menus</h1>
+  <h1 id="title" class="sr">School Lunch: breakfast and lunch menus</h1>
   <p id="say" class="sr" aria-live="polite"></p>
   <div id="g" class="g v-day">
     <section id="install" class="t w2 card install day-only" data-k="in" aria-labelledby="install-title" hidden>
@@ -69,7 +69,7 @@
         <p class="cal-help-lead">Google only lets you add a calendar from a computer. It's a one-time setup:</p>
         <ol>
           <li>On a computer signed in to Google, go to <strong id="cal-at">hawkslunch.netlify.app/google</strong> and click <em>Add</em>.</li>
-          <li>On your Android phone, open the <strong>Google Calendar</strong> app › <strong>☰</strong> › <strong>Settings</strong>. Under your account (tap <strong>Show more</strong> if needed), tap <strong id="cal-name">Hawks Lunch</strong> <span id="cal-old">(it may be called <strong>Hellgate Lunch</strong> or <strong>hawkslunch.netlify.app</strong>) </span>and turn on <strong>Sync</strong>.</li>
+          <li>On your Android phone, open the <strong>Google Calendar</strong> app › <strong>☰</strong> › <strong>Settings</strong>. Under your account (tap <strong>Show more</strong> if needed), tap <strong id="cal-name">Hellgate Hawks Lunch</strong> <span id="cal-old">(it may be called <strong>Hawks Lunch</strong>, <strong>Hellgate Lunch</strong> or <strong>hawkslunch.netlify.app</strong>) </span>and turn on <strong>Sync</strong>.</li>
           <li>Back in <strong>☰</strong>, make sure that calendar is ticked, then tap <strong>Refresh</strong>. Events can take a few minutes to appear.</li>
         </ol>
         <div class="cal-buttons">
@@ -92,7 +92,7 @@
 <!-- Choosing schools: the first thing a new family sees once there is more than one, and behind "Choose schools" -->
 <div id="pick" class="pick" role="dialog" aria-modal="true" aria-labelledby="pick-title" hidden>
   <div class="pk">
-    <div class="brand"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/></svg></i>Hawks Lunch<button id="pick-close" type="button" hidden>Close</button></div>
+    <div class="brand"><i><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/></svg></i>School Lunch<button id="pick-close" type="button" hidden>Close</button></div>
     <h2 id="pick-title">Find your school</h2>
     <p id="pick-note" class="pnote" role="status" hidden></p>
     <p id="pick-sub" class="sub"></p>

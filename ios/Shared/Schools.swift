@@ -5,7 +5,7 @@
 import Foundation
 
 /// The app's name, wherever the app says it.
-enum Brand { static let name = "Hawks Lunch" }
+enum Brand { static let name = "School Lunch" }
 
 struct SchoolInfo: Identifiable, Equatable {
     let id: String

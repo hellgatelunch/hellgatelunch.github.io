@@ -1,6 +1,6 @@
 // Service worker: lets the app open offline (showing the last menu it saw) and lets
 // Android offer "Install app". Bump VERSION when the app's own files change shape.
-var VERSION = "v45";
+var VERSION = "v46";
 var SHELL = "hellgate-shell-" + VERSION;
 var DATA = "hellgate-data";
 var SHELL_FILES = ["./", "index.html", "style.css", "motion.js", "school.js", "app.js", "manifest.webmanifest",
@@ -44,7 +44,7 @@ function menuFirst(req) {
 self.addEventListener("push", function (e) {
   var d = {};
   try { d = e.data ? e.data.json() : {}; } catch (x) { d = {}; }
-  var title = typeof d.title === "string" && d.title ? d.title.slice(0, 80) : "Hawks Lunch";
+  var title = typeof d.title === "string" && d.title ? d.title.slice(0, 80) : "School Lunch";
   var body = typeof d.body === "string" ? d.body.slice(0, 160) : "Check tomorrow's menu.";
   e.waitUntil(self.registration.showNotification(title, {
     body: body, icon: "icons/icon-192.png", data: { url: "./" },

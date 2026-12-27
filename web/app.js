@@ -3,7 +3,7 @@
 (function () {
   "use strict";
 
-  var APP = "Hawks Lunch"; // the app's name, wherever this file says it
+  var APP = "School Lunch"; // the app's name, wherever this file says it
   var SWITCH_HOUR = 14; // after 2 PM, show the next school day
   var TZ = "America/Denver"; // the school's time, wherever the viewer is
   var DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -973,7 +973,7 @@
   function installSteps(ua) {
     // From the old icon: remove it first, then add the app again from its new address.
     var swap = OLD_ICON
-      ? "<li>" + APP + " has a new address. A Hawks icon added to your home screen <strong>before the move</strong> "
+      ? "<li>" + APP + " has a new address. An icon added to your home screen <strong>before the move</strong> "
         + "can't get reminders: press and hold it, tap <strong>Remove App</strong> "
         + "(or <strong>Delete Bookmark</strong>), then <strong>Delete</strong>.</li>"
         + "<li>Open " + (/android/i.test(ua) ? "<strong>Chrome</strong>" : "<strong>Safari</strong>")
@@ -1085,7 +1085,7 @@
       card.hidden = !(ios && !standalone && location.protocol === "https:");
       btn.hidden = true;
       status.textContent = OLD_ICON
-        ? "Hawks icons added before the move to this address can't get reminders on iPhone. Remove the old icon and add " + APP + " again (steps at the top), then turn this on from the new icon."
+        ? "Icons added before the move to this address can't get reminders on iPhone. Remove the old icon and add " + APP + " again (steps at the top), then turn this on from the new icon."
         : "On iPhone, add " + APP + " to your home screen first, then turn this on from the home-screen app.";
       return;
     }
@@ -1161,7 +1161,7 @@
     $("cal-apple").href = "webcal://" + base + SCH.calendar;
     $("cal-google-direct").href = google;
     $("cal-at").textContent = base + (first ? "google" : google);
-    $("cal-name").textContent = first ? "Hawks Lunch" : SCH.name + " Lunch";
+    $("cal-name").textContent = SCH.name + " Lunch";
     $("cal-old").hidden = !first;
   }
   $("cal-google").onclick = function () {
