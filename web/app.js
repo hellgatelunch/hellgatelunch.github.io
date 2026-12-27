@@ -771,7 +771,7 @@
     if (!here) { grow(byId(mine[0])); return; }
     closePicker();
     if (mine.join() === before) return;
-    mySchools(); s.view = "day"; draw(); window.scrollTo(0, 0); others(); remindSchools();
+    mySchools(); draw(); window.scrollTo(0, 0); others(); remindSchools();
   }
   // The school's own tile grows until its color fills the screen; then the app's usual opening takes over.
   function grow(x) {
