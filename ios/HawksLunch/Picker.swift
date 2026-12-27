@@ -1,5 +1,5 @@
 // Choosing schools: the list (the first thing a new family sees), the small
-// switcher under Day / Week / Month, and the "Your schools" tile. Families only pick; schools are added on the
+// switcher under the date and the logo, and the "Your schools" tile. Families only pick; schools are added on the
 // add-a-school site. The same look and rules as the website (web/app.js).
 import SwiftUI
 import UIKit
@@ -232,7 +232,7 @@ struct Grow: View {
 
 // MARK: - A family with several schools
 
-/// Each school's logo and name, side by side under Day / Week / Month. A tap shows that school.
+/// Each school's logo and name, side by side under the date and the logo. A tap shows that school.
 struct SchoolBar: View {
     @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Nav
