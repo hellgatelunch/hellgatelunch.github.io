@@ -227,6 +227,9 @@ struct Swipes: UIViewRepresentable {
 
         @objc private func moved() {
             let x = pan.translation(in: page).x, speed = pan.velocity(in: page).x
+            #if DEBUG
+            if pan.state != .changed { NSLog("HLFinger state %d x %.0f speed %.0f", pan.state.rawValue, x, speed) }
+            #endif
             switch pan.state {
             case .began: nav.grab(pan.location(in: page), left: speed < 0); nav.drag(x)
             case .changed: nav.drag(x)
@@ -237,8 +240,13 @@ struct Swipes: UIViewRepresentable {
         }
 
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-            let v = pan.velocity(in: page)
-            return abs(v.x) > abs(v.y) * 1.3
+            // A busy phone can hand over a quick swipe in one piece, without a speed: then how far it went decides.
+            let v = pan.velocity(in: page), t = pan.translation(in: page)
+            let way = v == .zero ? t : v, ok = abs(way.x) > abs(way.y) * 1.3
+            #if DEBUG
+            NSLog("HLFinger begin v %.0f,%.0f t %.0f,%.0f %@", v.x, v.y, t.x, t.y, ok ? "yes" : "no")
+            #endif
+            return ok
         }
         /// Scrolling waits the few points it takes to see which way the finger goes.
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
@@ -246,6 +254,9 @@ struct Swipes: UIViewRepresentable {
         }
         /// The reminder switch has its own sideways drag.
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            #if DEBUG
+            NSLog("HLFinger touch at %.0f,%.0f", touch.location(in: nil).x, touch.location(in: nil).y)
+            #endif
             var v = touch.view
             while let x = v, x !== g.view { if x is UIControl { return false }; v = x.superview }
             return true

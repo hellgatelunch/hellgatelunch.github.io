@@ -142,6 +142,7 @@ jobs:
             schools) ONLY="testSchools1Pick testSchools2Hellgate testSchools3Planner";;
             race) ONLY="test9RaceA test9RaceB";;
             race-1*) ONLY="test9RaceA";;
+            swipe*) ONLY="test9FirstSwipe";;
             *) ONLY="test0First test5Month test6Below test7DaysOff test8BigText";;
           esac
           ARGS=""; for t in $ONLY; do ARGS="$ARGS -only-testing:HLCheck/HLCheck/$t"; done
@@ -161,6 +162,7 @@ jobs:
                       shutil.copy(os.path.join(d, a["exportedFileName"]), f"preview/steps/{n}.png")
           PY
           cp "$RUNNER_TEMP/check.log" preview/check.log
+          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLFinger"' > preview/fingers.log 2>/dev/null || true
           if [ "$CODE" != 0 ]; then
             xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "HawksLunch" OR eventMessage CONTAINS "com.l33dot.hawkslunch"' 2>/dev/null | tail -20000 > preview/phone.log || true
             cp ~/Library/Logs/DiagnosticReports/HawksLunch* preview/ 2>/dev/null || true

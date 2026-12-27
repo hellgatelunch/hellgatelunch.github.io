@@ -305,6 +305,19 @@ final class HLCheck: XCTestCase {
         }
         XCTAssertEqual(stuck, [], "stuck after these delays")
     }
+    /// The first swipe after opening, over and over: it must always count, also on a busy phone.
+    func test9FirstSwipe() {
+        var lost: [Int] = []
+        for i in 1...8 {
+            open()
+            swipe(0.6)
+            let ok = text("Thursday, Tomorrow").waitForExistence(timeout: 3)
+            print("HLCheck.swift: race first swipe \(i) \(ok ? "counted" : "LOST")")
+            if !ok { lost.append(i); snap("day-lost-\(i)") }
+        }
+        XCTAssertTrue(lost.isEmpty, "first swipes lost: \(lost)")
+    }
+
     func test9RaceA() { race(stride(from: 0.0, to: 1.4, by: 0.1).map { $0 }) }
     func test9RaceB() { race([1.4, 1.5, 1.6, 1.7, 1.75, 1.8, 1.83, 1.86, 1.89, 1.92, 1.95, 2.0, 2.1, 2.3]) }
 }
