@@ -425,6 +425,7 @@ struct LogoTile: View {
 
 /// The bar at the bottom: Day, Week, Month, Settings. The chosen one's background glides along.
 struct TabBar: View {
+    @EnvironmentObject var m: AppModel      // another school, another color
     @EnvironmentObject var nav: Nav
     let below: CGFloat       // the phone's own space under the page (none with a home button)
 
@@ -435,7 +436,7 @@ struct TabBar: View {
                 let on = s == nav.screen
                 Button { if nav.tapOK { nav.show(s) } } label: {
                     VStack(spacing: 2) {
-                        GlyphView(icon(s), size: 25).foregroundColor(on ? Theme.greenLine : Theme.muted)
+                        GlyphView(icon(s), size: 25).foregroundColor(on ? .adaptive(m.school.main, m.school.light) : Theme.muted)
                         Text(s.rawValue.capitalized).font(.hl(11, .bold)).foregroundColor(on ? Theme.ink : Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -959,7 +960,7 @@ struct DayCell: View {
                         number(18, school)
                         if let place { chip(place, 28, 25, 19) }
                     }
-                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .frame(maxWidth: .infinity, minHeight: MonthTile.row)
                 } else {
                     VStack(spacing: 0) {
                         Text(d3(day)).font(.hl(12.5, on ? .heavy : .medium))
@@ -1020,6 +1021,8 @@ struct MonthTile: View {
     @EnvironmentObject var nav: Nav
     let menu: LunchMenu
     let width: CGFloat
+    /// How tall a day is, and the space under it: with breakfast and break below, it all fits above the bar.
+    static let row: CGFloat = 44, gap: CGFloat = 5
 
     /// The weeks of a month, Monday to Friday, leaving out one that only has its weekend.
     private func weeks(_ d: Date) -> [[Date]] {
@@ -1044,11 +1047,11 @@ struct MonthTile: View {
                     }
                 }
                 .accessibilityHidden(true)
-                VStack(spacing: 6) {
+                VStack(spacing: Self.gap) {
                     ForEach(rows, id: \.first) { row in
                         HStack(spacing: 6) {
                             ForEach(row, id: \.self) { d in
-                                if School.monthKey(d) == mk { DayCell(menu: menu, day: d, month: true) } else { Color.clear.frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50) }
+                                if School.monthKey(d) == mk { DayCell(menu: menu, day: d, month: true) } else { Color.clear.frame(maxWidth: .infinity, minHeight: Self.row, maxHeight: Self.row) }
                             }
                         }
                     }
@@ -1057,7 +1060,7 @@ struct MonthTile: View {
             }
             .line(pane, 0, width: width)
         }
-        .tile(h: 12, v: 11)
+        .tile(h: 12, v: 10)
     }
 
     /// A ring around the chosen day; it slides from day to day.
@@ -1065,8 +1068,8 @@ struct MonthTile: View {
         let r = rows.firstIndex { $0.contains(d) } ?? 0, c = max(0, min(4, School.weekday(d) - 1))
         let cell = (width - 24 - 24) / 5
         return RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Theme.greenLine, lineWidth: 3)
-            .frame(width: cell + 8, height: 58)
-            .offset(x: CGFloat(c) * (cell + 6) - 4, y: CGFloat(r) * 56 - 4)
+            .frame(width: cell + 8, height: Self.row + 8)
+            .offset(x: CGFloat(c) * (cell + 6) - 4, y: CGFloat(r) * (Self.row + Self.gap) - 4)
             .animation(nav.calm ? nil : .interpolatingSpring(mass: 1, stiffness: 165, damping: 24), value: d)
             .allowsHitTesting(false)
     }

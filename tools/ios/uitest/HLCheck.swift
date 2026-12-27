@@ -134,7 +134,7 @@ final class HLCheck: XCTestCase {
         let meal = { (s: String) in self.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", s)).firstMatch }
         XCTAssertTrue(meal("Breakfast").exists && meal("Break").exists, "breakfast and break under the month")
         XCTAssertGreaterThan(meal("Breakfast").frame.minY, text("Today, Wed Dec 9").frame.maxY, "under the lunch")
-        XCTAssertLessThan(meal("Break").frame.maxY, app.buttons["Day"].frame.minY, "on screen without scrolling")
+        XCTAssertLessThan(text("Middle school").frame.maxY + 8, app.buttons["Day"].frame.minY, "all of it on screen without scrolling")
         meal("Breakfast").tap(); sleep(1); expectDate("Wednesday", "a tap on breakfast opens the day"); app.buttons["Month"].tap(); sleep(1)
         button("Tuesday, Dec 15").tap(); usleep(900_000); XCTAssertTrue(button("Tuesday, Dec 15").isSelected, "a day in the month"); snap("month-2-tapped")
         button("Friday, Dec 25").tap(); usleep(900_000); XCTAssertFalse(meal("Breakfast").exists, "nothing on a day off"); snap("month-3-day-off")
