@@ -1,4 +1,5 @@
-// The menu, read from https://hawkslunch.netlify.app/data/menu.json (the same file the web app reads),
+// A school's menu, read from https://hawkslunch.netlify.app/data/menu.json (the same file the web app reads; other
+// schools have their own),
 // and the rules for which day to show. A straight port of web/app.js, so the iPhone app, its widgets
 // and the website always agree. Used by both the app and the widget extension.
 import Foundation
@@ -15,7 +16,13 @@ enum School {
     }()
     /// After 2 PM, the app shows the next school day.
     static let switchHour = 14
-    static let site = URL(string: "https://hawkslunch.netlify.app/")!
+    static let site: URL = {
+        #if DEBUG
+        // For the simulator checks only (never in the released app): "-HLSite http://localhost:8791/".
+        if let s = UserDefaults.standard.string(forKey: "HLSite"), let u = URL(string: s) { return u }
+        #endif
+        return URL(string: "https://hawkslunch.netlify.app/")!
+    }()
 
     static let dow = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
     static let mon = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -74,7 +81,6 @@ enum MealID: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var short: String { self == .breakfast ? "Breakfast" : self == .brk ? "Break" : "Lunch" }
     var long: String { self == .breakfast ? "Breakfast" : self == .brk ? "Breakfast @ Break" : "Lunch" }
-    var tag: String? { self == .brk ? "Middle school" : nil }
 }
 
 /// A picture of the school's box, for days whose words couldn't be read.
@@ -124,6 +130,8 @@ struct BreakMenu {
     let rotations: [Rotation]
     let always: [String]
     let note: String?
+    /// Break menus that go day by day (from the menu planner) instead of the same every week.
+    var days: [String: [String]] = [:]
 }
 
 struct LunchMenu {
@@ -148,13 +156,17 @@ struct LunchMenu {
                 if v is NSNull { m.typed[k] = .some(nil) } else if let list = strings(v) { m.typed[k] = .some(list) }
             }
         }
-        if let b = root["break"] as? [String: Any], let menus = b["menus"] as? [[String: Any]] {
-            let rots = menus.compactMap { r -> BreakMenu.Rotation? in
+        if let b = root["break"] as? [String: Any] {
+            let rots = (b["menus"] as? [[String: Any]] ?? []).compactMap { r -> BreakMenu.Rotation? in
                 guard let months = r["months"] as? [Int], let days = r["days"] as? [Any] else { return nil }
                 let d = days.compactMap { strings($0) }
                 return d.count == 5 ? BreakMenu.Rotation(months: months, days: d) : nil
             }
-            if !rots.isEmpty { m.brk = BreakMenu(rotations: rots, always: strings(b["always"]) ?? [], note: text(b["note"], max: 300)) }
+            var days: [String: [String]] = [:]
+            for (k, v) in b["days"] as? [String: Any] ?? [:] where isDateKey(k) {
+                if let d = v as? [String: Any], let list = strings(d["items"]), !list.isEmpty { days[k] = list }
+            }
+            if !rots.isEmpty || !days.isEmpty { m.brk = BreakMenu(rotations: rots, always: strings(b["always"]) ?? [], note: text(b["note"], max: 300), days: days) }
         }
         if let p = root["page"] as? String { m.page = schoolURL(p) }
         return m
@@ -223,8 +235,9 @@ struct LunchMenu {
         case .breakfast:
             return fromMonthly(breakfast, k)
         case .brk:
-            // Breakfast @ Break: the same menu every week of a month, on school days only.
+            // Day by day, or (Breakfast @ Break) the same menu every week of a month. On school days only.
             guard let b = brk, !School.isWeekend(d), isSchoolDay(d) else { return nil }
+            if let own = b.days[k] { return .items(own) }
             let month = School.month(d), wd = School.weekday(d)
             for r in b.rotations where r.months.contains(month) { return .items(r.days[wd - 1] + b.always) }
             return nil
@@ -237,7 +250,7 @@ struct LunchMenu {
 
     /// Every day the menus say something about (so swiping knows where to stop).
     var dates: [Date] {
-        Set(Array(typed.keys) + [lunch, breakfast].flatMap { Array($0.days.keys) + Array($0.noLunch) }).compactMap(School.date)
+        Set(Array(typed.keys) + Array((brk?.days ?? [:]).keys) + [lunch, breakfast].flatMap { Array($0.days.keys) + Array($0.noLunch) }).compactMap(School.date)
     }
 
     struct Pick { let day: Date; let ok: Bool; let label: String? }
@@ -273,12 +286,14 @@ struct LunchMenu {
     }
 
     /// The evening reminder for the night before `tomorrow` (same wording as the web reminder).
-    func reminder(for tomorrow: Date) -> (title: String, body: String)? {
+    /// name: the school's, for a family with kids at more than one.
+    func reminder(for tomorrow: Date, name: String = "") -> (title: String, body: String)? {
         if School.isWeekend(tomorrow) { return nil }
         let L = serving(.lunch, tomorrow), B = serving(.breakfast, tomorrow)
         let lReal = L?.isReal ?? false, bReal = B?.isReal ?? false
         if !lReal && !bReal { return nil }
-        let title = lReal ? (L?.main.map { "Tomorrow: \($0)" } ?? "Tomorrow: see the lunch menu") : "Tomorrow (\(School.dow[School.weekday(tomorrow)]))"
+        let when = name.isEmpty ? "Tomorrow" : "\(name), tomorrow"
+        let title = lReal ? (L?.main.map { "\(when): \($0)" } ?? "\(when): see the lunch menu") : "\(when) (\(School.dow[School.weekday(tomorrow)]))"
         var parts: [String] = []
         if bReal { parts.append(B?.main.map { "Breakfast: \($0)" } ?? "Breakfast: see the menu") }
         if lReal { parts.append("Tap to pick School or Home") }
@@ -299,38 +314,30 @@ struct LunchMenu {
     }
 
     static let notPosted = "Menu not posted"
-
-    static func salad(_ wd: Int) -> String {
-        let b3 = wd == 1 || wd == 5, b4 = wd != 2
-        if b3 && b4 { return "Salad bar: Bldg 3 and 4" }
-        if b4 { return "Salad bar: Bldg 4" }
-        return "No salad bar Tue"
-    }
 }
 
 // MARK: - Loading and caching (each of the app and the widget keeps its own copy)
 
 enum MenuLoader {
-    static let url = URL(string: "data/menu.json", relativeTo: School.site)!.absoluteURL
-
-    private static var cacheFile: URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("menu.json")
+    private static func cacheFile(_ s: SchoolInfo) -> URL? {
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent(s.isFirst ? "menu.json" : "menu-\(s.id).json")
     }
 
-    /// The last menu downloaded, if any.
-    static func cached() -> LunchMenu? {
-        guard let f = cacheFile, let data = try? Data(contentsOf: f) else { return nil }
+    /// A school's last menu downloaded, if any.
+    static func cached(_ s: SchoolInfo) -> LunchMenu? {
+        guard let f = cacheFile(s), let data = try? Data(contentsOf: f) else { return nil }
         return try? LunchMenu.parse(data)
     }
 
-    /// Downloads the menu (and keeps a copy for offline use).
-    static func fetch() async throws -> LunchMenu {
+    /// Downloads a school's menu (and keeps a copy for offline use).
+    static func fetch(_ s: SchoolInfo) async throws -> LunchMenu {
+        guard let url = URL(string: s.menu, relativeTo: School.site)?.absoluteURL else { throw URLError(.badURL) }
         var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         req.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200, data.count < 5_000_000 else { throw URLError(.badServerResponse) }
         let menu = try LunchMenu.parse(data)
-        if let f = cacheFile { try? data.write(to: f, options: .atomic) }
+        if let f = cacheFile(s) { try? data.write(to: f, options: .atomic) }
         return menu
     }
 }

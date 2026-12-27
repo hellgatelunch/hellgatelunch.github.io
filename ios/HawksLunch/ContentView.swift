@@ -12,14 +12,24 @@ struct ContentView: View {
     @State private var covered = true
     @State private var started = false
     @State private var logoFrame: CGRect = .zero
-    @State private var shownFor = ""
+    @State private var seen = Seen()
+    @State private var growing: SchoolInfo?       // picked in the school list: its tile is filling the screen
+    @State private var from: Spot?
+    @State private var grown: CGFloat = 0
+
+    /// What was last put on screen (changing it draws nothing).
+    private final class Seen { var key = "", school = "", round = 0, logo = CGRect.zero }
 
     var body: some View {
         GeometryReader { g in
             let width = max(280, min(g.size.width, 480) - 32), half = (width - 10) / 2
             ScrollViewReader { proxy in
                 ScrollView {
-                    page(width, half)
+                    // Another school: everything is drawn again in its colors.
+                    ZStack(alignment: .top) {
+                        page(width, half).id(m.school.look)
+                            .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.26)), removal: .opacity.animation(.easeOut(duration: 0.12))))
+                    }
                         .frame(width: width)
                         .padding(.top, 8)
                         .padding(.bottom, 24)
@@ -34,21 +44,30 @@ struct ContentView: View {
                 .task { await stage(proxy) }
             }
             .onAppear { nav.width = width }
-            .overlay { if covered { Opening(p: open, tile: logoFrame, logo: logoWidth(half)).ignoresSafeArea().accessibilityHidden(true) } }
+            .accessibilityHidden(m.picking)
+            .overlay {
+                if m.picking {
+                    PickerView(mine: m.mine, hidden: growing?.id, done: choose) { withAnimation(calm ? nil : .easeOut(duration: 0.2)) { m.picking = false } }
+                        .transition(.opacity)
+                }
+            }
+            .overlay { if let growing { Grow(school: growing, from: from, p: grown) } }
+            .overlay { if covered { Opening(school: m.school, p: open, tile: logoFrame, logo: logoWidth(half)).ignoresSafeArea().accessibilityHidden(true) } }
         }
         // A solid band behind the status bar, so the clock and battery never sit on top of scrolled content.
-        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.bg.opacity(covered ? 0 : 1)) }
+        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.bg.opacity(covered || growing != nil ? 0 : 1)) }
         .background(Theme.bg.ignoresSafeArea())
         .environmentObject(nav)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .tint(Theme.greenLine)
-        .onPreferenceChange(LogoFrame.self) { if covered { logoFrame = $0 } }
+        .onPreferenceChange(LogoFrame.self) { seen.logo = $0; if covered { logoFrame = $0 } }
         .onReceive(m.$menu.combineLatest(m.$now).receive(on: DispatchQueue.main)) { menu, now in
             guard let menu else { return }
             // A new day (or 2 PM) starts over on the day shown first; a fresh copy of the menu doesn't.
-            let pick = menu.pick(now).day, key = School.key(pick) + School.key(now.day)
-            nav.use(menu, pick: pick, reset: key != shownFor)
-            shownFor = key
+            // So does a school opened from the list; a tap on one in the bar keeps the day and the week or month.
+            let pick = menu.pick(now).day, key = School.key(pick) + School.key(now.day), same = m.school.id == seen.school || seen.school.isEmpty
+            nav.use(menu, pick: pick, reset: m.round != seen.round || (same && key != seen.key))
+            (seen.key, seen.school, seen.round) = (key, m.school.id, m.round)
         }
         .task { await opening() }
     }
@@ -62,8 +81,9 @@ struct ContentView: View {
                     .opacity(covered ? 0 : 1)
             }
             ScreenPicker().modifier(Arrive(p: open, lag: 0.1))
+            if m.mine.count > 1 { SchoolBar(swap: swap).modifier(Arrive(p: open, lag: 0.2)) }
             if let menu = m.menu {
-                MenuTiles(menu: menu, screen: nav.screen, shown: nav.shown, width: width, open: open)
+                MenuTiles(menu: menu, screen: nav.screen, shown: nav.shown, width: width, open: open, swap: swap)
             } else {
                 Waiting().modifier(Arrive(p: open, lag: 0.3))
             }
@@ -78,22 +98,68 @@ struct ContentView: View {
         started = true
         nav.calm = calm
         let t = Date()
-        while m.menu == nil && !m.loadFailed && Date().timeIntervalSince(t) < 3 { try? await Task.sleep(nanoseconds: 80_000_000) }
+        while m.menu == nil && !m.loadFailed && !m.picking && Date().timeIntervalSince(t) < (m.ready ? 3 : 6) { try? await Task.sleep(nanoseconds: 80_000_000) }
         #if DEBUG
         // For the simulator pictures: "-HLOpenAt 0.4" holds the opening there.
         if let at = UserDefaults.standard.string(forKey: "HLOpenAt").flatMap(Double.init) { open = at; return }
         #endif
+        // A new family, and several schools: the list, once the green has faded.
+        if m.picking {
+            open = 1; m.opening = false
+            if calm { covered = false } else { withAnimation(.easeOut(duration: 0.32)) { covered = false } }
+            return
+        }
         if calm || staged("HLStill") { open = 1; return landed() }
         // The phone is still fading its own launch picture out on top of this one. Nothing moves until that's
         // over, or there would be two logos for a moment.
         while UIApplication.shared.applicationState != .active && Date().timeIntervalSince(t) < 4 { try? await Task.sleep(nanoseconds: 50_000_000) }
         try? await Task.sleep(nanoseconds: 600_000_000)
+        await shrink()
+    }
+    private func shrink() async {
         let slow = Opening.Cover.slow
         withAnimation(.interpolatingSpring(mass: 1, stiffness: 74, damping: 17.2).speed(1 / slow)) { open = 1 }
         try? await Task.sleep(nanoseconds: UInt64(1_250_000_000 * slow))
         landed()
     }
     private func landed() { covered = false; m.opening = false }
+
+    /// Another of this family's schools: the same day and view, in that school's colors.
+    private func swap(_ s: SchoolInfo) {
+        nav.finish()
+        withAnimation(calm ? nil : .easeOut(duration: 0.26)) { m.use(s) }
+        UIAccessibility.post(notification: .announcement, argument: s.name)
+    }
+
+    /// The schools with a check are the ones in this family's app. A new one opens the way the app does.
+    private func choose(_ ids: [String], _ spot: Spot?) {
+        guard growing == nil, let next = m.schools.first(where: { $0.id == ids.first }) else { return }
+        if !m.mine.isEmpty, ids.contains(m.school.id) {
+            let changed = ids != m.mine.map(\.id)
+            if changed { m.keep(ids); nav.scrollUp() }
+            withAnimation(calm ? nil : .easeOut(duration: 0.2)) { m.picking = false }
+            return
+        }
+        from = spot; grown = 0; growing = next
+        Task {
+            if !calm {
+                try? await Task.sleep(nanoseconds: 20_000_000)      // drawn in its place first, then it grows
+                withAnimation(.timingCurve(0.3, 0.7, 0.2, 1, duration: 0.42)) { grown = 1 }
+                try? await Task.sleep(nanoseconds: 460_000_000)
+            }
+            m.opening = !calm
+            m.keep(ids)
+            m.use(next, startOver: true)
+            open = calm ? 1 : 0; covered = !calm; logoFrame = seen.logo
+            m.picking = false; growing = nil
+            nav.scrollUp()
+            guard !calm else { return }
+            let t = Date()
+            while m.menu == nil && !m.loadFailed && Date().timeIntervalSince(t) < 3 { try? await Task.sleep(nanoseconds: 80_000_000) }
+            try? await Task.sleep(nanoseconds: 420_000_000)
+            await shrink()
+        }
+    }
 
     private func staged(_ key: String) -> Bool {
         #if DEBUG
@@ -197,7 +263,7 @@ struct Lead {
 }
 
 extension AppModel {
-    func shows(_ id: MealID) -> Bool { show[id] ?? true }
+    func shows(_ id: MealID) -> Bool { school.meals.contains(id) && (show[id] ?? true) }
 
     /// Lunch, or the next meal when lunch is turned off; or why there's no school.
     func lead(_ menu: LunchMenu, _ d: Date) -> Lead {
@@ -319,18 +385,19 @@ struct DateTile: View {
 }
 
 struct LogoTile: View {
+    @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Nav
     let width: CGFloat
     var body: some View {
         Button { if nav.tapOK { nav.goHome() } } label: {
-            Image("HawksLogo").resizable().interpolation(.high).scaledToFit().frame(width: width)
+            SchoolLogo(school: m.school).frame(width: width)
                 .frame(maxWidth: .infinity)
                 .frame(height: 106 * Font.more)
                 .background(Theme.green)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Hellgate Hawks. Go to today's menu")
+        .accessibilityLabel("\(m.school.name). Go to today's menu")
     }
 }
 
@@ -391,6 +458,7 @@ struct MenuTiles: View {
     let shown: Date
     let width: CGFloat
     let open: CGFloat
+    let swap: (SchoolInfo) -> Void
 
     /// Breakfast and break, as far as they're turned on and served.
     private func smalls(_ d: Date) -> [MealID] {
@@ -424,6 +492,7 @@ struct MenuTiles: View {
                     GlanceTile(menu: menu, width: width)
                     MealsTile()
                     ReminderTile().id("reminder")
+                    SchoolsTile(swap: swap).id("schools")
                     CalendarTile()
                     Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
                         .font(.hl(13)).foregroundColor(Theme.muted).padding(.vertical, 6).id("bottom")
@@ -484,6 +553,7 @@ struct SmallTiles: View {
 }
 
 struct SmallTile: View {
+    @EnvironmentObject var m: AppModel
     @EnvironmentObject var nav: Nav
     let menu: LunchMenu
     let meal: MealID
@@ -523,7 +593,7 @@ struct SmallTile: View {
                 } else if menu.isSchoolDay(pane.day) {
                     NoFood(meal: meal, day: pane.day, serving: s, size: 16, color: ink).padding(.top, 9).line(pane, 0, width: width)
                 }
-                if let tag = meal.tag { Text(tag).line(pane, 3, width: width, way: .stay) }
+                if meal == .brk, !m.school.breakNote.isEmpty { Text(m.school.breakNote).line(pane, 3, width: width, way: .stay) }
             }
             .font(.hl(14))
             .foregroundColor(soft)
@@ -606,8 +676,8 @@ struct Hub: View {
             } else {
                 NoFood(meal: .lunch, day: pane.day, serving: s, size: 24, color: .white).padding(.top, 8).line(pane, 0, width: width)
             }
-            if s?.isReal == true {
-                Text(LunchMenu.salad(School.weekday(pane.day))).font(.hl(14)).foregroundColor(Theme.salad).padding(.top, 2).line(pane, 4, width: width)
+            if s?.isReal == true, let salad = m.school.salad[School.weekday(pane.day)] {
+                Text(salad).font(.hl(14)).foregroundColor(Theme.salad).padding(.top, 2).line(pane, 4, width: width)
             }
         }
         .foregroundColor(.white)
@@ -1001,7 +1071,7 @@ struct MealsTile: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Meals to show").font(.hl(16, .bold)).foregroundColor(Theme.ink)
             HStack(spacing: 8) {
-                ForEach(MealID.allCases) { meal in
+                ForEach(m.school.meals) { meal in
                     let on = m.shows(meal)
                     Button { m.toggleMeal(meal) } label: {
                         HStack(spacing: 6) {
@@ -1024,8 +1094,9 @@ struct MealsTile: View {
 }
 
 struct CalendarTile: View {
+    @EnvironmentObject var m: AppModel
     @State private var copied = false
-    private let ics = "hawkslunch.netlify.app/calendar.ics"
+    private var ics: String { "hawkslunch.netlify.app/" + m.school.calendar }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {

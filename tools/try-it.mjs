@@ -1,5 +1,6 @@
 // The app and the add-a-school site on this computer, with their servers and an empty storage of their own:
 //   node tools/try-it.mjs            app on http://localhost:8791, add-a-school site on http://localhost:8792
+// With SAMPLES=1 the app also has a few made-up schools (tools/sample-schools.mjs); SAMPLES=2026-12-09 puts their menus around that day.
 // Nothing here touches the real sites. Storage is forgotten when it stops (give a folder as the first argument to keep it).
 import fs from "node:fs";
 import http from "node:http";
@@ -54,7 +55,23 @@ async function site(name, base, listen) {
       if (run) console.error(e);
       r.writeHead(run ? 500 : 404); r.end(run ? "Something went wrong" : "Not found");
     }
-  }).listen(listen, "127.0.0.1", () => console.log(`${name}: http://localhost:${listen}`));
+  }).listen(listen, process.env.HOST || "127.0.0.1", () => console.log(`${name}: http://localhost:${listen}`));
+}
+if (process.env.SAMPLES) {
+  const { getStore } = await import("@netlify/blobs"), D = await import("../schools-site/lib/directory.mjs"), { SAMPLES, sampleMenu } = await import("./sample-schools.mjs");
+  const from = /^\d{4}-\d\d-\d\d$/.test(process.env.SAMPLES) ? new Date(process.env.SAMPLES + "T12:00:00") : new Date();
+  for (const s of SAMPLES) {
+    await storage.run(context("schools"), async () => {
+      const store = getStore({ name: "schools", consistency: "strong" }), r = await D.saveSchool({ store, record: s.record, logo: s.logo(), isNew: true });
+      if (r.ok) await D.switchSchool({ store, id: s.record.id, on: true });
+    });
+    await storage.run(context("app"), () => getStore("menu").set(`schools/${s.record.id}/menu.json`, JSON.stringify(sampleMenu(s, from))));
+  }
 }
 await site("app", ".", APP);
 if (fs.existsSync(path.join(ROOT, "schools-site", "netlify.toml"))) await site("schools", "schools-site", ADMIN);
+if (process.env.SAMPLES) for (let i = 0; i < 20; i++) {
+  const r = await fetch(`http://localhost:${APP}/api/schools-changed`, { method: "POST" }).catch(() => null);
+  if (r && r.ok) { console.log("samples are in"); break; }
+  await new Promise(done => setTimeout(done, 200));
+}

@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B2C0FFEE0000000000000034 /* Schools.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000033 /* Schools.swift */; };
+		B2C0FFEE0000000000000035 /* Schools.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000033 /* Schools.swift */; };
+		B2C0FFEE0000000000000037 /* Picker.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000036 /* Picker.swift */; };
 		B2C0FFEE000000000000000C /* HawksLunchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000001 /* HawksLunchApp.swift */; };
 		B2C0FFEE0000000000000032 /* Nav.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000031 /* Nav.swift */; };
 		B2C0FFEE000000000000000D /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C0FFEE0000000000000002 /* ContentView.swift */; };
@@ -46,6 +49,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B2C0FFEE0000000000000033 /* Schools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Schools.swift; sourceTree = "<group>"; };
+		B2C0FFEE0000000000000036 /* Picker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Picker.swift; sourceTree = "<group>"; };
 		B2C0FFEE0000000000000001 /* HawksLunchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HawksLunchApp.swift; sourceTree = "<group>"; };
 		B2C0FFEE0000000000000031 /* Nav.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Nav.swift; sourceTree = "<group>"; };
 		B2C0FFEE0000000000000002 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -94,6 +99,7 @@
 				B2C0FFEE0000000000000001 /* HawksLunchApp.swift */,
 				B2C0FFEE0000000000000002 /* ContentView.swift */,
 				B2C0FFEE0000000000000031 /* Nav.swift */,
+				B2C0FFEE0000000000000036 /* Picker.swift */,
 				B2C0FFEE0000000000000003 /* Assets.xcassets */,
 				B2C0FFEE0000000000000005 /* PrivacyInfo.xcprivacy */,
 				B2C0FFEE0000000000000004 /* Info.plist */,
@@ -105,6 +111,7 @@
 			isa = PBXGroup;
 			children = (
 				B2C0FFEE0000000000000006 /* Menu.swift */,
+				B2C0FFEE0000000000000033 /* Schools.swift */,
 				B2C0FFEE0000000000000007 /* Theme.swift */,
 			);
 			path = Shared;
@@ -232,6 +239,8 @@
 				B2C0FFEE000000000000000C /* HawksLunchApp.swift in Sources */,
 				B2C0FFEE000000000000000D /* ContentView.swift in Sources */,
 				B2C0FFEE0000000000000032 /* Nav.swift in Sources */,
+				B2C0FFEE0000000000000037 /* Picker.swift in Sources */,
+				B2C0FFEE0000000000000034 /* Schools.swift in Sources */,
 				B2C0FFEE000000000000000E /* Menu.swift in Sources */,
 				B2C0FFEE000000000000000F /* Theme.swift in Sources */,
 			);
@@ -243,6 +252,7 @@
 			files = (
 				B2C0FFEE0000000000000012 /* HawksLunchWidget.swift in Sources */,
 				B2C0FFEE0000000000000013 /* Menu.swift in Sources */,
+				B2C0FFEE0000000000000035 /* Schools.swift in Sources */,
 				B2C0FFEE0000000000000014 /* Theme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -1,5 +1,5 @@
-// Hawks Lunch for iPhone. Reads the same menu.json as the website (hawkslunch.netlify.app), keeps
-// favorites and School/Home picks on the phone, and schedules the 7:30 PM reminder as local
+// The lunch menu app for iPhone. Reads the same school list and menus as the website (hawkslunch.netlify.app), keeps
+// the family's schools, favorites and School/Home picks on the phone, and schedules the 7:30 PM reminder as local
 // notifications (no server, no push address). The widgets live in ../HawksLunchWidget.
 import BackgroundTasks
 import SwiftUI
@@ -23,25 +23,59 @@ struct HawksLunchApp: App {
         }
         // While the app is closed: fetch the latest menu now and then, so the reminders and widgets keep going.
         .backgroundTask(.appRefresh(Reminders.taskID)) {
-            let menu = (try? await MenuLoader.fetch()) ?? MenuLoader.cached()
-            await Reminders.update(menu: menu, on: UserDefaults.standard.bool(forKey: Keys.reminder))
+            _ = try? await SchoolList.fetch()
+            var menus: [Reminders.Source] = []
+            for s in Family.schools(in: SchoolList.cached() ?? [.hellgate]) {
+                if let menu = (try? await MenuLoader.fetch(s)) ?? MenuLoader.cached(s) { menus.append((s, menu)) }
+            }
+            await Reminders.update(menus, on: UserDefaults.standard.bool(forKey: Keys.reminder))
             WidgetCenter.shared.reloadAllTimelines()
             Reminders.scheduleBackgroundRefresh()
         }
     }
 }
 
-/// Saved settings (on this phone only; the same names as the website's).
+/// Saved settings (on this phone only; the same names as the website's). Likes, plan and meals are kept per school:
+/// Hellgate's under these names, any other school's with "@" and the school's id behind it.
 enum Keys {
+    static let schools = "hl-schools"    // ["hellgate", ...]
+    static let school = "hl-school"      // the one on screen
     static let likes = "hl-likes"        // ["lunch|cheeseburger", ...]
     static let plan = "hl-plan"          // {"2026-12-08": "school" | "home"}
     static let meals = "hl-meals"        // {"breakfast": true, "break": true, "lunch": true}
     static let hint = "hl-likes-hint"
     static let reminder = "hl-reminder-on"
+    static func own(_ key: String, _ s: SchoolInfo) -> String { s.isFirst ? key : key + "@" + s.id }
+}
+
+/// The schools this family picked.
+enum Family {
+    /// Without any that are switched off now. Empty: there are several schools and nobody has picked yet.
+    static func schools(in list: [SchoolInfo]) -> [SchoolInfo] {
+        let d = UserDefaults.standard, saved = d.stringArray(forKey: Keys.schools)
+        var mine: [SchoolInfo] = []
+        for id in saved ?? [] where mine.count < SchoolInfo.most && !mine.contains(where: { $0.id == id }) {
+            if let s = list.first(where: { $0.id == id }) { mine.append(s) }
+        }
+        // Hellgate's families from before there were several schools, and everyone while there's only one: nothing to pick.
+        if mine.isEmpty, saved == nil, usedBefore, let s = list.first(where: \.isFirst) { mine = [s] }
+        if mine.isEmpty, list.count == 1 { mine = list }
+        return mine
+    }
+    static func save(_ mine: [SchoolInfo]) { UserDefaults.standard.set(mine.map(\.id), forKey: Keys.schools) }
+
+    private static var usedBefore: Bool {
+        let d = UserDefaults.standard
+        return [Keys.likes, Keys.plan, Keys.meals, Keys.hint, Keys.reminder].contains { d.object(forKey: $0) != nil } || MenuLoader.cached(.hellgate) != nil
+    }
 }
 
 @MainActor
 final class AppModel: ObservableObject {
+    @Published private(set) var schools: [SchoolInfo]       // every school that is on
+    @Published private(set) var mine: [SchoolInfo]          // the ones this family picked (none: not decided yet)
+    @Published private(set) var school: SchoolInfo { didSet { Theme.school = school } }   // the one on screen
+    @Published var picking = false                          // the school list is open
     @Published private(set) var menu: LunchMenu?
     @Published private(set) var loadFailed = false
     @Published private(set) var loading = false
@@ -54,48 +88,138 @@ final class AppModel: ObservableObject {
     @Published var reminderNote: String?
 
     private let defaults = UserDefaults.standard
-    private var lastFetch: Date?
+    private var menus: [String: LunchMenu] = [:]            // each school's, by id
+    private var fetched: [String: Date] = [:]
+    private(set) var ready: Bool                            // it's clear which school to open with, or that there's one to pick
+    private(set) var round = 0                              // goes up when a school is opened from the list: start on its first day
     var opening = true                               // the logo is still on its way to its tile
 
     init() {
         let d = UserDefaults.standard
-        likes = Set(d.stringArray(forKey: Keys.likes) ?? [])
-        plan = (d.dictionary(forKey: Keys.plan) as? [String: String]) ?? [:]
-        let saved = (d.dictionary(forKey: Keys.meals) as? [String: Bool]) ?? [:]
-        show = Dictionary(uniqueKeysWithValues: MealID.allCases.map { ($0, saved[$0.rawValue] ?? true) })
+        #if DEBUG
+        // For the simulator checks only (never in the released app): "-HLFresh YES" forgets everything first.
+        if d.bool(forKey: "HLFresh") {
+            if let id = Bundle.main.bundleIdentifier { d.removePersistentDomain(forName: id) }
+            if let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+                for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
+            }
+        }
+        #endif
+        let list = SchoolList.cached(), all = list ?? [.hellgate]
+        var picked = Family.schools(in: all)
+        // Never opened before: wait for the list, there may be several to pick from.
+        if list == nil, d.object(forKey: Keys.schools) == nil, MenuLoader.cached(.hellgate) == nil { picked = [] }
+        let last = d.string(forKey: Keys.school), now = picked.first { $0.id == last } ?? picked.first ?? .hellgate
+        schools = all
+        mine = picked
+        ready = !picked.isEmpty
+        school = now
+        Theme.school = now
+        likes = []; plan = [:]; show = [:]
         hintDone = d.bool(forKey: Keys.hint)
         reminderOn = d.bool(forKey: Keys.reminder)
-        menu = MenuLoader.cached()
+        menu = MenuLoader.cached(now)
+        load()
+    }
+
+    /// What this family saved for the school on screen.
+    private func load() {
+        likes = Set(defaults.stringArray(forKey: own(Keys.likes)) ?? [])
+        plan = (defaults.dictionary(forKey: own(Keys.plan)) as? [String: String]) ?? [:]
+        let saved = (defaults.dictionary(forKey: own(Keys.meals)) as? [String: Bool]) ?? [:]
+        show = Dictionary(uniqueKeysWithValues: MealID.allCases.map { ($0, saved[$0.rawValue] ?? true) })
+        if !school.meals.contains(where: { show[$0] == true }) { for m in school.meals { show[m] = true } }
         prunePlan()
+    }
+    private func own(_ key: String) -> String { Keys.own(key, school) }
+
+    // MARK: Schools
+
+    /// A new list: names and colors may have changed, and schools may have come or gone.
+    private func take(_ list: [SchoolInfo]) {
+        schools = list
+        let now = Family.schools(in: list)
+        ready = true
+        guard let first = now.first else { mine = []; picking = true; return }
+        if defaults.object(forKey: Keys.schools) == nil { Family.save(now) }
+        if mine != now { mine = now }
+        if let same = now.first(where: { $0.id == school.id }) { if same != school { school = same } } else { use(first, startOver: true) }
+    }
+
+    /// The family picked these (in this order).
+    func keep(_ ids: [String]) {
+        mine = ids.compactMap { id in schools.first { $0.id == id } }
+        Family.save(mine)
+        Task { await fetchOthers(); await remind() }
+    }
+
+    /// Puts a school on screen. startOver: from its first day, as if the app was just opened.
+    func use(_ s: SchoolInfo, startOver: Bool = false) {
+        school = s
+        defaults.set(s.id, forKey: Keys.school)
+        load()
+        loadFailed = false
+        if startOver { round += 1 }
+        menu = menus[s.id] ?? MenuLoader.cached(s)
+        if stale(s) { Task { await fetchMenu(s) } }
     }
 
     // MARK: Menu
 
     var pick: LunchMenu.Pick? { menu?.pick(now) }
 
+    private func stale(_ s: SchoolInfo) -> Bool { fetched[s.id].map { Date().timeIntervalSince($0) > 30 * 60 } ?? true }
+
     func refresh() async {
-        loading = true
         now = School.now()
+        let listing = Task { try? await SchoolList.fetch() }
+        if mine.isEmpty, let list = await listing.value { take(list) }      // the first time: which schools are there?
+        ready = true
+        if mine.isEmpty && picking { return }
+        await fetchMenu(school)
+        if let list = await listing.value, list != schools { await landed(); take(list) }
+        await fetchOthers()
+        WidgetCenter.shared.reloadAllTimelines()
+        await remind()
+    }
+
+    private func fetchMenu(_ s: SchoolInfo) async {
+        loading = true
         do {
-            let fresh = try await MenuLoader.fetch()
-            // Every tile is drawn again for a new menu, so that waits until the logo has landed.
-            for _ in 0..<80 where opening && menu != nil { try? await Task.sleep(nanoseconds: 50_000_000) }
-            menu = fresh
-            loadFailed = false
-            lastFetch = Date()
+            let fresh = try await MenuLoader.fetch(s)
+            menus[s.id] = fresh
+            fetched[s.id] = Date()
+            if s.id == school.id {
+                if menu != nil { await landed() }
+                if s.id == school.id { menu = fresh; loadFailed = false }
+            }
         } catch {
-            if menu == nil { loadFailed = true }
+            if s.id == school.id && menu == nil { loadFailed = true }
         }
         loading = false
-        WidgetCenter.shared.reloadAllTimelines()
-        await Reminders.update(menu: menu, on: reminderOn)
+    }
+    /// Every tile is drawn again for a new menu, so that waits until the logo has landed.
+    private func landed() async {
+        for _ in 0..<80 where opening { try? await Task.sleep(nanoseconds: 50_000_000) }
+    }
+
+    /// The family's other schools, so a tap shows them at once and they're there without a connection.
+    private func fetchOthers() async {
+        for s in mine where s.id != school.id && stale(s) {
+            if let m = try? await MenuLoader.fetch(s) { menus[s.id] = m; fetched[s.id] = Date() }
+        }
+    }
+    private func remind() async {
+        var all: [Reminders.Source] = []
+        for s in mine.isEmpty ? [school] : mine { if let menu = menus[s.id] ?? MenuLoader.cached(s) { all.append((s, menu)) } }
+        await Reminders.update(all, on: reminderOn)
     }
 
     /// Back in the app: recompute the day, and fetch again if it's been a while.
     func refreshIfStale() async {
         let n = School.now()
         if School.key(n.day) != School.key(now.day) || n.hour != now.hour { now = n }
-        if !loading && lastFetch.map({ Date().timeIntervalSince($0) > 30 * 60 }) ?? true { await refresh() }
+        if !loading && !(picking && mine.isEmpty) && stale(school) { await refresh() }
     }
 
     // MARK: Favorites and School/Home
@@ -107,7 +231,7 @@ final class AppModel: ObservableObject {
     func toggleFav(_ meal: MealID, _ s: String) {
         let k = foodKey(meal, s)
         if likes.contains(k) { likes.remove(k) } else { likes.insert(k) }
-        defaults.set(Array(likes).sorted(), forKey: Keys.likes)
+        defaults.set(Array(likes).sorted(), forKey: own(Keys.likes))
         dismissHint()
     }
 
@@ -115,14 +239,14 @@ final class AppModel: ObservableObject {
     func setPlan(_ d: Date, _ v: String) {
         let k = School.key(d)
         if plan[k] == v { plan[k] = nil } else { plan[k] = v }   // tapping the chosen one again clears it
-        defaults.set(plan, forKey: Keys.plan)
+        defaults.set(plan, forKey: own(Keys.plan))
         dismissHint()
     }
     /// Forget choices older than about three months.
     private func prunePlan() {
         let cut = School.key(School.add(now.day, -90))
         let kept = plan.filter { $0.key >= cut && ($0.value == "school" || $0.value == "home") }
-        if kept.count != plan.count { plan = kept; defaults.set(plan, forKey: Keys.plan) }
+        if kept.count != plan.count { plan = kept; defaults.set(plan, forKey: own(Keys.plan)) }
     }
 
     func dismissHint() {
@@ -135,8 +259,8 @@ final class AppModel: ObservableObject {
 
     func toggleMeal(_ id: MealID) {
         show[id] = !(show[id] ?? true)
-        if !show.values.contains(true) { show[id] = true }   // keep at least one
-        defaults.set(Dictionary(uniqueKeysWithValues: show.map { ($0.key.rawValue, $0.value) }), forKey: Keys.meals)
+        if !school.meals.contains(where: { show[$0] == true }) { show[id] = true }   // keep at least one
+        defaults.set(Dictionary(uniqueKeysWithValues: show.map { ($0.key.rawValue, $0.value) }), forKey: own(Keys.meals))
     }
 
     // MARK: Evening reminder
@@ -145,27 +269,28 @@ final class AppModel: ObservableObject {
         let granted = await Reminders.requestPermission()
         if !granted {
             reminderNote = await Reminders.isDenied()
-                ? "Notifications are off for Hawks Lunch. Turn them on in Settings › Hawks Lunch › Notifications."
+                ? "Notifications are off for \(Brand.name). Turn them on in Settings › \(Brand.name) › Notifications."
                 : "No problem. Turn it on any time."
             return
         }
         reminderOn = true
         defaults.set(true, forKey: Keys.reminder)
-        await Reminders.update(menu: menu, on: true)
+        await remind()
         reminderNote = "Done. 7:30 PM on school nights."
     }
 
     func turnReminderOff() async {
         reminderOn = false
         defaults.set(false, forKey: Keys.reminder)
-        await Reminders.update(menu: menu, on: false)
+        await remind()
         reminderNote = "Reminder off."
     }
 }
 
-/// The 7:30 PM reminder, scheduled on the phone from the menu: one notification for each school
-/// night ahead that the menu covers. Rescheduled whenever the menu is fetched.
+/// The 7:30 PM reminder, scheduled on the phone from the menus: one notification per school for each school
+/// night ahead that its menu covers. Rescheduled whenever the menus are fetched.
 enum Reminders {
+    typealias Source = (school: SchoolInfo, menu: LunchMenu)
     static let taskID = "com.l33dot.hawkslunch.refresh"
     private static let prefix = "hl-evening-"
 
@@ -177,18 +302,19 @@ enum Reminders {
         await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
-    static func update(menu: LunchMenu?, on: Bool) async {
+    static func update(_ all: [Source], on: Bool) async {
         let center = UNUserNotificationCenter.current()
         let old = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
         center.removePendingNotificationRequests(withIdentifiers: old)
-        guard on, let menu else { return }
+        guard on, !all.isEmpty else { return }
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
         let today = School.now().day
+        // The phone keeps at most 64 of these. Night by night, so every school gets the nights that come first.
         var count = 0
-        for i in 0..<45 where count < 40 {
+        for i in 0..<45 { for s in all where count < (all.count == 1 ? 40 : 60) {
             let evening = School.add(today, i)
-            guard let msg = menu.reminder(for: School.add(evening, 1)) else { continue }
+            guard let msg = s.menu.reminder(for: School.add(evening, 1), name: all.count > 1 ? s.school.name : "") else { continue }
             let fire = School.at(evening, hour: 19, minute: 30)
             let wait = fire.timeIntervalSinceNow
             guard wait > 60 else { continue }
@@ -196,11 +322,11 @@ enum Reminders {
             content.title = msg.title
             content.body = msg.body
             content.sound = .default
-            let req = UNNotificationRequest(identifier: prefix + School.key(evening), content: content,
+            let req = UNNotificationRequest(identifier: prefix + School.key(evening) + "-" + s.school.id, content: content,
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
             try? await center.add(req)
             count += 1
-        }
+        } }
     }
 
     static func scheduleBackgroundRefresh() {

@@ -138,6 +138,58 @@ final class HLCheck: XCTestCase {
         app.buttons["Month"].tap(); sleep(1); snap("big-3-month")
     }
 
+    /// Several schools (made-up ones, from tools/try-it.mjs on the same Mac): the list, the limit, switching, taking one out.
+    private func schools(_ extra: [String]) {
+        app.launchArguments = ["-HLNow", "2026-12-09-09", "-HLSite", "http://localhost:8791/"] + extra
+        app.launch()
+    }
+    func testSchools1Pick() {
+        schools(["-HLFresh", "YES"])
+        XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40), "a new family sees the list")
+        sleep(2); snap("schools-01-list")
+        XCTAssertFalse(app.buttons["Close"].exists, "nothing to go back to yet")
+        XCTAssertFalse(app.buttons["Pick a school"].isEnabled, "nothing picked yet")
+        let q = app.textFields["School or town"]
+        q.tap(); q.typeText("billings"); sleep(1)
+        XCTAssertTrue(button("River Bend School, Billings").exists && !button("Hellgate Hawks, Missoula").exists, "search by town"); snap("schools-02-search")
+        q.typeText("zz\n"); sleep(1); XCTAssertTrue(app.staticTexts["No school found"].exists, "nothing found")
+        q.tap(); q.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "\n"); sleep(1)
+        button("River Bend School, Billings").tap(); XCTAssertTrue(app.buttons["Show menu"].isEnabled, "one picked"); snap("schools-03-one")
+        app.buttons["Show menu"].tap()
+        for i in 0..<8 { snap("schools-04-grow-\(i)") }
+        XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 10), "its menu opens"); sleep(2); snap("schools-05-river")
+        XCTAssertTrue(text("Beef Taco").exists || text("Chicken Alfredo").exists || text("Grilled Cheese").exists, "its own lunch")
+        XCTAssertFalse(text("Break").exists && app.buttons["Show Breakfast @ Break"].exists, "it serves no break")
+        // Two more: three is the most.
+        for _ in 0..<4 where !(app.buttons["Choose schools"].exists && app.buttons["Choose schools"].isHittable) { app.swipeUp() }
+        sleep(1); snap("schools-06-yours")
+        app.buttons["Choose schools"].tap(); sleep(1); XCTAssertTrue(app.buttons["Close"].exists, "Close")
+        button("Hellgate Hawks, Missoula").tap(); button("Pine Ridge Bears, Butte").tap(); sleep(1)
+        XCTAssertTrue(app.staticTexts["Uncheck one to pick another."].exists && !button("Cedar Creek").isEnabled, "three is the most"); snap("schools-07-three")
+        app.buttons["Show 3 schools"].tap(); sleep(2); snap("schools-08-bar")
+        XCTAssertTrue(app.buttons["River Bend School"].isSelected && app.buttons["Pine Ridge Bears"].exists, "the bar")
+        app.buttons["Pine Ridge Bears"].tap(); sleep(2); snap("schools-09-pine")
+        XCTAssertTrue(app.buttons["Pine Ridge Bears"].isSelected && text("Grades 5 to 8").exists, "Pine Ridge's own words")
+        app.buttons["Week"].tap(); sleep(1); snap("schools-10-week")
+        app.buttons["Hellgate Hawks"].tap(); sleep(2); expect("This week", "switching keeps the week"); snap("schools-11-week-hellgate")
+        app.buttons["Month"].tap(); sleep(1); app.buttons["River Bend School"].tap(); sleep(2); expect("December, 2026", "and the month"); snap("schools-12-month-river")
+        // Opened again: straight to the last school, in its color.
+        schools([]); usleep(900_000); snap("schools-13-again"); sleep(4)
+        XCTAssertTrue(app.buttons["River Bend School"].isSelected, "opens on the last school"); snap("schools-14-open")
+    }
+    func testSchools2Hellgate() {
+        // A family from before there were several schools: straight to Hellgate, without the list.
+        app.launchArguments = ["-HLNow", "2026-12-09-09", "-HLFresh", "YES", "-hl-likes-hint", "YES", "-HLSite", "http://localhost:8791/"]
+        app.launch()
+        XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 40), "the menu opens"); sleep(3)
+        XCTAssertTrue(button("Hellgate Hawks. Go").exists && !app.staticTexts["Find your school"].exists, "Hellgate, without a list")
+        for _ in 0..<4 where !(app.buttons["Choose schools"].exists && app.buttons["Choose schools"].isHittable) { app.swipeUp() }
+        app.buttons["Choose schools"].tap(); sleep(1); snap("schools-20-list")
+        button("Hellgate Hawks, Missoula").tap(); button("Cedar Creek").tap(); sleep(1)
+        app.buttons["Show menu"].tap(); sleep(5); snap("schools-21-cedar")
+        XCTAssertTrue(button("Cedar Creek Elementary. Go").exists, "opens the other one"); expect("Menu not posted", "nothing posted yet")
+    }
+
     /// Changing screens at any moment of the opening must never leave half of the old one behind.
     private func race(_ delays: [Double]) {
         var stuck: [Double] = []

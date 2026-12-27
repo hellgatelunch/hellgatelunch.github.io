@@ -330,11 +330,12 @@ extension View {
 /// Core Animation moves it, outside the app: however busy the app is at that moment (it is just getting going),
 /// the logo can't stop or skip.
 struct Opening: UIViewRepresentable {
+    let school: SchoolInfo
     let p: CGFloat          // 0 = the whole screen, 1 = in its tile (it springs there by itself)
     let tile: CGRect        // the logo's tile, on the screen
     let logo: CGFloat       // how wide the logo is in it
 
-    func makeUIView(context: Context) -> Cover { Cover() }
+    func makeUIView(context: Context) -> Cover { Cover(school) }
     func updateUIView(_ v: Cover, context: Context) { v.show(p, tile, logo) }
 
     final class Cover: UIView {
@@ -349,21 +350,23 @@ struct Opening: UIViewRepresentable {
             #endif
         }
         private let green = CALayer(), bird = CALayer(), bright = CALayer()
-        private let after = UIColor(Theme.green).cgColor.converted(to: p3, intent: .defaultIntent, options: nil) ?? UIColor(Theme.green).cgColor
+        private let after: CGColor
         private var before: CGColor
         private var p: CGFloat = 0, tile = CGRect.zero, logo: CGFloat = 250, moving = false
 
-        init() {
+        init(_ school: SchoolInfo) {
+            let color = UIColor(rgb: school.main).cgColor
+            after = color.converted(to: Self.p3, intent: .defaultIntent, options: nil) ?? color
             before = after
             super.init(frame: .zero)
-            let launch = UIImage(named: "LaunchLogo"), picture = launch?.cgImage
+            let launch = UIImage(named: "LaunchLogo"), picture = school.isFirst ? launch?.cgImage : Logos.saved(school)?.cgImage
             if let launch { big = launch.size }      // the launch screen's own logo, to the pixel, so the first frame matches
             bird.contents = picture
             bird.bounds.size = big
             bird.minificationFilter = .trilinear
             // Since iOS 18 the phone shows the launch picture too bright: it takes our colors for Display P3 ones.
             // The app starts out just as bright and gets to the real green while the logo moves, so nothing jumps.
-            if #available(iOS 18, *) {
+            if #available(iOS 18, *), school.isFirst {
                 before = CGColor(colorSpace: Self.p3, components: [0x29 / 255, 0x61 / 255, 0x0B / 255, 1]) ?? after
                 bright.contents = picture?.copy(colorSpace: Self.p3)
                 bright.frame = bird.bounds

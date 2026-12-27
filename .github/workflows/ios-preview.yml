@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","race"]') }}
+        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","race","schools"]') }}
     runs-on: macos-latest
     timeout-minutes: 50
     permissions:
@@ -49,6 +49,15 @@ jobs:
           PY
           )
           echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Made-up schools to pick from, on this Mac
+        if: matrix.part == 'schools'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund > /dev/null
+          SAMPLES=2026-12-09 nohup node tools/try-it.mjs > "$RUNNER_TEMP/try-it.log" 2>&1 &
+          for i in $(seq 1 40); do grep -q "samples are in" "$RUNNER_TEMP/try-it.log" && break; sleep 0.5; done
+          curl -sf http://localhost:8791/data/schools.json | head -c 300
+          # Only in this copy: let the app read from this Mac.
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" ios/HawksLunch/Info.plist
       - name: Build for the simulator
         run: |
           xcodebuild -project ios/HawksLunch.xcodeproj -scheme HawksLunch -configuration Debug \
@@ -120,6 +129,7 @@ jobs:
           brew install --quiet xcodegen
           case "$PART" in
             taps-1) ONLY="test1Day test2Picks test3Glance test4Week";;
+            schools) ONLY="testSchools1Pick testSchools2Hellgate";;
             race) ONLY="test9RaceA test9RaceB";;
             race-1*) ONLY="test9RaceA";;
             *) ONLY="test5Month test6Below test7DaysOff test8BigText";;
@@ -137,7 +147,7 @@ jobs:
           for t in json.load(open(os.path.join(d, "manifest.json"))):
               for a in t["attachments"]:
                   n = a["suggestedHumanReadableName"].rsplit("_", 2)[0]
-                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big", "race"):
+                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big", "race", "schools"):
                       shutil.copy(os.path.join(d, a["exportedFileName"]), f"preview/steps/{n}.png")
           PY
           cp "$RUNNER_TEMP/check.log" preview/check.log

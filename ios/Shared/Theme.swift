@@ -1,4 +1,5 @@
-// Hawks colors, matching the web app (web/style.css). Light and dark versions where they differ.
+// The colors, matching the web app (web/style.css). Light and dark versions where they differ. Green and gold are
+// Hellgate's; every other school has its own two in their place.
 import SwiftUI
 import UIKit
 
@@ -19,8 +20,10 @@ extension UIColor {
 }
 
 enum Theme {
-    static let green = Color(hex: 0x29610B)            // lunch, the logo, today
-    static let gold = Color(hex: 0xF2C200)             // the one yellow: breakfast, School, filled hearts
+    /// The school on screen. The app shows one at a time. (The widgets take a school's colors from the school itself.)
+    static var school = SchoolInfo.hellgate
+    static var green: Color { Color(hex: school.main) }           // lunch, the logo, today
+    static var gold: Color { Color(hex: school.high) }            // the one yellow: breakfast, School, filled hearts
     static let onGold = Color(hex: 0x161A15)
     static let bg = Color.adaptive(0xF2F3F1, 0x0F110F)
     static let card = Color.adaptive(0xFFFFFF, 0x1A1D19)
@@ -29,11 +32,11 @@ enum Theme {
     static let soft = Color.adaptive(0xE7EAE4, 0x242823)       // the days in Week At A Glance and the month
     static let track = Color.adaptive(0xDDE1DA, 0x1A1D19)      // behind Day, Week, Month
     static let chosen = Color.adaptive(0x161A15, 0x454C42)     // behind the chosen one
-    static let greenLine = Color.adaptive(0x29610B, 0x5DB52C)  // green on a card: the ring in the month, a switch that is on
-    static let chip = Color.adaptive(0x29610B, 0x29610B, darkAlpha: 0)   // behind small caps and houses on a light card
-    static let tiny = Color.adaptive(0x29610B, 0x242823)       // behind the small School and Home buttons in the week
-    static let heartLine = Color.adaptive(0x7A5E00, 0xF2C200)  // around a filled heart on a white card
-    static let salad = Color(hex: 0xD5E3CC)
+    static var greenLine: Color { .adaptive(school.main, school.light) }     // green on a card: the ring in the month, a switch that is on
+    static var chip: Color { .adaptive(school.main, school.main, darkAlpha: 0) }   // behind small caps and houses on a light card
+    static var tiny: Color { .adaptive(school.main, 0x242823) }   // behind the small School and Home buttons in the week
+    static var heartLine: Color { .adaptive(school.line, school.high) }   // around a filled heart on a white card
+    static let salad = Color.white.opacity(0.82)
 }
 
 // MARK: - Icons
@@ -41,7 +44,7 @@ enum Theme {
 /// The website's line icons, copied character for character from web/app.js and web/index.html
 /// (test/run-tests.mjs checks they still match), so the web, Android and iPhone apps draw the same pictures.
 enum Glyph {
-    case breakfast, brk, lunch, school, home, heart, bell, back, forward
+    case breakfast, brk, lunch, school, home, heart, bell, back, forward, check, search
 
     static func meal(_ id: MealID) -> Glyph { id == .breakfast ? .breakfast : id == .brk ? .brk : .lunch }
 
@@ -55,6 +58,8 @@ enum Glyph {
         case .heart: return #"<path d="M12 20s-7-4.4-9-8.6C1.6 8.4 3.4 5 6.8 5c2 0 3.3 1.1 5.2 3 1.9-1.9 3.2-3 5.2-3 3.4 0 5.2 3.4 3.8 6.4C19 15.6 12 20 12 20z"/>"#
         case .bell: return #"<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>"#
         case .back: return #"<path d="M14.5 5.5L8 12l6.5 6.5"/>"#
+        case .check: return #"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#
+        case .search: return #"<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>"#
         case .forward: return #"<path d="M9.5 5.5L16 12l-6.5 6.5"/>"#
         }
     }
