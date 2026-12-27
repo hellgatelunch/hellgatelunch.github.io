@@ -158,7 +158,7 @@ jobs:
           for t in json.load(open(os.path.join(d, "manifest.json"))):
               for a in t["attachments"]:
                   n = a["suggestedHumanReadableName"].rsplit("_", 2)[0]
-                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "off", "big", "race", "schools", "planner", "home"):
+                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "settings", "scroll", "off", "big", "race", "schools", "planner", "home"):
                       shutil.copy(os.path.join(d, a["exportedFileName"]), f"preview/steps/{n}.png")
           PY
           cp "$RUNNER_TEMP/check.log" preview/check.log
