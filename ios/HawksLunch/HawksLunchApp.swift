@@ -212,12 +212,13 @@ final class AppModel: ObservableObject {
         return (fetched[school.id] ?? .distantPast) >= started
     }
 
-    /// Pulled down: the same, and it says so if there was no answer.
+    /// Pulled down: the same, and it says so for a moment if there was no answer.
     func pull() async {
-        guard await !refresh() else { return offline = false }
-        offline = true
-        try? await Task.sleep(nanoseconds: 3_000_000_000)
-        offline = false
+        // On its own: the phone drops what a pull started when the screen is drawn again in the meantime.
+        let ok = await Task { await refresh() }.value
+        offline = !ok
+        guard !ok else { return }
+        Task { try? await Task.sleep(nanoseconds: 3_500_000_000); offline = false }
     }
 
     private func fetchMenu(_ s: SchoolInfo) async {
