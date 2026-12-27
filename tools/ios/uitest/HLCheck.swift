@@ -139,27 +139,48 @@ final class HLCheck: XCTestCase {
         text("Tue Dec 15").tap(); sleep(1); expectDate("Tuesday, Dec 15", "a tap on the menu opens the day"); snap("month-5-opened")
     }
 
+    /// The menu screen is only the menu; everything else is in Settings.
     func test6Below() {
         open()
-        // A finger going up the page scrolls it, wherever it starts: on lunch, on breakfast, on a button.
+        let chip = app.buttons["Show Breakfast @ Break"], bell = app.switches["Evening reminder"], bar = app.buttons["Settings"]
+        let meal = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Break'")).firstMatch
+        XCTAssertFalse(chip.exists || bell.exists || app.buttons["Choose schools"].exists || app.links["Privacy"].exists, "no settings under the menu")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thu, Dec 10'")).firstMatch.exists, "no tile for the next day")
+        XCTAssertLessThan(button("Friday, Dec 11").frame.maxY, bar.frame.minY, "the whole day fits above the bar")
+        XCTAssertTrue(meal.exists, "break is on the menu")
+        bar.tap(); sleep(1); snap("settings-1")
+        XCTAssertTrue(bar.isSelected && !app.buttons["Day"].isSelected, "Settings is chosen")
+        XCTAssertFalse(text("Wednesday, Today").exists || button("Hellgate Hawks. Go").exists, "nothing of the menu left")
+        XCTAssertTrue(app.buttons["Choose schools"].isHittable && chip.isHittable, "Your schools and Meals to show")
+        XCTAssertTrue(bell.exists && bell.frame.minY > chip.frame.maxY && bell.frame.minX > app.windows.firstMatch.frame.midX, "the reminder is one long tile under Meals to show")
+        swipe(0.75); XCTAssertTrue(bar.isSelected, "a swipe changes nothing here")
+        app.swipeUp(); sleep(1); snap("settings-2-end")
+        let privacy = app.links["Privacy"].exists ? app.links["Privacy"] : app.buttons["Privacy"]
+        XCTAssertTrue(privacy.exists && privacy.frame.maxY <= bar.frame.minY, "the end of Settings clears the bar")
+        app.swipeDown(); sleep(1); chip.tap(); usleep(700_000)
+        app.buttons["Day"].tap(); sleep(1); expect("Wednesday, Today", "still the same day")
+        XCTAssertFalse(meal.exists, "break is off"); snap("settings-3-no-break")
+        swipe(0.6); expect("Thursday, Tomorrow", "a swipe on the day")
+        bar.tap(); sleep(1); chip.tap(); usleep(700_000); app.buttons["Day"].tap(); sleep(1)
+        expect("Thursday, Tomorrow", "Settings keeps the day"); XCTAssertTrue(meal.exists, "break is back")
+        app.buttons["Day"].tap(); sleep(1); expect("Wednesday, Today", "Day again: today")
+    }
+
+    /// A finger going up the page scrolls it, wherever it starts: on lunch, on breakfast, on a button. (Bigger text, so there's something to scroll.)
+    func test6Scroll() {
+        open(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
         for (y, what) in [(0.6, "lunch"), (0.36, "breakfast"), (0.17, "the logo")] {
             let glance = app.staticTexts["Week At A Glance"], before = glance.frame.minY
             at(0.7, y).press(forDuration: 0.02, thenDragTo: at(0.7, max(0.05, y - 0.3)), withVelocity: 700, thenHoldForDuration: 0); sleep(1)
             XCTAssertLessThan(glance.frame.minY, before - 40, "scrolls from \(what)")
             XCTAssertTrue(text("Wednesday, Today").exists, "and stays on the same day")
-            if what == "lunch" { snap("below-1") }
+            if what == "lunch" { snap("scroll-1"); XCTAssertLessThan(button("Friday, Dec 11").frame.maxY, app.buttons["Day"].frame.minY, "the end of the page clears the bar") }
             app.swipeDown(); sleep(1)
         }
-        app.swipeUp(); app.swipeUp(); app.swipeUp(); sleep(1); snap("below-2")
-        let chip = app.buttons["Show Breakfast @ Break"]
-        XCTAssertTrue(app.links["Privacy"].isHittable || app.buttons["Privacy"].isHittable, "the page scrolls to its end")
-        XCTAssertTrue(chip.isHittable, "Meals to show")
-        let bell = app.switches["Evening reminder"]
-        XCTAssertTrue(bell.exists && bell.frame.minY > chip.frame.maxY && bell.frame.minX > app.windows.firstMatch.frame.midX, "the reminder is one long tile under Meals to show")
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thu, Dec 10'")).firstMatch.exists, "no tile for the next day")
-        chip.tap(); usleep(900_000)
-        app.swipeDown(); app.swipeDown(); sleep(1); snap("below-3-no-break")
-        app.swipeUp(); app.swipeUp(); sleep(1); chip.tap(); usleep(600_000)
+        // To Settings in the middle of the opening, and back: nothing of the opening stays behind.
+        app.launchArguments += ["-HLScreen", "settings", "-HLDelay", "1.2"]
+        app.launch(); XCTAssertTrue(app.buttons["Choose schools"].waitForExistence(timeout: 40), "Settings during the opening"); sleep(3); snap("scroll-2-settings")
+        app.buttons["Day"].tap(); sleep(1); XCTAssertTrue(button("Hellgate Hawks. Go").isHittable, "the logo is in its tile"); snap("scroll-3-day")
     }
 
     func test7DaysOff() {
@@ -177,6 +198,7 @@ final class HLCheck: XCTestCase {
         snap("big-1-day")
         app.buttons["Week"].tap(); sleep(1); snap("big-2-week")
         app.buttons["Month"].tap(); sleep(1); snap("big-3-month")
+        app.buttons["Settings"].tap(); sleep(1); snap("big-4-settings")
     }
 
     /// Several schools (made-up ones, from tools/try-it.mjs on the same Mac): the list, the limit, switching, taking one out.
@@ -201,14 +223,15 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 10), "its menu opens")
         let own = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Beef Taco' OR label BEGINSWITH 'Chicken Alfredo' OR label BEGINSWITH 'Grilled Cheese'")).firstMatch
         XCTAssertTrue(own.waitForExistence(timeout: 20), "its own lunch"); sleep(1); snap("schools-05-river")
-        XCTAssertFalse(text("Break").exists && app.buttons["Show Breakfast @ Break"].exists, "it serves no break")
         // Two more: three is the most.
-        for _ in 0..<4 where !(app.buttons["Choose schools"].exists && app.buttons["Choose schools"].isHittable) { app.swipeUp() }
-        sleep(1); snap("schools-06-yours")
+        app.buttons["Settings"].tap(); sleep(1); snap("schools-06-yours")
+        XCTAssertTrue(app.buttons["Show Breakfast"].exists && !app.buttons["Show Breakfast @ Break"].exists, "it serves no break")
         app.buttons["Choose schools"].tap(); sleep(1); XCTAssertTrue(app.buttons["Close"].exists, "Close")
         button("Hellgate Hawks, Missoula").tap(); button("Pine Ridge Bears, Butte").tap(); sleep(1)
         XCTAssertTrue(app.staticTexts["Uncheck one to pick another."].exists && !button("Cedar Creek").isEnabled, "three is the most"); snap("schools-07-three")
-        app.buttons["Show 3 schools"].tap(); sleep(2); snap("schools-08-bar")
+        app.buttons["Show 3 schools"].tap(); sleep(2); snap("schools-08-three-yours")
+        XCTAssertTrue(button("Your school: Pine Ridge Bears").exists && app.buttons["Settings"].isSelected, "still in Settings, with all three")
+        app.buttons["Day"].tap(); sleep(1); snap("schools-08b-bar")
         XCTAssertTrue(app.buttons["River Bend School"].isSelected && app.buttons["Pine Ridge Bears"].exists, "the bar")
         app.buttons["Pine Ridge Bears"].tap(); sleep(2); snap("schools-09-pine")
         XCTAssertTrue(app.buttons["Pine Ridge Bears"].isSelected && text("Grades 5 to 8").exists, "Pine Ridge's own words")
@@ -225,11 +248,10 @@ final class HLCheck: XCTestCase {
         app.launch()
         XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 40), "the menu opens"); sleep(3)
         XCTAssertTrue(button("Hellgate Hawks. Go").exists && !app.staticTexts["Find your school"].exists, "Hellgate, without a list")
-        for _ in 0..<4 where !(app.buttons["Choose schools"].exists && app.buttons["Choose schools"].isHittable) { app.swipeUp() }
-        app.buttons["Choose schools"].tap(); sleep(1); snap("schools-20-list")
+        app.buttons["Settings"].tap(); sleep(1); app.buttons["Choose schools"].tap(); sleep(1); snap("schools-20-list")
         button("Hellgate Hawks, Missoula").tap(); button("Cedar Creek").tap(); sleep(1)
         app.buttons["Show menu"].tap(); sleep(5); snap("schools-21-cedar")
-        XCTAssertTrue(button("Cedar Creek Elementary. Go").exists, "opens the other one"); expect("Menu not posted", "nothing posted yet")
+        XCTAssertTrue(button("Cedar Creek Elementary. Go").exists, "opens the other one, on its menu"); XCTAssertTrue(app.buttons["Day"].isSelected, "not in Settings"); expect("Menu not posted", "nothing posted yet")
     }
 
     /// Something happens in the pretend menu planner (tools/pretend-planner.mjs, on the same Mac).

@@ -791,6 +791,7 @@ test("every iPhone icon is the website's drawing, character for character", () =
     home: app.match(/var HOME = '([^']*)'/)[1],
     heart: app.match(/var HEART = '([^']*)'/)[1],
     check: app.match(/var CHECK = '([^']*)'/)[1],
+    ...Object.fromEntries(["day", "week", "month", "settings"].map(k => [k, app.match(new RegExp(`\\n    ${k}: '(<[^']*)'`))[1]])),
     search: html.match(/id="find"[^]*?<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">(.*?)<\/svg>/)[1],
     bell: html.match(/id="reminder"[^]*?<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">(.*?)<\/svg>/)[1],
   };

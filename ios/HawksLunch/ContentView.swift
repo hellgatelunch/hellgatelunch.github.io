@@ -1,5 +1,5 @@
-// The one screen, laid out like the website: the date and the logo, Day / Week / Month, then the menu in color
-// tiles. Lunch is the big green one; in the week and the month that same tile holds the chosen day.
+// The app, laid out like the website: the date and the logo, then the menu in color tiles, and a bar at the bottom
+// with Day, Week, Month and Settings. Lunch is the big green one; in the week and the month that same tile holds the chosen day.
 // Nav.swift has the swipes and how things move.
 import SwiftUI
 import UIKit
@@ -41,6 +41,7 @@ struct ContentView: View {
                         .id("top")
                 }
                 .refreshable { await m.pull() }
+                .safeAreaInset(edge: .bottom, spacing: 0) { TabBar(below: g.safeAreaInsets.bottom).modifier(Arrive(p: open, lag: 1)) }
                 .overlay(alignment: .top) {
                     if m.offline {
                         Text("Couldn't check. These are your saved menus.").font(.hl(15, .bold)).foregroundColor(Theme.ink).multilineTextAlignment(.center)
@@ -71,7 +72,7 @@ struct ContentView: View {
         .environmentObject(nav)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .tint(Theme.greenLine)
-        .onPreferenceChange(LogoFrame.self) { seen.logo = $0; if covered { logoFrame = $0 } }
+        .onPreferenceChange(LogoFrame.self) { if $0 == .zero { return }; seen.logo = $0; if covered { logoFrame = $0 } }   // Settings has no logo
         .onReceive(m.$menu.combineLatest(m.$now).receive(on: DispatchQueue.main)) { menu, now in
             guard let menu else { return }
             // A new day (or 2 PM) starts over on the day shown first; a fresh copy of the menu doesn't.
@@ -85,18 +86,24 @@ struct ContentView: View {
 
     private func page(_ width: CGFloat, _ half: CGFloat) -> some View {
         VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                DateTile(width: half).modifier(Arrive(p: open, lag: 0))
-                LogoTile(width: logoWidth(half))
-                    .background(GeometryReader { Color.clear.preference(key: LogoFrame.self, value: $0.frame(in: .global)) })
-                    .opacity(covered ? 0 : 1)
-            }
-            ScreenPicker().modifier(Arrive(p: open, lag: 0.1))
-            if m.mine.count > 1 { SchoolBar(swap: swap).modifier(Arrive(p: open, lag: 0.2)) }
-            if let menu = m.menu {
-                MenuTiles(menu: menu, screen: nav.screen, shown: nav.shown, width: width, open: open, swap: swap)
+            if nav.screen == .settings {
+                SettingsTiles(swap: swap).transition(.tiles)
             } else {
-                Waiting().modifier(Arrive(p: open, lag: 0.3))
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        DateTile(width: half).modifier(Arrive(p: open, lag: 0))
+                        LogoTile(width: logoWidth(half))
+                            .background(GeometryReader { Color.clear.preference(key: LogoFrame.self, value: $0.frame(in: .global)) })
+                            .opacity(covered ? 0 : 1)
+                    }
+                    if m.mine.count > 1 { SchoolBar(swap: swap).modifier(Arrive(p: open, lag: 0.2)) }
+                    if let menu = m.menu {
+                        MenuTiles(menu: menu, screen: nav.screen, shown: nav.shown, width: width, open: open)
+                    } else {
+                        Waiting().modifier(Arrive(p: open, lag: 0.3))
+                    }
+                }
+                .transition(.tiles)
             }
         }
     }
@@ -161,6 +168,7 @@ struct ContentView: View {
             m.opening = !calm
             m.keep(ids)
             m.use(next, startOver: true)
+            nav.openMenu()
             launch = false; open = calm ? 1 : 0; covered = !calm; logoFrame = seen.logo
             m.picking = false; growing = nil
             nav.scrollUp()
@@ -180,7 +188,7 @@ struct ContentView: View {
         #endif
     }
 
-    /// For the simulator pictures only (never in the released app): "-HLScreen week" and "-HLScrollTo reminder".
+    /// For the simulator pictures only (never in the released app): "-HLScreen week" and "-HLScrollTo bottom".
     private func stage(_ proxy: ScrollViewProxy) async {
         #if DEBUG
         let d = UserDefaults.standard
@@ -220,7 +228,7 @@ extension View {
 }
 
 extension AnyTransition {
-    /// Tiles that belong to one of Day, Week, Month: out quickly, in a moment later.
+    /// Tiles that belong to one of Day, Week, Month, Settings: out quickly, in a moment later.
     static var tiles: AnyTransition {
         .asymmetric(insertion: .opacity.combined(with: .offset(y: 18)).animation(.easeOut(duration: 0.34).delay(0.08)),
                     removal: .opacity.animation(.easeOut(duration: 0.14)))
@@ -300,7 +308,7 @@ private func week(of d: Date) -> [Date] { let mon = School.monday(d); return (0.
 private func d3(_ d: Date) -> String { String(School.dow[School.weekday(d)].prefix(3)) }
 private func date(_ d: Date) -> String { "\(School.mon[School.month(d) - 1]) \(School.dayOfMonth(d))" }
 
-// MARK: - The date, the logo, and Day / Week / Month
+// MARK: - The date, the logo, and the bar at the bottom
 
 struct DateTile: View {
     @EnvironmentObject var m: AppModel
@@ -310,14 +318,14 @@ struct DateTile: View {
 
     private func titles(_ d: Date) -> (String, String) {
         let month = School.monLong[School.month(d) - 1]
-        switch nav.screen {
+        switch nav.menuScreen {
         case .month:
             return (month, School.key(d).prefix(4).description)
         case .week:
             let a = week(of: d), n = Int((Double(School.days(from: School.monday(m.now.day), to: a[0])) / 7).rounded())
             let title = n == 0 ? "This week" : n == 1 ? "Next week" : n == -1 ? "Last week" : School.monLong[School.month(a[0]) - 1]
             return (title, date(a[0]) + " to " + (School.month(a[0]) == School.month(a[4]) ? "\(School.dayOfMonth(a[4]))" : date(a[4])))
-        case .day:
+        default:
             // Past the last menu there's no one day to name.
             if d == nav.last, let menu = m.menu, menu.serving(.lunch, d) == nil, menu.serving(.breakfast, d) == nil {
                 return (month, School.key(d).prefix(4).description)
@@ -366,7 +374,7 @@ struct DateTile: View {
 
     private func arrow(_ n: Int) -> some View {
         let stop = nav.step(nav.shown, n) == nav.shown
-        let label = (n < 0 ? "Previous " : "Next ") + nav.screen.rawValue
+        let label = (n < 0 ? "Previous " : "Next ") + nav.menuScreen.rawValue
         return Button { if nav.tapOK { nav.arrows(true); nav.advance(n) } } label: {
             GlyphView(n < 0 ? .back : .forward, size: 28, weight: 2.6)
                 .foregroundColor(Theme.ink)
@@ -412,31 +420,78 @@ struct LogoTile: View {
     }
 }
 
-struct ScreenPicker: View {
+/// The bar at the bottom: Day, Week, Month, Settings. The chosen one's background glides along.
+struct TabBar: View {
     @EnvironmentObject var nav: Nav
+    let below: CGFloat       // the phone's own space under the page (none with a home button)
+
     var body: some View {
         let all = Nav.Screen.allCases, n = CGFloat(all.firstIndex(of: nav.screen) ?? 0)
         HStack(spacing: 0) {
             ForEach(all, id: \.self) { s in
                 let on = s == nav.screen
                 Button { if nav.tapOK { nav.show(s) } } label: {
-                    Text(s.rawValue.capitalized).font(.hl(15.5, .bold))
-                        .foregroundColor(on ? .white : Theme.muted)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Rectangle())
+                    VStack(spacing: 2) {
+                        GlyphView(icon(s), size: 25).foregroundColor(on ? Theme.greenLine : Theme.muted)
+                        Text(s.rawValue.capitalized).font(.hl(11, .bold)).foregroundColor(on ? Theme.ink : Theme.muted).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
         .background(GeometryReader { g in
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Theme.chosen)
-                .frame(width: g.size.width / 3)
-                .offset(x: n * g.size.width / 3)
+            Capsule().fill(Theme.on)
+                .frame(width: g.size.width / CGFloat(all.count))
+                .offset(x: n * g.size.width / CGFloat(all.count))
         })
         .padding(4)
-        .frame(height: 46 * Font.more)
-        .background(Theme.track, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(maxWidth: 368)
+        .frame(height: 62 * Font.more)
+        .background {
+            Capsule().fill(Theme.bar).shadow(color: .black.opacity(0.14), radius: 13, y: 6)
+                .overlay(Capsule().strokeBorder(Theme.ink.opacity(0.1), lineWidth: 0.5))
+        }
+        .accessibilityElement(children: .contain)
+        .padding(.horizontal, 21)
+        .padding(.top, 22)
+        .padding(.bottom, below > 13 ? -13 : 12)
+        .frame(maxWidth: .infinity)
+        // The page fades out behind it.
+        .background {
+            LinearGradient(colors: [Theme.bg.opacity(0), Theme.bg], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.7))
+                .ignoresSafeArea(edges: .bottom).allowsHitTesting(false)
+        }
+    }
+
+    private func icon(_ s: Nav.Screen) -> Glyph {
+        switch s {
+        case .day: return .day
+        case .week: return .week
+        case .month: return .month
+        case .settings: return .settings
+        }
+    }
+}
+
+/// The Settings screen: this family's schools, and how the app works for them.
+struct SettingsTiles: View {
+    let swap: (SchoolInfo) -> Void
+    var body: some View {
+        VStack(spacing: 10) {
+            Text("Settings").font(.hl(36, .black)).tracking(-1.2).foregroundColor(Theme.ink)
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 2).padding(.top, 8)
+            SchoolsTile(swap: swap)
+            MealsTile()
+            ReminderTile()
+            CalendarTile()
+            Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
+                .font(.hl(13)).foregroundColor(Theme.muted).padding(.vertical, 6).id("bottom")
+        }
     }
 }
 
@@ -469,7 +524,6 @@ struct MenuTiles: View {
     let shown: Date
     let width: CGFloat
     let open: CGFloat
-    let swap: (SchoolInfo) -> Void
 
     /// Breakfast and break, as far as they're turned on and served.
     private func smalls(_ d: Date) -> [MealID] {
@@ -501,12 +555,6 @@ struct MenuTiles: View {
                 VStack(spacing: 10) {
                     if !m.hintDone && m.likes.isEmpty { HintTile() }
                     GlanceTile(menu: menu, width: width)
-                    MealsTile()
-                    ReminderTile().id("reminder")
-                    SchoolsTile(swap: swap).id("schools")
-                    CalendarTile()
-                    Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
-                        .font(.hl(13)).foregroundColor(Theme.muted).padding(.vertical, 6).id("bottom")
                 }
                 .modifier(Arrive(p: open, lag: 1)).transition(.tiles)
             }
@@ -626,10 +674,10 @@ struct Hub: View {
     var body: some View {
         let d = nav.shown, green = menu.isSchoolDay(d), shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         ZStack(alignment: .topLeading) {
-            switch nav.screen {
-            case .day: lunch(d, green).transition(.opacity)
+            switch nav.menuScreen {
             case .week: RowWords(menu: menu, at: at, width: width, green: green).transition(.opacity)
             case .month: peek(d, green).transition(.opacity)
+            default: lunch(d, green).transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)

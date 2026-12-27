@@ -30,8 +30,9 @@ enum Theme {
     static let ink = Color.adaptive(0x161A15, 0xEEF0EC)
     static let muted = Color.adaptive(0x5F655B, 0x9DA399)
     static let soft = Color.adaptive(0xE7EAE4, 0x242823)       // the days in Week At A Glance and the month
-    static let track = Color.adaptive(0xDDE1DA, 0x1A1D19)      // behind Day, Week, Month
-    static let chosen = Color.adaptive(0x161A15, 0x454C42)     // behind the chosen one
+    static let bar = Color.adaptive(0xFFFFFF, 0x22261F)        // the bar at the bottom, and its chosen button
+    static let on = Color.adaptive(0xE7EAE4, 0x343A32)
+    static let chosen = Color.adaptive(0x161A15, 0x454C42)     // behind a chosen meal in Meals to show
     static var greenLine: Color { .adaptive(school.main, school.light) }     // green on a card: the ring in the month, a switch that is on
     static var chip: Color { .adaptive(school.main, school.main, darkAlpha: 0) }   // behind small caps and houses on a light card
     static var tiny: Color { .adaptive(school.main, 0x242823) }   // behind the small School and Home buttons in the week
@@ -45,6 +46,7 @@ enum Theme {
 /// (test/run-tests.mjs checks they still match), so the web, Android and iPhone apps draw the same pictures.
 enum Glyph {
     case breakfast, brk, lunch, school, home, heart, bell, back, forward, check, search
+    case day, week, month, settings      // the bar at the bottom
 
     static func meal(_ id: MealID) -> Glyph { id == .breakfast ? .breakfast : id == .brk ? .brk : .lunch }
 
@@ -60,6 +62,10 @@ enum Glyph {
         case .back: return #"<path d="M14.5 5.5L8 12l6.5 6.5"/>"#
         case .check: return #"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#
         case .search: return #"<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>"#
+        case .day: return #"<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M11 14.5h2V16h-2z"/>"#
+        case .week: return #"<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M7.8 15.3h8.4"/>"#
+        case .month: return #"<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M8 13.7h.01"/><path d="M12 13.7h.01"/><path d="M16 13.7h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>"#
+        case .settings: return #"<path d="M10.1 5.3L10.4 2.5L13.6 2.5L13.9 5.3L15.5 5.9L17.5 4.2L19.8 6.5L18.1 8.5L18.7 10.1L21.5 10.4L21.5 13.6L18.7 13.9L18.1 15.5L19.8 17.5L17.5 19.8L15.5 18.1L13.9 18.7L13.6 21.5L10.4 21.5L10.1 18.7L8.5 18.1L6.5 19.8L4.2 17.5L5.9 15.5L5.3 13.9L2.5 13.6L2.5 10.4L5.3 10.1L5.9 8.5L4.2 6.5L6.5 4.2L8.5 5.9z"/><circle cx="12" cy="12" r="2.9"/>"#
         case .forward: return #"<path d="M9.5 5.5L16 12l-6.5 6.5"/>"#
         }
     }

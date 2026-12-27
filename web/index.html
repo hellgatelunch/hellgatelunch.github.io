@@ -24,7 +24,7 @@
   <h1 id="title" class="sr">Big Sky Lunch: school breakfast and lunch menus</h1>
   <p id="say" class="sr" aria-live="polite"></p>
   <div id="g" class="g v-day">
-    <section id="install" class="t w2 card install day-only" data-k="in" aria-labelledby="install-title" hidden>
+    <section id="install" class="t w2 card install" data-k="in" aria-labelledby="install-title" hidden>
       <div class="install-row">
         <img class="install-icon" src="icons/apple-touch-icon.png" width="44" height="44" alt="">
         <div class="install-text">
@@ -37,14 +37,20 @@
       <ol id="install-steps" class="install-steps" hidden></ol>
     </section>
 
-    <!-- app.js puts the date, the logo, Day / Week / Month and the menu here -->
+    <!-- app.js puts the date, the logo and the menu here -->
 
-    <section id="meals" class="t w2 card day-only" data-k="ml" aria-labelledby="meals-title">
+    <!-- Settings: the last button in the bar at the bottom -->
+    <section id="yours" class="t w2 card set" data-k="sc" aria-labelledby="mine-title">
+      <h2 id="mine-title">Your schools</h2>
+      <div id="mine" class="mine"></div>
+    </section>
+
+    <section id="meals" class="t w2 card set" data-k="ml" aria-labelledby="meals-title">
       <h2 id="meals-title">Meals to show</h2>
       <div id="toggles" class="chips" role="group" aria-labelledby="meals-title"></div>
     </section>
 
-    <section id="reminder" class="t w2 card rem day-only" data-k="rm" aria-labelledby="reminder-title" hidden>
+    <section id="reminder" class="t w2 card rem set" data-k="rm" aria-labelledby="reminder-title" hidden>
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
       <div>
         <h2 id="reminder-title">Reminder</h2>
@@ -53,12 +59,7 @@
       <button id="reminder-go" class="tog" type="button" role="switch" aria-checked="false" aria-labelledby="reminder-title" aria-describedby="reminder-status"></button>
     </section>
 
-    <section class="t w2 card day-only" data-k="sc" aria-labelledby="mine-title">
-      <h2 id="mine-title">Your schools</h2>
-      <div id="mine" class="mine"></div>
-    </section>
-
-    <section class="t w2 card day-only" data-k="cl" aria-labelledby="cal-title">
+    <section class="t w2 card set" data-k="cl" aria-labelledby="cal-title">
       <h2 id="cal-title">Get it in your calendar</h2>
       <p>Lunch in your phone's calendar, updated on its own.</p>
       <div class="cal-buttons">
@@ -80,12 +81,15 @@
       </div>
     </section>
 
-    <p id="install-again" class="w2 install-again day-only" hidden>
+    <p id="install-again" class="w2 install-again set" hidden>
       <button id="install-again-btn" type="button"><img src="icons/favicon-32.png" width="20" height="20" alt="">Add to your home screen</button>
     </p>
-    <p class="w2 foot day-only" data-k="ft"><a href="privacy/">Privacy</a></p>
+    <p class="w2 foot set" data-k="ft"><a href="privacy/">Privacy</a></p>
   </div>
 </main>
+
+<!-- Day, Week, Month and Settings (app.js) -->
+<nav id="tabs" class="tabs" aria-label="Screens" hidden></nav>
 
 <div id="pull" class="pull" aria-hidden="true" hidden><svg class="ic" viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1"/><path d="M19.4 3.6v4h-4"/></svg><span></span></div>
 

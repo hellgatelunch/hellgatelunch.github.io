@@ -1,4 +1,4 @@
-// What's on screen (day, week or month, and which day) and how it moves: swipes, taps, arrows.
+// What's on screen (day, week, month or settings, and which day) and how it moves: swipes, taps, arrows.
 // The same rules as web/app.js. A change of day slides the words across their tiles; a finger can hold it half way.
 import Combine
 import SwiftUI
@@ -6,13 +6,15 @@ import UIKit
 
 @MainActor
 final class Nav: ObservableObject {
-    enum Screen: String, CaseIterable { case day, week, month }
+    enum Screen: String, CaseIterable { case day, week, month, settings }
 
     // Not @Published: that tells the screen before the new value is there, and when two changes come close
     // together a part that redraws in between keeps the old one. These tell it afterwards. For the same
     // reason, what one tap or swipe changes goes into one withAnimation (or quiet).
     let objectWillChange = ObservableObjectPublisher()
-    private(set) var screen: Screen = .day { didSet { objectWillChange.send() } }
+    private(set) var screen: Screen = .day { didSet { if screen != .settings { menuScreen = screen }; objectWillChange.send() } }
+    /// The last one that shows a menu: its tiles keep their words while they make room for Settings.
+    private(set) var menuScreen: Screen = .day
     private(set) var day = School.now().day { didSet { objectWillChange.send() } }
     private(set) var to: Date? { didSet { objectWillChange.send() } }          // the day sliding in, while something moves
     private(set) var p: CGFloat = 0 { didSet { objectWillChange.send() } }     // 0 = `day` is in place, 1 = `to` is
@@ -57,6 +59,7 @@ final class Nav: ObservableObject {
     /// The next or previous day, week or month, skipping weekends and stopping where the menus run out.
     func step(_ k: Date, _ n: Int, _ unit: Screen? = nil) -> Date {
         let unit = unit ?? screen
+        if unit == .settings { return k }
         if unit == .month {
             var d = School.monthStart(k, n)
             guard School.monthKey(d) >= School.monthKey(first), School.monthKey(d) <= School.monthKey(last) else { return k }
@@ -131,11 +134,14 @@ final class Nav: ObservableObject {
 
     func show(_ s: Screen, _ d: Date? = nil) {
         finish()
-        if s == screen && d == nil { scrollUp(); return go(home) }   // tapping the chosen one again: back to today
+        if s == screen && d == nil { scrollUp(); if s != .settings { go(home) }; return }   // tapping the chosen one again: back to today
         let up = s != screen
         let change = { self.screen = s; if let d { self.day = d }; if up { self.toTop += 1 } }
         if calm { quiet(change) } else { withAnimation(.interpolatingSpring(mass: 1, stiffness: 125, damping: 21), change) }
     }
+
+    /// Another school opens on its menu, also when it was picked in Settings.
+    func openMenu() { finish(); quiet { screen = .day } }
 
     /// The logo: back to today's menu.
     func goHome() { finish(); if screen == .day { scrollUp(); go(home) } else { show(.day, home) } }

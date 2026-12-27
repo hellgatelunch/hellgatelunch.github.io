@@ -60,7 +60,7 @@ jobs:
             shot today light
             shot week light -HLScreen week
             shot month light -HLScreen month
-            shot reminder light -HLScrollTo bottom
+            shot reminder light -HLScreen settings
             shot dark dark
             # The opening, held at a few moments (to look at, not for the stores).
             if [ $size = pro ]; then for at in 0 0.25 0.5 0.75 1; do shot opening-$at light -HLOpenAt $at; done; fi

@@ -187,7 +187,7 @@ window.HawksMotion = (function () {
   function opening(cover, root, seen, start, leave, done) {
     const big = cover.querySelector("img"), tile = root.querySelector('[data-k="lo"]'), R = 26;
     const r = e => { const a = e.getBoundingClientRect(); return { x: a.left, y: a.top, w: a.width, h: a.height }; };
-    const all = [...root.querySelectorAll("[data-k]")].filter(t => t !== tile);
+    const all = [...root.querySelectorAll("[data-k]"), ...document.querySelectorAll(".tabs")].filter(t => t !== tile);
     let timer = 0, over = false, moves = [];
     const left = () => { if (leave) leave(); leave = null; };
     const ground = () => document.documentElement.classList.remove("op"); // the page's own color again, behind the green

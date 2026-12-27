@@ -297,10 +297,19 @@
     return '<div class="t dt' + (arrowsOn ? " show" : "") + '" data-k="dt" data-ars><button type="button" class="ti" data-ars aria-expanded="' + arrowsOn + '"><b>' + t1 + "</b><span>" + t2 + '</span></button><span class="ars">' + arr(-1) + arr(1) + "</span></div>";
   }
   function logoTile() { return '<button type="button" class="t lo" data-k="lo" data-still data-home aria-label="Go to today\'s menu"><img class="logo" src="' + SCH.logo + '" width="774" height="448" alt=""></button>'; }
-  function viewTile() {
-    var all = ["day", "week", "month"];
-    return '<div class="vw w2" role="group" aria-label="View" data-k="vw" data-still>' + thumb("vw", "--n:" + all.indexOf(s.view))
-      + all.map(function (x) { return '<button type="button" data-view="' + x + '" aria-pressed="' + (s.view === x) + '">' + x.charAt(0).toUpperCase() + x.slice(1) + "</button>"; }).join("") + "</div>";
+  // The bar at the bottom. It stays put while the tiles above it change; its highlight glides on its own (style.css).
+  var VIEWS = ["day", "week", "month", "settings"], VIEW_ICONS = {
+    day: '<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M11 14.5h2V16h-2z"/>',
+    week: '<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M7.8 15.3h8.4"/>',
+    month: '<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M8 13.7h.01"/><path d="M12 13.7h.01"/><path d="M16 13.7h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>',
+    settings: '<path d="M10.1 5.3L10.4 2.5L13.6 2.5L13.9 5.3L15.5 5.9L17.5 4.2L19.8 6.5L18.1 8.5L18.7 10.1L21.5 10.4L21.5 13.6L18.7 13.9L18.1 15.5L19.8 17.5L17.5 19.8L15.5 18.1L13.9 18.7L13.6 21.5L10.4 21.5L10.1 18.7L8.5 18.1L6.5 19.8L4.2 17.5L5.9 15.5L5.3 13.9L2.5 13.6L2.5 10.4L5.3 10.1L5.9 8.5L4.2 6.5L6.5 4.2L8.5 5.9z"/><circle cx="12" cy="12" r="2.9"/>'
+  };
+  function bar() {
+    var t = $("tabs");
+    if (!t.firstChild) t.innerHTML = '<div class="tb"><i class="th"></i>' + VIEWS.map(function (x) { return '<button type="button" data-view="' + x + '"><span class="tic">' + svg(VIEW_ICONS[x]) + "</span>" + x.charAt(0).toUpperCase() + x.slice(1) + "</button>"; }).join("") + "</div>";
+    t.hidden = false;
+    t.firstChild.style.setProperty("--n", VIEWS.indexOf(s.view));
+    Array.prototype.forEach.call(t.querySelectorAll("button"), function (e) { if (e.getAttribute("data-view") === s.view) e.setAttribute("aria-current", "page"); else e.removeAttribute("aria-current"); });
   }
 
   // Kids at more than one school: each school's logo and name, side by side. A tap shows that school.
@@ -379,19 +388,20 @@
       + (y.sides.length ? '<p class="s">' + esc(y.sides.join(" · ")) + "</p>" : "") + "</div>" + (lunchReal(x) ? pair(x, "s" + j) : "") + "</section>";
   }
 
-  // Puts the tiles on the page, before the ones that stay (meals to show, reminder, calendar).
+  // Puts the tiles on the page, before the ones that are always there (the settings).
   function put(html) {
     document.documentElement.classList.remove("bare");
     var g = $("g"), t = document.createElement("template");
     Array.prototype.slice.call(g.children).forEach(function (e) { if (e.hasAttribute("data-live")) e.remove(); });
     t.innerHTML = html;
     Array.prototype.forEach.call(t.content.children, function (e) { e.setAttribute("data-live", ""); });
-    g.insertBefore(t.content, $("meals"));
+    g.insertBefore(t.content, $("yours"));
     level();
   }
   function draw() {
     $("g").className = "g v-" + s.view;
-    put(dateTile() + logoTile() + viewTile() + kidsTile() + (s.view === "week" ? weekOf(s.day).map(weekRow).join("") : s.view === "month" ? monthTiles() : meals(s.day) + hint() + glance()));
+    put(s.view === "settings" ? '<h2 class="hd w2" data-k="hd">Settings</h2>' : !s.day ? noMenu() : dateTile() + logoTile() + kidsTile() + (s.view === "week" ? weekOf(s.day).map(weekRow).join("") : s.view === "month" ? monthTiles() : meals(s.day) + hint() + glance()));
+    bar();
   }
   // Breakfast and break start their sides on the same line, whichever name is longer.
   function level() {
@@ -421,7 +431,7 @@
 
   // A button's own name, so the keyboard stays on it when the tiles are redrawn.
   function nameOf(e) {
-    return ["data-meal", "data-food", "data-plan", "data-view", "data-go", "data-day", "data-open", "data-home", "data-chip", "data-ars", "data-school"].filter(function (a) { return e.hasAttribute(a); })
+    return ["data-meal", "data-food", "data-plan", "data-go", "data-day", "data-open", "data-home", "data-chip", "data-ars", "data-school"].filter(function (a) { return e.hasAttribute(a); })
       .map(function (a) { return "[" + a + '="' + (window.CSS && CSS.escape ? CSS.escape(e.getAttribute(a)) : e.getAttribute(a)) + '"]'; }).join("");
   }
   function refocus() { if (!keepFocus) return; var e = document.querySelector("#g button" + keepFocus); keepFocus = null; if (e) e.focus({ preventScroll: true }); }
@@ -481,11 +491,11 @@
     var near = s.view === "month" ? x.slice(0, 7) === s.day.slice(0, 7) : s.view === "week" && weekOf(x)[0] === weekOf(s.day)[0];
     return begin(near ? "acc" : "slide", x > s.day ? 1 : -1, function () { s.day = x; }, top);
   }
-  function tell() { var y = lead(D(s.day)); $("say").textContent = says(s.day) + ". " + y.main; }
+  function tell() { if (s.view === "settings" || !s.day) { $("say").textContent = s.day ? "Settings" : ""; return; } var y = lead(D(s.day)); $("say").textContent = says(s.day) + ". " + y.main; }
   function go(x, top) { if (x === s.day || x < FIRST || x > LAST) return; release(startDay(x, top), true, 0, 150, 24); tell(); }
-  function setView(v, day) { if (s.view === v && !day) return goHome(); release(begin("view", 1, function () { s.view = v; if (day) s.day = day; }, true), true, 0, 125, 21); tell(); }
-  // The logo, or tapping the chosen one of Day, Week, Month again: back to today.
-  function goHome() { if (s.view === "day") go(key(picked.day), true); else if (s.day !== key(picked.day)) go(key(picked.day)); }
+  function setView(v, day) { if (!SCH) return; if (s.view === v && !day) return goHome(); release(begin("view", 1, function () { s.view = v; if (day) s.day = day; }, true), true, 0, 125, 21); tell(); }
+  // The logo, or tapping the chosen one of Day, Week, Month again: back to today, at the top of the page.
+  function goHome() { if (s.view === "settings" || !s.day || s.day === key(picked.day)) return window.scrollTo({ top: 0, behavior: HM.calm.matches ? "auto" : "smooth" }); go(key(picked.day), true); }
 
   // The date tile's arrows: a tap shows them, and they leave on their own once nobody has used them for a while.
   var tip = 0;
@@ -507,7 +517,7 @@
   var touch = null, swiped = 0;
   function onGlance(y) { var g = document.querySelector(".gw"), r = g && g.getBoundingClientRect(); return !!r && r.height > 0 && y >= r.top && y <= r.bottom; }
   $("app").addEventListener("pointerdown", function (e) {
-    if (!M || !s.day || e.button || touch || e.isPrimary === false || (e.target.closest && e.target.closest(".install-steps, .cal-help"))) return;
+    if (!M || !s.day || s.view === "settings" || e.button || touch || e.isPrimary === false || (e.target.closest && e.target.closest(".install-steps, .cal-help"))) return;
     touch = { x: e.clientX, y: e.clientY, lx: e.clientX, t: e.timeStamp, v: 0, w: $("app").clientWidth, id: e.pointerId, unit: s.view === "day" && onGlance(e.clientY) ? "week" : s.view };
   });
   document.addEventListener("pointermove", function (e) {
@@ -570,15 +580,15 @@
       release(begin("tick", 1, function () { setPlan(p[0], p[1]); }), true, 0, 260, 26);
       return bounce('.gl[data-day="' + p[0] + '"] .ic');
     }
-    if (a("view")) return setView(a("view"));
     if (b.hasAttribute("data-home")) return s.view === "day" ? goHome() : setView("day", key(picked.day));
     if (a("day")) return go(a("day"));
     if (a("open")) return setView("day", a("open"));
     if (a("go")) { arrows(true); return go(step(s.day, +a("go"))); }
     if (b.hasAttribute("data-ars")) return arrows(!arrowsOn);
   });
+  $("tabs").addEventListener("click", function (e) { var b = e.target.closest("[data-view]"); if (b) setView(b.getAttribute("data-view")); });
   document.addEventListener("keydown", function (e) {
-    if (!s.day || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    if (!s.day || s.view === "settings" || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     go(step(s.day, e.key === "ArrowLeft" ? -1 : 1));
   });
 
@@ -683,15 +693,16 @@
     store("hl-look", JSON.stringify({ id: SCH.id, logo: SCH.logo, colors: SCH.colors }));
   }
   // No connection and no saved copy.
-  function trouble(x) {
-    finish(); become(x); M = null; s.day = "";
-    put('<div class="t dt" data-k="dt"><div class="ti"><b>' + APP + "</b><span>" + esc(x.name) + "</span></div></div>" + logoTile() + kidsTile()
-      + '<div class="t of w2" data-k="l"><p class="off">Couldn\'t load the menu</p><p class="s">Check your connection and try again.</p><button class="btn" type="button" data-retry>Try again</button></div>');
+  function trouble(x) { finish(); become(x); M = null; s.day = ""; s.view = "day"; draw(); }
+  function noMenu() {
+    var x = SCH;
+    return '<div class="t dt" data-k="dt"><div class="ti"><b>' + APP + "</b><span>" + esc(x.name) + "</span></div></div>" + logoTile() + kidsTile()
+      + '<div class="t of w2" data-k="l"><p class="off">Couldn\'t load the menu</p><p class="s">Check your connection and try again.</p><button class="btn" type="button" data-retry>Try again</button></div>';
   }
 
   // ---------- choosing schools ----------
   var want = [];
-  // The card near the end of the page: this family's schools, and the way to choose others.
+  // The first card in Settings: this family's schools, and the way to choose others.
   function mySchools() {
     $("mine").innerHTML = mine.map(function (id) {
       var x = byId(id), on = x === SCH;
@@ -738,14 +749,14 @@
     $("q").value = "";
     drawPicker();
     $("pick").hidden = false; $("pick").scrollTop = 0;
-    $("app").inert = true;
+    $("app").inert = $("tabs").inert = true;
     document.documentElement.classList.add("picking");
     if (SCH && !(history.state && history.state.pick)) { history.pushState({ pick: 1 }, ""); $("pick-close").focus({ preventScroll: true }); } // the phone's back button closes it
   }
   function closePicker() {
     if ($("pick").hidden) return;
     $("pick").hidden = true;
-    $("app").inert = false;
+    $("app").inert = $("tabs").inert = false;
     document.documentElement.classList.remove("picking");
     if (history.state && history.state.pick) history.back();
   }
@@ -758,7 +769,7 @@
     if (!here) { grow(byId(mine[0])); return; }
     closePicker();
     if (mine.join() === before) return;
-    mySchools(); draw(); window.scrollTo(0, 0); others(); remindSchools();
+    mySchools(); s.view = "day"; draw(); window.scrollTo(0, 0); others(); remindSchools();
   }
   // The school's own tile grows until its color fills the screen; then the app's usual opening takes over.
   function grow(x) {
@@ -1015,7 +1026,7 @@
     release(begin("acc", 1, installCard), true, 0, 170, 24);
   }
 
-  // The card at the top. "×" tucks it away into a small link at the bottom of the page,
+  // The card at the top. "×" tucks it away into a small link at the end of Settings,
   // which brings it back (with the steps open).
   function installCard(openSteps) {
     if (!M || !canInstall()) { $("install").hidden = true; $("install-again").hidden = true; return; }

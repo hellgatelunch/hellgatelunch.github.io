@@ -119,7 +119,7 @@ jobs:
             shot 1-day-$look $look $ON -hl-plan "$PLAN"
             shot 2-week-$look $look $ON -hl-plan "$PLAN" -HLScreen week
             shot 3-month-$look $look $ON -hl-plan "$PLAN" -HLScreen month
-            shot 4-bottom-$look $look $ON -hl-plan "$PLAN" -HLScrollTo bottom
+            shot 4-settings-$look $look $ON -hl-plan "$PLAN" -HLScreen settings
           done
           xcrun simctl ui "$UDID" appearance light
           ls -la "$OUT"
@@ -143,7 +143,7 @@ jobs:
             race) ONLY="test9RaceA test9RaceB";;
             race-1*) ONLY="test9RaceA";;
             swipe*) ONLY="test9FirstSwipe test9BusySwipe";;
-            *) ONLY="test0First test5Month test6Below test7DaysOff test8BigText";;
+            *) ONLY="test0First test5Month test6Below test6Scroll test7DaysOff test8BigText";;
           esac
           ARGS=""; for t in $ONLY; do ARGS="$ARGS -only-testing:HLCheck/HLCheck/$t"; done
           (cd tools/ios/uitest && xcodegen generate --quiet)
