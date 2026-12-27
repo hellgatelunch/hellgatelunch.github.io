@@ -131,8 +131,13 @@ final class HLCheck: XCTestCase {
     func test5Month() {
         open(["-hl-plan", "{\"2026-12-07\"=school;\"2026-12-08\"=home;\"2026-12-09\"=school;}"])
         app.buttons["Month"].tap(); sleep(1); expect("December, 2026", "Month"); snap("month-1")
+        let meal = { (s: String) in self.app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", s)).firstMatch }
+        XCTAssertTrue(meal("Breakfast").exists && meal("Break").exists, "breakfast and break under the month")
+        XCTAssertGreaterThan(meal("Breakfast").frame.minY, text("Today, Wed Dec 9").frame.maxY, "under the lunch")
+        XCTAssertLessThan(meal("Break").frame.maxY, app.buttons["Day"].frame.minY, "on screen without scrolling")
+        meal("Breakfast").tap(); sleep(1); expectDate("Wednesday", "a tap on breakfast opens the day"); app.buttons["Month"].tap(); sleep(1)
         button("Tuesday, Dec 15").tap(); usleep(900_000); XCTAssertTrue(button("Tuesday, Dec 15").isSelected, "a day in the month"); snap("month-2-tapped")
-        button("Friday, Dec 25").tap(); usleep(900_000); snap("month-3-day-off")
+        button("Friday, Dec 25").tap(); usleep(900_000); XCTAssertFalse(meal("Breakfast").exists, "nothing on a day off"); snap("month-3-day-off")
         swipe(0.4, back: true); expect("November, 2026", "a swipe in the month"); snap("month-4-november")
         swipe(0.4); expect("December, 2026", "and back")
         button("Tuesday, Dec 15").tap(); usleep(900_000)

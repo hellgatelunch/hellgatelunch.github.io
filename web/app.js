@@ -262,9 +262,10 @@
   // Why a meal has no food to name.
   function whyNot(l) { return !l ? NOT_POSTED : l.off ? l.off : l.unreadable ? "Couldn't read this menu" : "See the school's menu"; }
   // The one meal to name for a day in the week and the month: lunch, or the next one when lunch is turned off.
+  function shown(d) { return ["lunch", "breakfast", "break"].filter(function (x) { return show[x] && (x !== "break" || mealFor(x, d)); }); }
   function lead(d) {
     if (!schoolDay(d)) return { off: true, main: offText(d), sides: [] };
-    var id = ["lunch", "breakfast", "break"].filter(function (x) { return show[x] && (x !== "break" || mealFor(x, d)); })[0] || "lunch", l = mealFor(id, d);
+    var id = shown(d)[0] || "lunch", l = mealFor(id, d);
     return l && l.items ? { main: l.items[0], sides: l.items.slice(1) } : { main: whyNot(l), sides: [] };
   }
 
@@ -332,9 +333,9 @@
     var src = l && l.unreadable && schoolUrl(l.unreadable.source);
     return '<p class="say">' + esc(whyNot(l)) + (src ? '. <a href="' + esc(src) + '" rel="noopener">Open the school&#39;s menu</a>' : "") + '</p><div class="sds">';
   }
-  function mealTile(m, k, full) {
+  function mealTile(m, k, full, open) {
     var d = D(k), l = mealFor(m.id, d), lunch = m.id === "lunch", ok = real(l);
-    return '<section class="t ' + (lunch ? "lu big w2" : "sm " + m.c + (full ? " w2" : "")) + '" data-k="' + m.c + '"><div class="row">' + lab(m) + (l && l.items ? heart(m.id, l.items[0]) : "") + "</div>"
+    return '<section class="t ' + (lunch ? "lu big w2" : "sm " + m.c + (full ? " w2" : "")) + '" data-k="' + m.c + '"' + (open ? ' data-open="' + k + '"' : "") + '><div class="row">' + lab(m) + (l && l.items ? heart(m.id, l.items[0]) : "") + "</div>"
       + food(m, d, l, !lunch) + (m.id === "break" && SCH.breakNote ? '<p class="s">' + esc(SCH.breakNote) + "</p>" : "") + (lunch && ok && salad(d.getDay()) ? '<p class="sal">' + esc(salad(d.getDay())) + "</p>" : "") + "</div>"
       + (lunch && ok ? pair(k, "seg", true) : "") + "</section>";
   }
@@ -374,13 +375,14 @@
     return '<section class="t mt w2" data-k="mt" data-still="' + mk + '" aria-label="' + MONL[first.getMonth()] + '"><div class="mh" aria-hidden="true">' + ["Mon", "Tue", "Wed", "Thu", "Fri"].map(function (x) { return "<span>" + x + "</span>"; }).join("") + '</div><div class="mb">'
       + rows.map(function (w) { return w.map(function (x) { return x.slice(0, 7) === mk ? cell(x, true) : "<span></span>"; }).join(""); }).join("") + thumb("mo", "--c:" + c + ";--r:" + r) + "</div></section>" + peek(k);
   }
-  // Under the month: the chosen day's menu. Tapping it opens the day.
+  // Under the month: the chosen day's menu, lunch first, then breakfast and break. Tapping it opens the day.
   function peek(k) {
     var d = D(k), y = lead(d);
     if (y.off) return offTile(k, "pv");
-    var others = MEALS.filter(function (m) { return m.id !== "lunch" && show[m.id] && show.lunch; }).map(function (m) { var l = mealFor(m.id, d); return l && l.items ? '<span class="pl">' + icon(m.id) + "<span>" + brk(l.items[0]) + "</span></span>" : ""; }).join("");
+    var rest = shown(d).slice(1).filter(function (x) { return mealFor(x, d); });
     return '<section class="t lu pv w2" data-k="l" data-open="' + k + '"><div class="row"><span class="wh">' + (k === TODAY ? "Today, " : "") + d3(k) + " " + short(k) + '</span></div><p class="n">' + brk(y.main) + "</p>"
-      + (y.sides.length ? '<p class="s">' + esc(y.sides.join(" · ")) + "</p>" : "") + '<div class="pls">' + others + "</div>" + (lunchReal(k) ? pair(k, "seg", true) : "") + "</section>";
+      + (y.sides.length ? '<p class="s">' + esc(y.sides.join(" · ")) + "</p>" : "") + (lunchReal(k) ? pair(k, "seg", true) : "") + "</section>"
+      + MEALS.filter(function (m) { return rest.indexOf(m.id) >= 0; }).map(function (m) { return mealTile(m, k, rest.length === 1, true); }).join("");
   }
   function weekRow(x, j) {
     var y = lead(D(x)), on = x === s.day;

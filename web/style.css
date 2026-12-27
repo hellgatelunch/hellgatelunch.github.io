@@ -191,9 +191,8 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .pv .wh { font-size: 15.5px; font-weight: 700; }
 .pv .n { font-size: 27px; }
 .pv > .s { margin-top: 4px; font-size: 15px; }
-.pls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 9px 0 11px; }
-.pl { display: flex; gap: 7px; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.15; }
-.pl .ic { margin-top: -1px; font-size: 18px; }
+.pv .seg { margin-top: 11px; }
+.sm[data-open] { min-height: 0; cursor: pointer; }
 .of.pv { min-height: 200px; }
 
 /* Week */

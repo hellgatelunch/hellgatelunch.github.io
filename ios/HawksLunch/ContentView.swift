@@ -284,11 +284,14 @@ struct Lead {
 extension AppModel {
     func shows(_ id: MealID) -> Bool { school.meals.contains(id) && (show[id] ?? true) }
 
-    /// Lunch, or the next meal when lunch is turned off; or why there's no school.
+    /// The meals that are turned on and served, the main one first: lunch, or the next one when lunch is turned off.
+    func shown(_ menu: LunchMenu, _ d: Date) -> [MealID] {
+        [MealID.lunch, .breakfast, .brk].filter { shows($0) && ($0 != .brk || menu.serving(.brk, d) != nil) }
+    }
+    /// That main one; or why there's no school.
     func lead(_ menu: LunchMenu, _ d: Date) -> Lead {
         guard menu.isSchoolDay(d) else { return Lead(main: menu.offText(d), sides: [], off: true) }
-        let order: [MealID] = [.lunch, .breakfast, .brk]
-        let id = order.first { shows($0) && ($0 != .brk || menu.serving(.brk, d) != nil) } ?? .lunch
+        let id = shown(menu, d).first ?? .lunch
         let s = menu.serving(id, d)
         if let food = s?.main { return Lead(main: food, sides: s?.sides ?? [], off: false) }
         return Lead(main: LunchMenu.whyNot(s), sides: [], off: false)
@@ -531,11 +534,17 @@ struct MenuTiles: View {
         return [MealID.breakfast, .brk].filter { m.shows($0) && ($0 != .brk || menu.serving(.brk, d) != nil) }
     }
 
+    /// In the month: what else there is on the chosen day, under its lunch.
+    private func others(_ d: Date) -> [MealID] {
+        guard screen == .month, menu.isSchoolDay(d) else { return [] }
+        return m.shown(menu, d).dropFirst().filter { menu.serving($0, d) != nil }
+    }
+
     var body: some View {
-        let d = shown, school = menu.isSchoolDay(d), small = smalls(d)
+        let d = shown, school = menu.isSchoolDay(d), small = smalls(d), rest = others(d)
         let at = max(0, min(4, School.weekday(d) - 1))
         let hub = screen != .day || !school || m.shows(.lunch)
-        let layout = "\(school)\(small.count)\(hub)\(screen == .week ? at : 9)"
+        let layout = "\(school)\(small.count)\(rest.count)\(hub)\(screen == .week ? at : 9)"
         VStack(spacing: 10) {
             if screen == .day && !small.isEmpty {
                 SmallTiles(menu: menu, meals: small, width: width)
@@ -548,6 +557,7 @@ struct MenuTiles: View {
             if hub {
                 Hub(menu: menu, at: at, width: width).modifier(Arrive(p: open, lag: 0.55)).zIndex(1).transition(.tiles)
             }
+            if !rest.isEmpty { SmallTiles(menu: menu, meals: rest, width: width, opens: true).transition(.tiles) }
             if screen == .week {
                 ForEach(Array((at + 1)..<5), id: \.self) { WeekRow(menu: menu, at: $0, width: width).transition(.tiles) }
             }
@@ -601,11 +611,12 @@ struct SmallTiles: View {
     let menu: LunchMenu
     let meals: [MealID]
     let width: CGFloat
+    var opens = false        // in the month: only as tall as they need, and a tap opens the day
 
     var body: some View {
         let w = meals.count == 1 ? width : (width - 10) / 2
         HStack(spacing: 10) {
-            ForEach(meals) { SmallTile(menu: menu, meal: $0, level: meals.count == 2, width: w) }
+            ForEach(meals) { SmallTile(menu: menu, meal: $0, level: meals.count == 2, width: w, opens: opens) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
@@ -618,6 +629,7 @@ struct SmallTile: View {
     let meal: MealID
     let level: Bool
     let width: CGFloat
+    let opens: Bool
 
     /// Breakfast and break start their sides on the same line, whichever name is longer.
     private func nameHeight(_ d: Date) -> CGFloat {
@@ -659,7 +671,8 @@ struct SmallTile: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .tile(gold ? Theme.gold : Theme.card, minHeight: 164 * Font.more)
+        .tile(gold ? Theme.gold : Theme.card, minHeight: opens ? nil : 164 * Font.more)
+        .onTapGesture { if opens && nav.tapOK { nav.show(.day, nav.shown) } }
     }
 }
 
@@ -758,24 +771,10 @@ struct Hub: View {
 
     private func summary(_ pane: Pane) -> some View {
         let d = pane.day, y = m.lead(menu, d)
-        let others = m.shows(.lunch) ? [MealID.breakfast, .brk].filter { m.shows($0) && menu.serving($0, d)?.main != nil } : []
         return VStack(alignment: .leading, spacing: 0) {
             Text((d == m.now.day ? "Today, " : "") + d3(d) + " " + date(d)).font(.hl(15.5, .bold)).line(pane, 0, width: width)
             Name(text: y.main, size: 27, color: .white).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 5).line(pane, 1, width: width)
             if !y.sides.isEmpty { Text(y.sides.joined(separator: "\u{00A0}· ")).font(.hl(15)).padding(.top, 3).line(pane, 2, width: width) }
-            if !others.isEmpty {
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(others) { id in
-                        HStack(alignment: .top, spacing: 7) {
-                            GlyphView(.meal(id), size: 18)
-                            Text(breakable(menu.serving(id, d)?.main ?? "")).font(.hl(14, .bold))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .padding(.top, 9)
-                .line(pane, 3, width: width)
-            }
         }
         .foregroundColor(.white)
         .frame(maxWidth: .infinity, alignment: .leading)
