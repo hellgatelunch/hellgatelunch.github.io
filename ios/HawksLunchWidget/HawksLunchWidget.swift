@@ -61,7 +61,7 @@ struct SchoolChoice: AppEntity {
     let id: String
     let name: String
     let town: String
-    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)", subtitle: "\(town)") }
+    var displayRepresentation: DisplayRepresentation { town.isEmpty ? DisplayRepresentation(title: "\(name)") : DisplayRepresentation(title: "\(name)", subtitle: "\(town)") }
     init(_ s: SchoolInfo) { id = s.id; name = s.name; town = s.town }
     init(gone id: String) { self.id = id; name = id; town = "" }
 }
@@ -119,8 +119,8 @@ struct Entry: TimelineEntry {
             for t in [School.at(d, hour: 0), School.at(d, hour: School.switchHour)] where t > now { times.append(t) }
         }
         let entries = times.sorted().prefix(6).map { Entry(date: $0, school: school, several: list.count > 1, menu: menu) }
-        // Check for a new menu again in a few hours (sooner if this download failed).
-        return (entries, now.addingTimeInterval(menu == nil ? 30 * 60 : 4 * 3600))
+        // Look for a new menu again in two hours (sooner if there's none at all). Opening the app looks at once.
+        return (entries, now.addingTimeInterval(menu == nil ? 30 * 60 : 2 * 3600))
     }
 }
 

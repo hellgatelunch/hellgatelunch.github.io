@@ -82,13 +82,14 @@ public abstract class MenuWidget extends AppWidgetProvider {
         e.apply();
     }
 
-    /** Draws every widget from what's saved, downloads what's stale, and draws again. One at a time: each size asks. */
-    static synchronized void refreshAll(Context c) {
+    /** Draws every widget from what's saved, downloads what's stale (now: everything), and draws again. One at a time: each size asks. */
+    static void refreshAll(Context c) { refreshAll(c, false); }
+    static synchronized void refreshAll(Context c, boolean now) {
         keepOldWidgets(c);
         List<School> schools = cachedSchools(c);
         drawAll(c, schools);
         boolean online = true, news = false, missing = false;
-        if (stale(new File(c.getFilesDir(), SCHOOLS))) {
+        if (now || stale(new File(c.getFilesDir(), SCHOOLS))) {
             List<School> fresh = downloadSchools(c);
             if (fresh != null) { schools = fresh; news = true; } else online = false;
         }
@@ -96,7 +97,7 @@ public abstract class MenuWidget extends AppWidgetProvider {
         for (int[] ids : widgets(c).values()) for (int id : ids) {
             School s = schoolOf(c, id, schools);
             if (s == null || !shown.add(s.id)) continue;
-            if (online && stale(new File(c.getFilesDir(), s.menuFile())) && downloadMenu(c, s)) news = true;
+            if (online && (now || stale(new File(c.getFilesDir(), s.menuFile()))) && downloadMenu(c, s)) news = true;
             if (cached(c, s) == null) missing = true;
         }
         if (news) drawAll(c, schools);
@@ -107,12 +108,12 @@ public abstract class MenuWidget extends AppWidgetProvider {
 
     private static boolean stale(File f) { return !f.exists() || System.currentTimeMillis() - f.lastModified() > FRESH_MS; }
 
-    /** Called when the app opens: it's on screen, so the download is allowed. Covers "Tap to open". */
+    /** Called when the app opens: it's on screen, so the download is allowed, and the widgets get what the app gets. Covers "Tap to open". */
     public static void refreshFromApp(Context context) {
         final Context c = context.getApplicationContext();
         if (AppWidgetManager.getInstance(c) == null) return;
         new Thread(() -> {
-            try { refreshAll(c); } catch (Exception ignored) { }
+            try { refreshAll(c, true); } catch (Exception ignored) { }
         }).start();
     }
 

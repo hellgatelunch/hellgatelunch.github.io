@@ -190,6 +190,50 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(button("Cedar Creek Elementary. Go").exists, "opens the other one"); expect("Menu not posted", "nothing posted yet")
     }
 
+    /// Something happens in the pretend menu planner (tools/pretend-planner.mjs, on the same Mac).
+    private func planner(_ json: String) {
+        var r = URLRequest(url: URL(string: "http://localhost:8793/pretend")!)
+        r.httpMethod = "POST"; r.httpBody = Data(json.utf8)
+        let done = expectation(description: "the pretend planner")
+        URLSession.shared.dataTask(with: r) { _, resp, e in
+            XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 204, "the pretend planner didn't answer: \(String(describing: e))"); done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+    }
+    private func lunch(_ food: String) {
+        let days = [7, 8, 9, 10, 11, 14, 15, 16, 17, 18].map { String(format: "\"2026-12-%02d\":[\"%@\",\"Rice\"]", $0, food) }.joined(separator: ",")
+        planner("{\"publish\":[\"river-bend\",\"lunch\",\"2026-12\",{\(days)}]}")
+    }
+    private func away() { XCUIDevice.shared.press(.home); sleep(7); app.activate() }
+    private func pull() { at(0.5, 0.2).press(forDuration: 0.05, thenDragTo: at(0.5, 0.85), withVelocity: 600, thenHoldForDuration: 0.2) }
+    /// The menu planner: a month published while the app is in the background, pulling down, no connection, a school that leaves.
+    func testSchools3Planner() {
+        lunch("Beef Taco")
+        schools(["-HLFresh", "YES"])
+        XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40)); sleep(2)
+        button("River Bend School").tap(); button("Pine Ridge Bears").tap(); app.buttons["Show 2 schools"].tap()
+        XCTAssertTrue(text("Beef Taco").waitForExistence(timeout: 15), "the published lunch"); sleep(2)
+        lunch("Fresh Ravioli"); away()
+        XCTAssertTrue(text("Fresh Ravioli").waitForExistence(timeout: 12), "a month published while the app was away"); snap("planner-1-back")
+        lunch("Veggie Wrap"); pull()
+        XCTAssertTrue(text("Veggie Wrap").waitForExistence(timeout: 12), "pulled down"); sleep(1); snap("planner-2-pulled")
+        app.buttons["Month"].tap(); sleep(1); swipe(0.4); expect("January, 2027", "next month"); swipe(0.4)
+        expect("February, 2027", "the month after"); expect("Menu not posted", "February has no menus"); snap("planner-3-not-posted")
+        app.buttons["Day"].tap(); sleep(1); button("River Bend School. Go").tap(); sleep(1)
+        // No connection: what the phone saved, also after starting again.
+        planner("{\"site\":false}")
+        schools([]); XCTAssertTrue(text("Veggie Wrap").waitForExistence(timeout: 40), "no connection: the saved menu"); sleep(3)
+        XCTAssertTrue(app.buttons["Pine Ridge Bears"].exists && !app.staticTexts["Find your school"].exists, "no connection isn't gone")
+        pull(); XCTAssertTrue(text("Couldn't check").waitForExistence(timeout: 12), "pulled down without a connection"); snap("planner-4-offline")
+        planner("{\"site\":true}")
+        planner("{\"hide\":\"pine-ridge\"}"); away()
+        XCTAssertTrue(text("Pine Ridge Bears isn't in the app right now").waitForExistence(timeout: 15), "a school that left, kindly"); sleep(1); snap("planner-5-gone")
+        XCTAssertFalse(button("Pine Ridge Bears, Butte").exists, "it's not in the list")
+        app.buttons["Close"].tap(); sleep(1); XCTAssertTrue(text("Veggie Wrap").exists, "the other school stays"); snap("planner-6-other")
+        planner("{\"hide\":\"river-bend\"}"); away()
+        XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 15) && !app.buttons["Close"].exists, "its only school left: the list"); sleep(1); snap("planner-7-none")
+    }
+
     /// Changing screens at any moment of the opening must never leave half of the old one behind.
     private func race(_ delays: [Double]) {
         var stuck: [Double] = []

@@ -90,6 +90,18 @@ The website:
 - To force a refresh: the repository's **Actions** tab → *Refresh menu and publish site* → **Run workflow**. Publishing waits a moment and retries once if GitHub briefly can't find the uploaded site ("artifact not found"). If a run still fails that way, start a new run rather than re-running the failed one.
 - GitHub pauses scheduled Actions after 60 days without activity. Menu updates commit to the repository, so this shouldn't happen during the school year. After summer break, re-enable it from the Actions tab if needed.
 
+### Where the menus come from
+
+Schools and menus come from the school menu planner, a separate website where a school's staff build a month and press Publish.
+
+- `menu/planner.mjs` reads it, on this site's server only. It only reads, with the planner's publishable key (made to be public). A secret key is refused.
+- It makes the files the apps have always read (`/data/schools.json`, `menu.json`, `calendar.ics`), so both apps, the widgets, the reminders and the calendar all follow, and older versions of the apps too.
+- Hellgate: a month published in the planner takes that meal's place for that month. Until then the menu read from the school's own website stays.
+- If the planner can't be reached, the last published menus stay (kept in Netlify Blobs under `planner/`).
+- A published month is in the apps within about two minutes, the next time they look: when opened, when they come back to the front, and when pulled down.
+- The site setting `PLANNER=off` switches all of this off.
+- To try it: `node tools/try-it.mjs` runs the app with a pretend planner, `PLANNER=live node tools/try-it.mjs` with the real one (reading only).
+
 ### Security
 
 Nobody can change the menu from the website: it's static files with no logins, forms or server. Ratings and meal choices live only in each phone's browser. The menu changes only when the school's own PDFs change or someone with write access to this repository pushes.

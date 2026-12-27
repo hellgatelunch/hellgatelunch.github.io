@@ -234,7 +234,7 @@ await test("signing out ends it; a new setup code signs everyone out and keeps t
 
 console.log("Both sites together, on this computer");
 const PORTS = { APP_PORT: "18791", ADMIN_PORT: "18792" }, APP = "http://localhost:" + PORTS.APP_PORT, ADMIN = "http://localhost:" + PORTS.ADMIN_PORT;
-const run = spawn(process.execPath, [path.join(ROOT, "tools/try-it.mjs")], { env: { ...process.env, ...PORTS, SETUP_CODE: SETUP }, stdio: ["ignore", "pipe", "pipe"] });
+const run = spawn(process.execPath, [path.join(ROOT, "tools/try-it.mjs")], { env: { ...process.env, ...PORTS, PLANNER: "off", SETUP_CODE: SETUP }, stdio: ["ignore", "pipe", "pipe"] });
 let said = ""; run.stdout.on("data", d => { said += d; }); run.stderr.on("data", d => { said += d; });
 try {
   for (let i = 0; i < 100 && !said.includes("schools: http"); i++) await new Promise(r => setTimeout(r, 100));

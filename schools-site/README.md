@@ -25,7 +25,7 @@ Lost the phone or the password? Change `SETUP_CODE` in Netlify, deploy again, an
 3. **Switch it on** when it has paid. It's in the app at once, and stays until it's switched off.
 
 The **short name** (like `pine-ridge`) ties the school to its menus. It has to be the same in the menu planner, and it can't
-be changed later. Until a menu arrives, the app says "Menu not posted".
+be changed later. Until a menu arrives, the app says "Menu not posted yet".
 
 ## How it works
 

@@ -523,7 +523,7 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     const m = app.match(/var PICTURE = (\/.+\/);/);
     assert.ok(m, "PICTURE not found in app.js");
     assert.equal(m[1], String(schema.PICTURE));
-    assert.match(app, /\.then\(safeParse\)/);
+    assert.match(app, /var m = safeParse\(a\.text\)/); assert.doesNotMatch(app, /JSON\.parse\(a\.text|\.json\(\)/);
   });
 
   // A hand-off folder like the build job uploads, from the repository's current data.

@@ -18,7 +18,7 @@ struct HawksLunchApp: App {
                 .task { await model.refresh() }
         }
         .onChange(of: phase) { p in
-            if p == .active { Task { await model.refreshIfStale() } }
+            if p == .active { Task { await model.comeBack() } }
             if p == .background { Reminders.scheduleBackgroundRefresh() }
         }
         // While the app is closed: fetch the latest menu now and then, so the reminders and widgets keep going.
@@ -43,6 +43,8 @@ enum Keys {
     static let likes = "hl-likes"        // ["lunch|cheeseburger", ...]
     static let plan = "hl-plan"          // {"2026-12-08": "school" | "home"}
     static let meals = "hl-meals"        // {"breakfast": true, "break": true, "lunch": true}
+    static let names = "hl-names"        // {"pine-ridge": "Pine Ridge Bears"}: the picked ones, to say which one is gone
+    static let gone = "hl-gone"          // the ones the family was told about
     static let hint = "hl-likes-hint"
     static let reminder = "hl-reminder-on"
     static func own(_ key: String, _ s: SchoolInfo) -> String { s.isFirst ? key : key + "@" + s.id }
@@ -59,10 +61,27 @@ enum Family {
         }
         // Hellgate's families from before there were several schools, and everyone while there's only one: nothing to pick.
         if mine.isEmpty, saved == nil, usedBefore, let s = list.first(where: \.isFirst) { mine = [s] }
-        if mine.isEmpty, list.count == 1 { mine = list }
+        if mine.isEmpty, (saved ?? []).isEmpty, list.count == 1 { mine = list }
         return mine
     }
-    static func save(_ mine: [SchoolInfo]) { UserDefaults.standard.set(mine.map(\.id), forKey: Keys.schools) }
+    static func save(_ mine: [SchoolInfo]) { UserDefaults.standard.set(mine.map(\.id), forKey: Keys.schools); keepNames(mine) }
+    static func keepNames(_ mine: [SchoolInfo]) {
+        let d = UserDefaults.standard
+        var names = (d.dictionary(forKey: Keys.names) as? [String: String]) ?? [:]
+        for s in mine { names[s.id] = s.name }
+        d.set(names, forKey: Keys.names)
+    }
+    /// The schools this family picked that aren't in the app any more, in a sentence. Said once while there are others to
+    /// show; always when it was the only one. Only from a list the server really sent: no connection is not "gone".
+    static func goneNote(_ list: [SchoolInfo], always: Bool) -> String? {
+        let d = UserDefaults.standard, told = d.stringArray(forKey: Keys.gone) ?? []
+        let gone = (d.stringArray(forKey: Keys.schools) ?? []).filter { id in !list.contains { $0.id == id } }
+        d.set(gone, forKey: Keys.gone)
+        guard !gone.isEmpty, always || !gone.allSatisfy(told.contains) else { return nil }
+        let names = (d.dictionary(forKey: Keys.names) as? [String: String]) ?? [:], who = gone.map { names[$0] ?? "Your school" }
+        let start = who.count > 1 ? who.dropLast().joined(separator: ", ") + " and \(who[who.count - 1]) aren't" : "\(who[0]) isn't"
+        return start + " in the app right now. You can pick another school, or check back later."
+    }
 
     private static var usedBefore: Bool {
         let d = UserDefaults.standard
@@ -75,7 +94,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var schools: [SchoolInfo]       // every school that is on
     @Published private(set) var mine: [SchoolInfo]          // the ones this family picked (none: not decided yet)
     @Published private(set) var school: SchoolInfo { didSet { Theme.school = school } }   // the one on screen
-    @Published var picking = false                          // the school list is open
+    @Published var picking = false { didSet { if !picking { gone = nil } } }   // the school list is open
+    @Published private(set) var gone: String?               // said above it: a school this family picked has left the app
+    @Published private(set) var offline = false             // pulled down, but the server couldn't be reached
     @Published private(set) var menu: LunchMenu?
     @Published private(set) var loadFailed = false
     @Published private(set) var loading = false
@@ -90,6 +111,7 @@ final class AppModel: ObservableObject {
     private let defaults = UserDefaults.standard
     private var menus: [String: LunchMenu] = [:]            // each school's, by id
     private var fetched: [String: Date] = [:]
+    private var asked = Date.distantPast                    // when the app last looked for new menus
     private(set) var ready: Bool                            // it's clear which school to open with, or that there's one to pick
     private(set) var round = 0                              // goes up when a school is opened from the list: start on its first day
     var opening = true                               // the logo is still on its way to its tile
@@ -100,7 +122,7 @@ final class AppModel: ObservableObject {
         // For the simulator checks only (never in the released app): "-HLFresh YES" forgets everything first.
         if d.bool(forKey: "HLFresh") {
             if let id = Bundle.main.bundleIdentifier { d.removePersistentDomain(forName: id) }
-            if let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first {
+            for dir in [FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first, Saved.folder].compactMap({ $0 }) {
                 for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? FileManager.default.removeItem(at: f) }
             }
         }
@@ -140,8 +162,11 @@ final class AppModel: ObservableObject {
         schools = list
         let now = Family.schools(in: list)
         ready = true
-        guard let first = now.first else { mine = []; picking = true; return }
-        if defaults.object(forKey: Keys.schools) == nil { Family.save(now) }
+        let note = Family.goneNote(list, always: now.isEmpty)
+        guard let first = now.first else { mine = []; gone = note; picking = true; return }
+        if defaults.object(forKey: Keys.schools) == nil { Family.save(now) } else { Family.keepNames(now) }
+        defer { if let note { gone = note; picking = true } }
+        if mine.isEmpty { picking = false }      // the school that was gone is back
         if mine != now { mine = now }
         if let same = now.first(where: { $0.id == school.id }) { if same != school { school = same } } else { use(first, startOver: true) }
     }
@@ -170,17 +195,29 @@ final class AppModel: ObservableObject {
 
     private func stale(_ s: SchoolInfo) -> Bool { fetched[s.id].map { Date().timeIntervalSince($0) > 30 * 60 } ?? true }
 
-    func refresh() async {
+    /// Asks for the school list and the menus of all of this family's schools. false: the server couldn't be reached.
+    @discardableResult func refresh() async -> Bool {
+        asked = Date()
+        let started = asked
         now = School.now()
         let listing = Task { try? await SchoolList.fetch() }
         if mine.isEmpty, let list = await listing.value { take(list) }      // the first time: which schools are there?
         ready = true
-        if mine.isEmpty && picking { return }
+        if mine.isEmpty && picking { return true }
         await fetchMenu(school)
         if let list = await listing.value, list != schools { await landed(); take(list) }
-        await fetchOthers()
+        await fetchOthers(all: true)
         WidgetCenter.shared.reloadAllTimelines()
         await remind()
+        return (fetched[school.id] ?? .distantPast) >= started
+    }
+
+    /// Pulled down: the same, and it says so if there was no answer.
+    func pull() async {
+        guard await !refresh() else { return offline = false }
+        offline = true
+        try? await Task.sleep(nanoseconds: 3_000_000_000)
+        offline = false
     }
 
     private func fetchMenu(_ s: SchoolInfo) async {
@@ -204,8 +241,8 @@ final class AppModel: ObservableObject {
     }
 
     /// The family's other schools, so a tap shows them at once and they're there without a connection.
-    private func fetchOthers() async {
-        for s in mine where s.id != school.id && stale(s) {
+    private func fetchOthers(all: Bool = false) async {
+        for s in mine where s.id != school.id && (all || stale(s)) {
             if let m = try? await MenuLoader.fetch(s) { menus[s.id] = m; fetched[s.id] = Date() }
         }
     }
@@ -215,11 +252,11 @@ final class AppModel: ObservableObject {
         await Reminders.update(all, on: reminderOn)
     }
 
-    /// Back in the app: recompute the day, and fetch again if it's been a while.
-    func refreshIfStale() async {
+    /// Back in the app: recompute the day, and look for new menus. (Not right after it was opened: that already looked.)
+    func comeBack() async {
         let n = School.now()
         if School.key(n.day) != School.key(now.day) || n.hour != now.hour { now = n }
-        if !loading && !(picking && mine.isEmpty) && stale(school) { await refresh() }
+        if !loading && Date().timeIntervalSince(asked) > 5 { await refresh() }
     }
 
     // MARK: Favorites and School/Home

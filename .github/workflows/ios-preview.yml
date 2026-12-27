@@ -127,9 +127,11 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
           brew install --quiet xcodegen
+          # A Mac that is still busy starting up drops swipes and taps: wait until it's calm (four minutes at most).
+          for i in $(seq 1 24); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 12 ] && break; sleep 10; done; echo "load: $(sysctl -n vm.loadavg)"
           case "$PART" in
             taps-1) ONLY="test1Day test2Picks test3Glance test4Week";;
-            schools) ONLY="testSchools1Pick testSchools2Hellgate";;
+            schools) ONLY="testSchools1Pick testSchools2Hellgate testSchools3Planner";;
             race) ONLY="test9RaceA test9RaceB";;
             race-1*) ONLY="test9RaceA";;
             *) ONLY="test5Month test6Below test7DaysOff test8BigText";;

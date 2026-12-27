@@ -293,12 +293,23 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .and .mine .pickmore, .and .find, .and .brand button, .and .foot-bar button { border-radius: 99px; }
 /* The school list */
 .picking { overflow: hidden; }
+/* Pulling down to look for new menus. */
+.pulls { overscroll-behavior-y: contain; }
+.pull { position: fixed; z-index: 7; left: 50%; top: env(safe-area-inset-top); display: flex; align-items: center; justify-content: center; max-width: calc(100vw - 28px); min-width: 46px; height: 46px; padding: 0 11px; border-radius: 23px; background: var(--card); color: var(--mut); box-shadow: 0 2px 12px rgba(0, 0, 0, .28); transform: translate(-50%, -64px); font-size: 15px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.pull .ic { width: 24px; height: 24px; }
+.pull.far, .pull.go { color: var(--ink); }
+.pull.glide { transition: transform .22s ease-out; }
+.pull.go .ic { animation: turn .8s linear infinite; }
+.pull span:not(:empty) { padding: 0 7px; color: var(--ink); }
+.pull:has(span:not(:empty)) .ic { display: none; }
+@keyframes turn { to { transform: rotate(360deg); } }
 .pick { position: fixed; inset: 0; z-index: 8; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
 .pk { display: flex; flex-direction: column; gap: 10px; max-width: 480px; min-height: 100%; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
 .brand { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 16px; font-weight: 700; }
 .brand i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 21px; }
 .brand button { margin-left: auto; height: 44px; padding: 0 16px; border-radius: 14px; background: var(--card); font-size: 14px; font-weight: 700; }
 .pick h2 { margin-top: 14px; font-size: 43px; font-weight: 900; letter-spacing: -.04em; line-height: .98; }
+.pnote { margin: 12px 0 4px; padding: 14px 16px; border-radius: 20px; background: var(--card); font-size: 16px; font-weight: 500; }
 .pick .sub { margin-bottom: 10px; color: var(--mut); font-size: 16px; }
 .find { display: flex; align-items: center; gap: 10px; height: 58px; padding: 0 18px; border-radius: 20px; background: var(--card); color: var(--mut); font-size: 22px; }
 .find:focus-within { box-shadow: inset 0 0 0 2px var(--ink); }

@@ -10,8 +10,9 @@ export default async () => {
   const store = getStore({ name: "menu", consistency: "strong" });
   const result = await runRefresh({ store, purge: () => purgeCache({ tags: ["menu-data"] }) });
   console.log(result.message);
-  // The school list normally arrives the moment it changes (schools-changed.mjs). This catches a change that got lost.
-  if (process.env.SCHOOLS_SITE) {
+  // Only when the menu planner is switched off: the add-a-school site's list normally arrives the moment it changes
+  // (schools-changed.mjs). This catches a change that got lost.
+  if (process.env.PLANNER === "off" && process.env.SCHOOLS_SITE) {
     const r = await pullSchools({ store: getStore({ name: "schools", consistency: "strong" }), from: process.env.SCHOOLS_SITE, purge: () => purgeCache({ tags: ["schools"] }) });
     console.log(r.message);
   }

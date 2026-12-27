@@ -1,4 +1,5 @@
-// The schools in the app, read from https://hawkslunch.netlify.app/data/schools.json (made by the add-a-school site):
+// The schools in the app, read from https://hawkslunch.netlify.app/data/schools.json (which that site makes from the
+// school menu planner, see menu/planner.mjs):
 // each one's name, colors, meals and menu. A straight port of ios/Shared/Schools.swift.
 package app.netlify.hawkslunch.twa.widget;
 
@@ -58,12 +59,12 @@ public final class School {
             JSONArray meals = o == null ? null : o.optJSONArray("meals");
             if (colors == null || meals == null) continue;
             String id = o.optString("id"), main = colors.optString("main"), high = colors.optString("high");
-            String name = Menu.text(o.opt("name"), 60), town = Menu.text(o.opt("town"), 60);
-            if (!ID.matcher(id).matches() || name == null || town == null || !HEX.matcher(main).matches() || !HEX.matcher(high).matches()) continue;
+            String name = Menu.text(o.opt("name"), 60), town = Menu.text(o.opt("town"), 60);   // a town is nice to have
+            if (!ID.matcher(id).matches() || name == null || !HEX.matcher(main).matches() || !HEX.matcher(high).matches()) continue;
             Set<String> served = new HashSet<>();
             for (int j = 0; j < meals.length(); j++) served.add(meals.optString(j));
             boolean b = served.contains("breakfast"), l = served.contains("lunch");
-            if ((b || l) && seen.add(id)) out.add(new School(id, name, town, color(main), color(high), b, l));
+            if ((b || l) && seen.add(id)) out.add(new School(id, name, town == null ? "" : town, color(main), color(high), b, l));
         }
         return out;
     }

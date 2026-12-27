@@ -1,4 +1,5 @@
-// The schools in the app, read from https://hawkslunch.netlify.app/data/schools.json (made by the add-a-school site).
+// The schools in the app, read from https://hawkslunch.netlify.app/data/schools.json (which that site makes from the
+// school menu planner, see menu/planner.mjs).
 // Every school has its own name, colors, logo and menu; everything else in the app is the same for all of them.
 // Used by both the app and the widget extension.
 import Foundation
@@ -42,15 +43,10 @@ struct SchoolInfo: Identifiable, Equatable {
 
 enum SchoolList {
     private static let url = URL(string: "data/schools.json", relativeTo: School.site)!.absoluteURL
-    private static var cacheFile: URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent("schools.json")
-    }
+    private static let file = "schools.json"
 
     /// The last list downloaded, if any.
-    static func cached() -> [SchoolInfo]? {
-        guard let f = cacheFile, let data = try? Data(contentsOf: f) else { return nil }
-        return try? parse(data)
-    }
+    static func cached() -> [SchoolInfo]? { Saved.read(file).flatMap { try? parse($0) } }
 
     /// Downloads the list (and keeps a copy for offline use).
     static func fetch() async throws -> [SchoolInfo] {
@@ -59,7 +55,7 @@ enum SchoolList {
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200, data.count < 1_000_000 else { throw URLError(.badServerResponse) }
         let list = try parse(data)
-        if let f = cacheFile { try? data.write(to: f, options: .atomic) }
+        Saved.write(data, file)
         return list
     }
 

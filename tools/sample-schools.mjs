@@ -22,16 +22,3 @@ export const SAMPLES = [
     lunch: [["Pancakes and Sausage", "Hash Brown", "Berries"], ["BBQ Pork Sandwich", "Beans", "Peaches"], ["Turkey Gravy", "Mashed Potatoes", "Roll"]] },
   { record: { id: "cedar-creek", name: "Cedar Creek Elementary", full: "", town: "Helena, Montana", main: "#5B2B82", high: "#C6C9CA", meals: ["lunch"], breakNote: "", salad: null }, logo: () => logo([198, 201, 202], "dia"), lunch: null },
 ];
-
-// Every weekday from a week before "from" to two months after it.
-export function sampleMenu({ record, lunch }, from = new Date()) {
-  const days = {}, breakfast = {}, brk = {};
-  for (let i = -7; lunch && i < 60; i++) {
-    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i, 12), k = [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, "0")).join("-");
-    if (d.getDay() === 0 || d.getDay() === 6) continue;
-    days[k] = { items: lunch[d.getDate() % 3] };
-    breakfast[k] = { items: ["Bagel", "Yogurt", "Fruit"] };
-    if (record.meals.includes("break")) brk[k] = { items: ["Trail Mix", "Milk"] };
-  }
-  return { months: {}, days, noLunch: [], typed: {}, breakfast: { months: {}, days: breakfast, noLunch: [] }, ...(Object.keys(brk).length ? { break: { days: brk } } : {}) };
-}

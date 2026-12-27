@@ -313,21 +313,38 @@ struct LunchMenu {
         }
     }
 
-    static let notPosted = "Menu not posted"
+    static let notPosted = "Menu not posted yet"
 }
 
 // MARK: - Loading and caching (each of the app and the widget keeps its own copy)
 
-enum MenuLoader {
-    private static func cacheFile(_ s: SchoolInfo) -> URL? {
-        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?.appendingPathComponent(s.isFirst ? "menu.json" : "menu-\(s.id).json")
+/// The last school list and menus, kept on the phone so they still show without a connection. Not in the Caches folder,
+/// which the phone empties when it runs low on space; and not in backups, as they can always be downloaded again.
+enum Saved {
+    private static let old = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first   // where they were before
+    static let folder: URL? = {
+        guard var dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("menus") else { return nil }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var keep = URLResourceValues()
+        keep.isExcludedFromBackup = true
+        try? dir.setResourceValues(keep)
+        return dir
+    }()
+    static func read(_ name: String) -> Data? {
+        for dir in [folder, old] { if let f = dir?.appendingPathComponent(name), let data = try? Data(contentsOf: f) { return data } }
+        return nil
     }
+    static func write(_ data: Data, _ name: String) {
+        guard let f = folder?.appendingPathComponent(name) else { return }
+        try? data.write(to: f, options: .atomic)
+    }
+}
+
+enum MenuLoader {
+    private static func file(_ s: SchoolInfo) -> String { s.isFirst ? "menu.json" : "menu-\(s.id).json" }
 
     /// A school's last menu downloaded, if any.
-    static func cached(_ s: SchoolInfo) -> LunchMenu? {
-        guard let f = cacheFile(s), let data = try? Data(contentsOf: f) else { return nil }
-        return try? LunchMenu.parse(data)
-    }
+    static func cached(_ s: SchoolInfo) -> LunchMenu? { Saved.read(file(s)).flatMap { try? LunchMenu.parse($0) } }
 
     /// Downloads a school's menu (and keeps a copy for offline use).
     static func fetch(_ s: SchoolInfo) async throws -> LunchMenu {
@@ -337,7 +354,7 @@ enum MenuLoader {
         let (data, resp) = try await URLSession.shared.data(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200, data.count < 5_000_000 else { throw URLError(.badServerResponse) }
         let menu = try LunchMenu.parse(data)
-        if let f = cacheFile(s) { try? data.write(to: f, options: .atomic) }
+        Saved.write(data, file(s))
         return menu
     }
 }

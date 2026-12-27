@@ -1,4 +1,7 @@
-// The app server's own copy of the school list. The add-a-school site is the only place schools are changed; it calls
+// What the apps read about schools: the list, and each school's menu, calendar and logo.
+//
+// Schools and menus come from the menu planner (menu/planner.mjs). With the planner switched off (PLANNER=off), the list is
+// this server's own copy of the one on the add-a-school site: that site calls
 // /api/schools-changed after every change, and this copies the new list and any new logos into a Netlify Blobs store.
 // The apps only ever read this copy, so they go on working when the add-a-school site is down. Nothing secret passes
 // between the two: the list is public anyway, and it's always fetched from the one address set in SCHOOLS_SITE.
@@ -6,7 +9,8 @@
 // Keys in the store:  list.json · logos/<file>
 import { makeIcs } from "./calendar.mjs";
 import { pngProblem, safeParse } from "./schema.mjs";
-import { BUILT_IN, FIRST_LOGO, LOGO_FILE, SCHOOL_ID, listForApps, readList, sameSchools } from "./schools.mjs";
+import { BUILT_IN, FIRST_LOGO, FIRST_SCHOOL, LOGO_FILE, SCHOOL_ID, listForApps, readList, sameSchools } from "./schools.mjs";
+import { plannerList, plannerLogo, plannerMenu } from "./planner.mjs";
 import { SITE } from "./site-store.mjs";
 
 const MAX_LIST = 1024 * 1024, MAX_LOGO = 2 * 1024 * 1024;
@@ -59,10 +63,12 @@ export async function schoolMenuText(menus, id) {
 }
 
 const JSON_TYPE = "application/json; charset=utf-8", MISSING = { status: 404, body: "Not found", type: "text/plain; charset=utf-8" };
-export async function serveSchools({ store, menus, pathname }) {
+const ADDRESS = /^\/data\/schools\/([a-z0-9-]{1,40})\/([a-z0-9-]+\.(?:json|ics|png))$/;
+export async function serveSchools({ store, menus, pathname, planner = null, now, log }) {
+  if (planner) return servePlanner({ store, planner, now, log }, menus, pathname);
   const list = await schoolList(store);
   if (pathname === "/data/schools.json") return { status: 200, body: JSON.stringify(listForApps(list)), type: JSON_TYPE };
-  const m = /^\/data\/schools\/([a-z0-9-]{1,40})\/([a-z0-9-]+\.(?:json|ics|png))$/.exec(pathname);
+  const m = ADDRESS.exec(pathname);
   const school = m && SCHOOL_ID.test(m[1]) && list.schools.find(s => s.id === m[1]);
   if (!school) return MISSING;
   if (m[2] === "menu.json") return { status: 200, body: await schoolMenuText(menus, school.id), type: JSON_TYPE };
@@ -72,4 +78,30 @@ export async function serveSchools({ store, menus, pathname }) {
     if (png) return { status: 200, body: Buffer.from(png), type: "image/png", forever: true };
   }
   return MISSING;
+}
+
+// The same addresses, from the planner.
+async function servePlanner(o, menus, pathname) {
+  if (pathname === "/data/schools.json") return { status: 200, body: JSON.stringify(await plannerList(o)), type: JSON_TYPE };
+  const [, id, file] = ADDRESS.exec(pathname) || [];
+  if (!id || !SCHOOL_ID.test(id)) return MISSING;
+  if (LOGO_FILE.test(file)) {
+    const png = await plannerLogo(o, id, file);
+    return png ? { status: 200, body: png, type: "image/png", forever: true } : MISSING;
+  }
+  if (file !== "menu.json" && file !== "calendar.ics") return MISSING;
+  const { school, menu } = await plannerMenu(o, id, await schoolMenuText(menus, id));
+  if (!school) return MISSING;
+  return file === "menu.json" ? { status: 200, body: JSON.stringify(menu), type: JSON_TYPE } : { status: 200, body: makeIcs(menu, SITE, school), type: "text/calendar; charset=utf-8" };
+}
+
+// Every school that is on, with its menu: for the evening reminder. first: Hellgate's menu.json without the planner.
+export async function allMenus({ store, menus, first, planner = null, now, log }) {
+  const o = { store, planner, now, log }, { schools } = planner ? await plannerList(o) : await schoolList(store);
+  return Promise.all(schools.map(async s => {
+    const text = s.id === FIRST_SCHOOL ? first : await schoolMenuText(menus, s.id);
+    let menu = text ? safeParse(text) : null;
+    if (menu && planner) try { ({ menu } = await plannerMenu(o, s.id, text)); } catch (e) { (log || console.log)(`${s.id} without the published menus: ${e.message}`); }
+    return { id: s.id, name: s.name, menu };
+  }));
 }

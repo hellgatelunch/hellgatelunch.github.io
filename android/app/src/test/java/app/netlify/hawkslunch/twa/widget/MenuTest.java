@@ -95,6 +95,9 @@ public class MenuTest {
         assertFalse(s.breakfast);
         assertEquals("https://hawkslunch.netlify.app/data/schools/river-bend/menu.json", s.menuUrl());
         assertEquals("menu-river-bend.json", s.menuFile());
+        // The menu planner has no towns.
+        for (String t : new String[]{"\"town\":\"\"", "\"town\":null"})
+            assertEquals("", School.parse("{\"v\":1,\"schools\":[" + ok.replace("\"town\":\"Billings, Montana\"", t) + "]}").get(0).town);
     }
 
     @Test public void labels() {

@@ -1,6 +1,6 @@
 // Service worker: lets the app open offline (showing the last menu it saw) and lets
 // Android offer "Install app". Bump VERSION when the app's own files change shape.
-var VERSION = "v44";
+var VERSION = "v45";
 var SHELL = "hellgate-shell-" + VERSION;
 var DATA = "hellgate-data";
 var SHELL_FILES = ["./", "index.html", "style.css", "motion.js", "school.js", "app.js", "manifest.webmanifest",
@@ -24,6 +24,20 @@ function networkFirst(req, cacheName) {
     if (res.ok) { var copy = res.clone(); caches.open(cacheName).then(function (c) { c.put(req, copy); }); }
     return res;
   }).catch(function () { return caches.match(req, { ignoreSearch: true }); });
+}
+// The school list and the menus. Trouble on the server counts as no connection too, and the saved copy is marked, so the page
+// can tell it from a real answer. (404 is a real answer: a school that isn't in the app any more.)
+function menuFirst(req) {
+  var trouble = null;
+  return fetch(req).then(function (res) {
+    if (res.status >= 500) { trouble = res; throw new Error(res.status); }
+    if (res.ok) { var copy = res.clone(); caches.open(DATA).then(function (c) { c.put(req, copy); }); }
+    return res;
+  }).catch(function () {
+    return caches.open(DATA).then(function (c) { return c.match(req, { ignoreSearch: true }); }).then(function (hit) {
+      return hit ? new Response(hit.body, { headers: { "Content-Type": "application/json", "X-Saved-Copy": "1" } }) : trouble || Response.error();
+    });
+  });
 }
 
 // The 7:30 PM reminder (sent by netlify/functions/send-reminders.mjs).
@@ -51,7 +65,7 @@ self.addEventListener("fetch", function (e) {
   var req = e.request, url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== location.origin) return;
   // The school list and each school's menu change; a school's logo never does (a new one gets a new name).
-  if (/\/data\/(schools\.json|menu\.json|schools\/[a-z0-9-]+\/menu\.json)$/.test(url.pathname)) return e.respondWith(networkFirst(req, DATA));
+  if (/\/data\/(schools\.json|menu\.json|schools\/[a-z0-9-]+\/menu\.json)$/.test(url.pathname)) return e.respondWith(menuFirst(req));
   if (/\/data\/schools\/[a-z0-9-]+\/[a-z0-9-]+\.png$/.test(url.pathname)) return e.respondWith(caches.open(DATA).then(function (c) { return c.match(req); }).then(function (hit) { return hit || networkFirst(req, DATA); }));
   // Day pictures: fresh when online too (a re-cut month reuses the same names), saved copy offline.
   if (url.pathname.indexOf("/data/cells") >= 0) return e.respondWith(networkFirst(req, DATA));

@@ -40,7 +40,17 @@ struct ContentView: View {
                         .coordinateSpace(name: "page")
                         .id("top")
                 }
-                .refreshable { await m.refresh() }
+                .refreshable { await m.pull() }
+                .overlay(alignment: .top) {
+                    if m.offline {
+                        Text("Couldn't check. These are your saved menus.").font(.hl(15, .bold)).foregroundColor(Theme.ink).multilineTextAlignment(.center)
+                            .padding(.horizontal, 18).padding(.vertical, 13)
+                            .background(Theme.card, in: Capsule()).shadow(color: .black.opacity(0.28), radius: 6, y: 2)
+                            .padding(.top, 10).padding(.horizontal, 16)
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .animation(calm ? nil : .easeOut(duration: 0.22), value: m.offline)
                 .onChange(of: nav.toTop) { _ in withAnimation(calm ? nil : .easeOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) } }
                 .task { await stage(proxy) }
             }

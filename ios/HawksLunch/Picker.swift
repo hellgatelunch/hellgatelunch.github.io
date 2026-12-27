@@ -103,6 +103,11 @@ struct PickerView: View {
                 .frame(minHeight: 44)
                 Text("Find your school").font(.hl(41, .black)).tracking(-1.6).foregroundColor(Theme.ink)
                     .lineLimit(1).minimumScaleFactor(0.7).padding(.top, 14).accessibilityAddTraits(.isHeader)
+                if let gone = m.gone {
+                    Text(gone).font(.hl(16, .medium)).foregroundColor(Theme.ink).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16).padding(.vertical, 14)
+                        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(.bottom, 4)
+                }
                 if several {
                     Text("Pick up to \(SchoolInfo.most) schools.").font(.hl(16)).foregroundColor(Theme.muted).padding(.top, -4).padding(.bottom, 6)
                     HStack(spacing: 10) {
@@ -153,7 +158,7 @@ struct PickerView: View {
                 .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 5) {
                     Name(text: s.name, size: 23, color: .white)
-                    Text(s.town).font(.hl(14.5)).foregroundColor(.white.opacity(0.86)).multilineTextAlignment(.leading)
+                    if !s.town.isEmpty { Text(s.town).font(.hl(14.5)).foregroundColor(.white.opacity(0.86)).multilineTextAlignment(.leading) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 SchoolLogo(school: s).frame(width: 112)
@@ -169,7 +174,7 @@ struct PickerView: View {
         .buttonStyle(Still())
         .opacity(full && !on ? 0.4 : 1)
         .disabled(full && !on)
-        .accessibilityLabel("\(s.name), \(s.town)")
+        .accessibilityLabel(s.town.isEmpty ? s.name : "\(s.name), \(s.town)")
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 

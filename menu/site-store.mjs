@@ -9,7 +9,9 @@ import { refresh } from "./pipeline.mjs";
 import { checkMenu } from "./check.mjs";
 import { makeIcs } from "./calendar.mjs";
 import { PICTURE, pngProblem, safeParse } from "./schema.mjs";
+import { plannerMenu } from "./planner.mjs";
 import { schoolClock } from "./reminder.mjs";
+import { FIRST_SCHOOL } from "./schools.mjs";
 
 // The school's menus are checked twice a day, at noon and 7 PM Montana time (the 7 PM check comes
 // just before the 7:30 PM reminder). Netlify schedules run on UTC, which doesn't follow daylight
@@ -103,7 +105,9 @@ export function keyFor(pathname) {
   return m && PICTURE.test(m[1]) ? m[1] : null;
 }
 
-export async function serve({ store, pathname, seed }) {
+// published: { planner, store } to put Hellgate's published months in (menu/planner.mjs). If anything about that goes wrong,
+// the menu without them is served.
+export async function serve({ store, pathname, seed, published = null, log = console.log }) {
   const key = keyFor(pathname);
   if (!key) return { status: 404, body: "Not found", type: "text/plain; charset=utf-8" };
   const type = TYPES[key.split(".").pop()];
@@ -111,6 +115,13 @@ export async function serve({ store, pathname, seed }) {
   if (body == null) {
     const s = seed || bundled();
     body = key === "menu.json" ? s.menu : key === "calendar.ics" ? s.ics : key === "status.json" ? JSON.stringify({ lastRun: null, ok: true, changed: false, message: "Waiting for the first scheduled refresh." }) : s.cells.get(key) || null;
+  }
+  if (published && (key === "menu.json" || key === "calendar.ics")) {
+    try {
+      const text = key === "menu.json" ? body : (await getText(store, "menu.json")) || (seed || bundled()).menu;
+      const { menu } = await plannerMenu(published, FIRST_SCHOOL, text);
+      body = key === "menu.json" ? JSON.stringify(menu) : makeIcs(menu, SITE);
+    } catch (e) { log("Couldn't add the published menus: " + e.message); }
   }
   if (body == null) return { status: 404, body: "Not found", type: "text/plain; charset=utf-8" };
   return { status: 200, body, type };

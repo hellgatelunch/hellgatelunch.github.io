@@ -74,13 +74,15 @@ public class PickSchoolActivity extends Activity {
             if (s.id.equals(now)) card.setStroke(dp(3), s.high);
             row.setBackground(card);
             row.addView(words(s.name, 21, Color.WHITE));
-            TextView town = words(s.town, 14, 0xDDFFFFFF);
-            town.setTypeface(Typeface.DEFAULT);
-            row.addView(town);
+            if (!s.town.isEmpty()) {
+                TextView town = words(s.town, 14, 0xDDFFFFFF);
+                town.setTypeface(Typeface.DEFAULT);
+                row.addView(town);
+            }
             row.setClickable(true);
             row.setFocusable(true);
             row.setSelected(s.id.equals(now));
-            row.setContentDescription(s.name + ", " + s.town);
+            row.setContentDescription(s.town.isEmpty() ? s.name : s.name + ", " + s.town);
             row.setOnClickListener(v -> pick(s));
             LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             at.bottomMargin = dp(10);

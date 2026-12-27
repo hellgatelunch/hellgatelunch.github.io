@@ -1,5 +1,5 @@
-// The lunch menu app. It reads the list of schools (data/schools.json, see menu/schools.mjs) and the menu of each
-// school the family picked. Families only ever choose schools here; schools are added on the add-a-school site.
+// The lunch menu app. It reads the list of schools (data/schools.json) and the menu of each school the family picked.
+// This site's server makes both from the school menu planner (menu/planner.mjs). Families only ever choose schools here.
 (function () {
   "use strict";
 
@@ -227,7 +227,7 @@
   }
 
   function mealName(id) { return id === "lunch" ? "Lunch" : id === "breakfast" ? "Breakfast" : "Breakfast @ Break"; }
-  var NOT_POSTED = "Menu not posted";
+  var NOT_POSTED = "Menu not posted yet";
 
   // ---------- the screens: Day, Week and Month ----------
   // Every tile has a name (data-k), so motion.js can move it from one picture to the next.
@@ -249,7 +249,7 @@
   function where(k) { return lunchReal(k) ? planFor(D(k)) || "" : ""; } // "school", "home" or ""
   function says(k) { var w = where(k); return dow(k) + ", " + short(k) + (w ? ", " + (w === "school" ? "School" : "Home") + " lunch" : ""); }
 
-  // A day off in one line: "Winter break", "No meals listed", "Menu not posted".
+  // A day off in one line: "Winter break", "No meals listed", "Menu not posted yet".
   function offText(d) {
     var L = mealFor("lunch", d), B = mealFor("breakfast", d), off = (L && L.off) || (B && B.off);
     if (off && off !== "Nothing listed") return off;
@@ -452,6 +452,7 @@
     l.sp = HM.spring({ from: l.p, to: l.goal, v: v || 0, k: k, c: c, on: function (p) { l.set(p); }, done: function () { if (live === l) finish(); } });
   }
 
+  function bare(d) { return weekend(d) || (!mealFor("lunch", d) && !mealFor("breakfast", d)); }
   // The next or previous day, week or month, skipping weekends and stopping where the menus run out.
   function step(k, dir, unit) {
     unit = unit || s.view;
@@ -467,6 +468,8 @@
     }
     x = add(D(k), dir * (unit === "week" ? 7 : 1));
     while (weekend(x)) x = add(x, dir);
+    // Days without a menu yet count as one stop, so nobody has to swipe through a row of them.
+    if (unit === "day" && bare(D(k))) while (bare(x) && key(x) > FIRST && key(x) < LAST) x = add(x, dir);
     x = key(x);
     if (x < FIRST) x = unit === "week" && weekOf(FIRST)[0] < weekOf(k)[0] ? FIRST : k;
     if (x > LAST) x = unit === "week" && weekOf(LAST)[0] > weekOf(k)[0] ? LAST : k;
@@ -586,12 +589,15 @@
     }), true, 0, 170, 24);
   }
 
-  // How far back and ahead the menus go, always including the day shown first.
+  // How far back and ahead the menus go, always including the day shown first. Ahead, one step more: the start of the next
+  // month, which says its menu isn't posted yet.
   function bounds() {
     var all = Object.keys(M.typed);
     [M.lunch, M.breakfast].forEach(function (m) { all = all.concat(Object.keys(m.days), m.noLunch); });
     if (M.brk && M.brk.days) all = all.concat(Object.keys(M.brk.days));
-    all = all.filter(function (k) { return /^\d{4}-\d\d-\d\d$/.test(k) && !weekend(D(k)); }).concat(key(picked.day)).sort();
+    all = all.filter(function (k) { return /^\d{4}-\d\d-\d\d$/.test(k) && !weekend(D(k)); }).sort();
+    if (all.length) { var e = D(all[all.length - 1]), n = new Date(e.getFullYear(), e.getMonth() + 1, 1, 12); while (weekend(n)) n = add(n, 1); all.push(key(n)); }
+    all = all.concat(key(picked.day)).sort();
     FIRST = all[0]; LAST = all[all.length - 1];
   }
   // stay: another school, but the same day and the same one of Day, Week, Month.
@@ -609,10 +615,17 @@
   }
 
   // ---------- one school's menu ----------
-  var menus = {}, turn = 0;
+  var menus = {}, texts = {}, turn = 0;
+  // One of the site's files. saved: there was no answer, so it's the copy kept on this phone (sw.js).
+  function ask(path) {
+    return fetch(path, { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.text().then(function (text) { return { text: text, saved: r.headers.has("X-Saved-Copy") }; });
+    });
+  }
   function getMenu(path) {
     if (menus[path]) return menus[path];
-    menus[path] = fetch(path, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(safeParse);
+    menus[path] = ask(path).then(function (a) { var m = safeParse(a.text); texts[path] = a.text; return m; });
     menus[path].catch(function () { delete menus[path]; }); // so the next tap tries again
     return menus[path];
   }
@@ -646,7 +659,23 @@
     mySchools(); calendarLinks();
   }
   // The picks are only written when the family picks, so a school that is switched off for a day comes back by itself.
-  function keepMine() { store("hl-schools", JSON.stringify(mine)); }
+  function keepMine() { store("hl-schools", JSON.stringify(mine)); keepNames(); }
+  // Their names too, to be able to say which one is gone.
+  function keepNames() {
+    var names = saved("hl-names", {});
+    mine.forEach(function (id) { names[id] = byId(id).name; });
+    store("hl-names", JSON.stringify(names));
+  }
+  function saved(k, none) { try { var v = JSON.parse(store(k)); return v && Array.isArray(v) === Array.isArray(none) && typeof v === "object" ? v : none; } catch (e) { return none; } }
+  // The schools this family picked that aren't in the app any more, in a sentence. Said once while there are others to
+  // show; always when it was the only one. Only from a list the server really sent: no connection is not "gone".
+  function goneNote(always) {
+    var gone = saved("hl-schools", []).filter(function (id) { return SCHOOL_ID.test(id) && !byId(id); }), told = saved("hl-gone", []), names = saved("hl-names", {});
+    store("hl-gone", JSON.stringify(gone));
+    if (!gone.length || (!always && gone.every(function (id) { return told.indexOf(id) >= 0; }))) return "";
+    var who = gone.map(function (id) { return words(names[id], 60) && names[id] || "Your school"; });
+    return (who.length > 1 ? who.slice(0, -1).join(", ") + " and " + who[who.length - 1] + " aren't" : who[0] + " isn't") + " in the app right now. You can pick another school, or check back later.";
+  }
   function keep() {
     store("hl-school", SCH.id);
     store("hl-look", JSON.stringify({ id: SCH.id, logo: SCH.logo, colors: SCH.colors }));
@@ -685,7 +714,7 @@
     var q = plainWords($("q").value).split(" ").filter(Boolean);
     var hit = LIST.filter(function (x) { var t = " " + plainWords([x.name, x.full, x.town].join(" ")); return q.every(function (w) { return t.indexOf(" " + w) >= 0; }); });
     $("list").innerHTML = hit.map(function (x) {
-      return '<button type="button" class="sch" data-pick="' + x.id + '" style="--c:' + x.colors.main + '"><i class="ck">' + svg(CHECK) + "</i><span><b>" + esc(x.name) + "</b><span>" + esc(x.town) + '</span></span><img src="' + x.logo + '" width="774" height="448" alt=""></button>';
+      return '<button type="button" class="sch" data-pick="' + x.id + '" style="--c:' + x.colors.main + '"><i class="ck">' + svg(CHECK) + "</i><span><b>" + esc(x.name) + "</b>" + (x.town ? "<span>" + esc(x.town) + "</span>" : "") + '</span><img src="' + x.logo + '" width="774" height="448" alt=""></button>';
     }).join("") || '<div class="none"><b>' + (LIST.length ? "No school found" : "No schools yet") + "</b><p>" + (LIST.length ? "Check the spelling, or search by town." : "Please check back soon.") + "</p></div>";
     $("pick-sub").textContent = LIST.length > 1 ? "Pick up to " + MOST + " schools." : "";
     $("find").hidden = LIST.length < 2;
@@ -699,15 +728,17 @@
     Array.prototype.forEach.call(document.querySelectorAll(".sch"), function (e) { var on = want.indexOf(e.getAttribute("data-pick")) >= 0; e.setAttribute("aria-pressed", String(on)); e.disabled = full && !on; });
     $("most").hidden = !full || LIST.length <= MOST;
   }
-  function openPicker() {
+  // note: something to say above the list.
+  function openPicker(note) {
     finish();
     want = mine.slice();
+    $("pick-note").textContent = note || ""; $("pick-note").hidden = !note;
     $("q").value = "";
     drawPicker();
     $("pick").hidden = false; $("pick").scrollTop = 0;
     $("app").inert = true;
     document.documentElement.classList.add("picking");
-    if (SCH) { history.pushState({ pick: 1 }, ""); $("pick-close").focus({ preventScroll: true }); } // the phone's back button closes it
+    if (SCH && !(history.state && history.state.pick)) { history.pushState({ pick: 1 }, ""); $("pick-close").focus({ preventScroll: true }); } // the phone's back button closes it
   }
   function closePicker() {
     if ($("pick").hidden) return;
@@ -766,6 +797,96 @@
     ready();
   });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && SCH) closePicker(); });
+
+  // ---------- looking for new menus ----------
+  // Every time the app comes back to the front, and when the page is pulled down. (Opening it always asks.)
+  function newList(text) { var list = cleanList(safeParse(text)); store("hl-list", text); return list; }
+  // Not while the logo is on its way or a finger is moving the tiles.
+  function settled() {
+    return new Promise(function (r) { (function wait(n) { if (n && (closeOpening || (touch && touch.on))) setTimeout(function () { wait(n - 1); }, 100); else r(); })(60); });
+  }
+  var checking = null, checked = 0;
+  // The answer: true if the server really answered, false if this is still what the phone had saved.
+  function check() {
+    if (checking) return checking;
+    var real = true, late = function () { real = false; return null; };
+    var fresh = function (path) { return ask(path).then(function (a) { return a.saved ? late() : a.text; }).catch(late); };
+    var asks = Promise.all([fresh("data/schools.json")].concat(mine.map(function (id) { return byId(id); }).filter(Boolean).map(function (x) {
+      return fresh(x.menu).then(function (text) {
+        if (text === null || text === texts[x.menu]) return false;
+        try { menus[x.menu] = Promise.resolve(safeParse(text)); texts[x.menu] = text; return x === SCH; } catch (e) { return late(); }
+      });
+    })));
+    return checking = Promise.race([asks, new Promise(function (r) { setTimeout(function () { r(null); }, 12000); })]).then(function (r) {
+      checked = Date.now();
+      if (!r) return false;
+      return settled().then(function () { return take(r[0], r.slice(1).some(Boolean)); }).then(function () { return real; });
+    }).catch(function (e) { if (window.console) console.error(e); return false; }).then(function (ok) { checking = null; return ok; });
+  }
+  // Puts a new list and new menus on screen, on the same day and view. Nothing moves if nothing changed.
+  function take(text, news) {
+    var list = LIST, note = "", was = SCH;
+    if (text !== null) try { list = newList(text); } catch (e) { list = LIST; }
+    if (JSON.stringify(list) !== JSON.stringify(LIST)) {
+      LIST = list; news = true;
+      mine = savedSchools();
+      note = goneNote(!mine.length);
+      if (!mine.length) { SCH = null; M = null; s.day = ""; return start(note); }
+      keepNames();
+    }
+    var open = !$("pick").hidden, x = was && byId(was.id) && mine.indexOf(was.id) >= 0 ? byId(was.id) : byId(mine[0]);
+    if (!x) { if (open) openPicker(); return; }
+    if (!news && M) return;
+    return use(x).then(function (ok) {
+      if (!ok) return;
+      render(!!was && x.id === was.id && !!s.day);
+      others();
+      if (!was) { closePicker(); open = false; } // the school that was gone is back
+      if (note || (open && !want.length)) openPicker(note); else if (open) drawPicker();
+    }, function () { if (!M) trouble(x); });
+  }
+
+  // Pulling down from the top, in the Android app and from a home-screen icon (a browser's own tab reloads by itself).
+  (function () {
+    if (!ANDROID && !navigator.standalone) return;
+    var chip = $("pull"), arrow = chip.querySelector("svg"), words = chip.querySelector("span"), FAR = 72, p = null, busy = false, timer = 0;
+    document.documentElement.classList.add("pulls");
+    var at = function (d, glide) { chip.classList.toggle("glide", !!glide); chip.style.transform = "translate(-50%," + (d - 64) + "px)"; };
+    var away = function () { at(0, true); clearTimeout(timer); timer = setTimeout(function () { chip.hidden = true; busy = false; }, 240); };
+    document.addEventListener("touchstart", function (e) {
+      p = !busy && e.touches.length === 1 && window.scrollY <= 0 && $("pick").hidden && SCH && !closeOpening ? { x: e.touches[0].clientX, y: e.touches[0].clientY, d: 0 } : null;
+    }, { passive: true });
+    document.addEventListener("touchmove", function (e) {
+      if (!p) return;
+      var dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
+      if (!p.on) {
+        if (e.touches.length > 1 || (touch && touch.on) || dy <= 0 || Math.abs(dx) >= dy || !e.cancelable) { if (dx || dy) p = null; return; }
+        p.on = true; touch = null;
+        clearTimeout(timer); words.textContent = ""; chip.classList.remove("go"); chip.hidden = false;
+      }
+      if (e.cancelable) e.preventDefault();
+      p.d = Math.min(100, Math.max(0, dy * 0.5));
+      at(p.d);
+      arrow.style.transform = "rotate(" + p.d * 3 + "deg)";
+      chip.classList.toggle("far", p.d >= FAR);
+    }, { passive: false });
+    var up = function (e) {
+      var q = p;
+      p = null;
+      if (!q || !q.on) return;
+      swiped = e.timeStamp;
+      busy = true;
+      if (q.d < FAR || e.type === "touchcancel") return away();
+      at(80, true); arrow.style.transform = ""; chip.classList.add("go");
+      Promise.all([check(), new Promise(function (r) { setTimeout(r, 500); })]).then(function (r) {
+        words.textContent = $("say").textContent = r[0] ? "Menus are up to date" : "Couldn't check. These are your saved menus.";
+        chip.classList.remove("go");
+        timer = setTimeout(away, r[0] ? 1300 : 2800);
+      });
+    };
+    document.addEventListener("touchend", up);
+    document.addEventListener("touchcancel", up);
+  })();
 
   // The opening, once the menu and the fonts are in: the big logo shrinks into its tile.
   function fontsReady() {
@@ -1065,13 +1186,13 @@
     // Hellgate's families from before there were several schools, and everyone while there's only one: nothing to pick.
     var used = ["hl-likes", "hl-plan", "hl-meals", "hl-reminder", "hl-likes-hint", "hl-install-dismissed"].some(function (k) { return store(k) !== null; });
     if (!a.length && !store("hl-schools") && used && byId(FIRST_SCHOOL)) a = [FIRST_SCHOOL];
-    if (!a.length && LIST.length === 1) a = [LIST[0].id];
+    if (!a.length && !saved("hl-schools", []).length && LIST.length === 1) a = [LIST[0].id];
     return a;
   }
   // A new family: the school list, once the opening's green has faded.
-  function start() {
+  function start(note) {
     var cover = $("intro"), root = document.documentElement;
-    openPicker();
+    openPicker(note);
     root.classList.remove("bare", "op");
     SchoolLook.bars();
     if (!cover) return;
@@ -1082,9 +1203,7 @@
   // The school shown last is the likely one, so its menu is fetched along with the list.
   var last = store("hl-school"), known = true;
   if (!asked) getMenu(!last || last === FIRST_SCHOOL || !SCHOOL_ID.test(last) ? "data/menu.json" : "data/schools/" + last + "/menu.json").catch(function () {});
-  fetch("data/schools.json", { cache: "no-cache" })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
-    .then(function (text) { var list = cleanList(safeParse(text)); store("hl-list", text); return list; })
+  ask("data/schools.json").then(function (a) { return newList(a.text); })
     .catch(function (e) {
       if (window.console) console.error(e);
       try { return cleanList(safeParse(store("hl-list"))); } catch (x) { known = false; return BUILT_IN; } // the last one that worked
@@ -1094,8 +1213,10 @@
       LIST = list;
       mine = savedSchools();
       if (byId(asked)) mine = [asked].concat(mine.filter(function (id) { return id !== asked; })).slice(0, MOST);
-      if (!mine.length) return start();
+      var note = known ? goneNote(!mine.length) : "";
+      if (!mine.length) return start(note);
       if (known && (byId(asked) || !store("hl-schools"))) keepMine(); // not from the built-in list: a new family still gets to pick next time
+      else if (known) keepNames();
       var x = byId(byId(asked) ? asked : mine.indexOf(last) >= 0 ? last : mine[0]);
       return use(x).then(function () {
         render();
@@ -1103,7 +1224,7 @@
         reminderCard();
         others();
         if (store("hl-reminder-late") === "1" || byId(asked)) { store("hl-reminder-late", "0"); remindSchools(); }
-        return fontsReady().then(play);
+        return fontsReady().then(play).then(note ? function () { settled().then(function () { openPicker(note); }); } : null);
       }, function (e) {
         if (window.console) console.error(e);
         trouble(x);
@@ -1111,12 +1232,17 @@
       });
     })
     .then(function () {
-      // Coming back to the app later in the day (or the next day): recompute.
+      // Coming back to the app: the day may be another one, and there may be new menus.
       var stamp = function () { var n = schoolNow(); return key(n.day) + n.hour; }, seen = stamp();
-      document.addEventListener("visibilitychange", function () {
-        if (document.visibilityState !== "visible" || !M) return;
-        if (stamp() !== seen) { seen = stamp(); render(); }
-      });
+      var back = function () {
+        if (document.visibilityState !== "visible") return;
+        if (M && s.day && stamp() !== seen) { seen = stamp(); render(); }
+        if (Date.now() - checked > 5000) check();
+      };
+      checked = Date.now();
+      document.addEventListener("visibilitychange", back);
+      window.addEventListener("pageshow", function (e) { if (e.persisted) back(); });
+      window.addEventListener("online", back);
     })
     .catch(function (e) { if (window.console) console.error(e); });
 })();

@@ -1,5 +1,5 @@
 // What a school is: the one place that says what a school's record may hold. Used by the add-a-school site
-// (schools-site/), by the app's server (menu/school-store.mjs) and by the tests.
+// (schools-site/), by the app's server (menu/school-store.mjs, menu/planner.mjs) and by the tests.
 //
 // A school's record, as the add-a-school site saves it:
 //   { id, on, name, full, town, main, high, light?, line?, meals, breakNote, salad, logo }

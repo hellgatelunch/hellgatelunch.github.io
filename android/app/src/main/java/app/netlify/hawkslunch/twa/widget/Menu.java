@@ -32,7 +32,7 @@ public final class Menu {
 
     static final String[] DOW = {"Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"};
     static final String[] MON = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-    static final String NOT_POSTED = "Menu not posted";
+    static final String NOT_POSTED = "Menu not posted yet";
 
     public static ZonedDateTime now() { return ZonedDateTime.now(TZ); }
     static String key(LocalDate d) { return d.toString(); }                       // 2026-12-08

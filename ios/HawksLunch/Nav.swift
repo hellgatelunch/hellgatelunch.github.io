@@ -38,10 +38,17 @@ final class Nav: ObservableObject {
     // MARK: Which day
 
     /// A new menu, or a new day: remember how far the menus go, and start over on the day shown first.
+    /// Ahead, one step more: the start of the next month, which says its menu isn't posted yet.
     func use(_ menu: LunchMenu, pick: Date, reset: Bool) {
         self.menu = menu
         home = School.weekday(pick) == 6 ? School.add(pick, 2) : School.weekday(pick) == 0 ? School.add(pick, 1) : pick
-        let days = (menu.dates.filter { !School.isWeekend($0) } + [home]).sorted()
+        var days = menu.dates.filter { !School.isWeekend($0) }.sorted()
+        if let end = days.last {
+            var next = School.monthStart(end, 1)
+            while School.isWeekend(next) { next = School.add(next, 1) }
+            days.append(next)
+        }
+        days = (days + [home]).sorted()
         first = days.first ?? home
         last = days.last ?? home
         if reset || day < first || day > last { finish(); quiet { day = home; screen = .day; arrows = false } }
@@ -64,9 +71,16 @@ final class Nav: ObservableObject {
         }
         var x = School.add(k, unit == .week ? 7 * n : n)
         while School.isWeekend(x) { x = School.add(x, n) }
+        // Days without a menu yet count as one stop, so nobody has to swipe through a row of them.
+        if unit == .day, bare(k) { while bare(x) && x > first && x < last { x = School.add(x, n) } }
         if x < first { x = unit == .week && School.monday(first) < School.monday(k) ? first : k }
         if x > last { x = unit == .week && School.monday(last) > School.monday(k) ? last : k }
         return x
+    }
+
+    private func bare(_ d: Date) -> Bool {
+        guard let menu else { return false }
+        return School.isWeekend(d) || (menu.serving(.lunch, d) == nil && menu.serving(.breakfast, d) == nil)
     }
 
     // MARK: Moving
