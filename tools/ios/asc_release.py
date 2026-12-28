@@ -1,7 +1,8 @@
 """Gets a new App Store version ready: makes the version if it isn't there yet, fills in the description and
 "What's New", picks the build, and swaps the screenshots for the ones in store-kit/App Store.
 It does NOT send the version to Apple for review: that is a separate, deliberate step (SUBMIT=yes).
-REPLACE=yes first takes the version back out of review, but only while Apple hasn't started on it.
+REPLACE=yes first takes the version back out of review, but only while Apple hasn't started on it. If a version with
+another number is waiting (1.2 while VERSION is 1.3), that one comes out and becomes VERSION.
 Also sets the app's name and subtitle in the App Store, which Apple only allows together with a new version.
 Environment: VERSION ("1.1"), BUILD_NUMBER (empty = leave the build alone), SUBMIT, REPLACE. Texts come from store-kit/app-store.json."""
 import hashlib, json, os, sys, time, urllib.request
@@ -40,9 +41,11 @@ if NUM:
 versions = asc.get(f"/v1/apps/{app_id}/appStoreVersions?filter[platform]=IOS&limit=20")["data"]
 v = next((x for x in versions if x["attributes"]["versionString"] == VERSION), None)
 if v is None:
-    v = next((x for x in versions if x["attributes"]["appStoreState"] in EDITABLE), None)
-    if v:
-        sys.exit(f"Version {v['attributes']['versionString']} is still open in App Store Connect; finish or rename it first.")
+    v = next((x for x in versions if x["attributes"]["appStoreState"] in (*EDITABLE, "WAITING_FOR_REVIEW")), None)
+    if v and not (REPLACE and build):
+        sys.exit(f"Version {v['attributes']['versionString']} is still open in App Store Connect; finish it first, or use replace=yes with a build.")
+was = v["attributes"]["versionString"] if v else VERSION
+if v is None:
     v = asc.call("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
                  "attributes": {"platform": "IOS", "versionString": VERSION},
                  "relationships": {"app": ref("apps", app_id)}}})["data"]
@@ -60,10 +63,18 @@ if REPLACE and state == "WAITING_FOR_REVIEW":
         if state in EDITABLE and sub == "COMPLETE":
             break
         time.sleep(6)
-    say(f"Took version {VERSION} out of review (now {state}, submission {sub}).")
+    say(f"Took version {was} out of review (now {state}, submission {sub}).")
 if state not in EDITABLE:
-    sys.exit(f"Version {VERSION} is {state}, so it can't be changed.")
+    sys.exit(f"Version {was} is {state}, so it can't be changed.")
 vid = v["id"]
+if was != VERSION:
+    renamed = {"data": {"type": "appStoreVersions", "id": vid, "attributes": {"versionString": VERSION}}}
+    try:
+        asc.call("PATCH", f"/v1/appStoreVersions/{vid}", renamed)
+    except ApiError:     # the old number's build is still on it
+        asc.call("PATCH", f"/v1/appStoreVersions/{vid}/relationships/build", {"data": None})
+        asc.call("PATCH", f"/v1/appStoreVersions/{vid}", renamed)
+    say(f"Version {was} is now version {VERSION}.")
 
 # 2. the words
 kit = json.load(open(os.path.join(ROOT, "store-kit", "app-store.json"), encoding="utf8"))

@@ -1,27 +1,26 @@
-# Tries the iPhone app in the simulator, without a phone: pictures of every screen, the opening step by step,
-# and the taps and swipes in tools/ios/uitest (with a picture of each step).
+# Tries the iPhone app in the simulator, without a phone: pictures of every screen, opening the app, and the taps and swipes
+# in tools/ios/uitest (with a picture of each step). tools/ios/try.sh does the work.
 # Run by hand:  gh workflow run ios-preview.yml   then   gh run download <run id>
+# GitHub has few Macs: ask for more than two at once and the rest wait, and after 15 minutes GitHub drops them ("The job was
+# not acquired by Runner"). So everything runs on two, each doing several parts.
 name: iOS preview screenshots
 on:
   workflow_dispatch:
     inputs:
-      only_splash:
-        description: Only the launch screen (just the page's color)
-        type: boolean
-        default: false
       parts:
-        description: 'Only these parts, like ["race"]'
+        description: 'Only these, one text per Mac, like ["race"] or ["today reminder","race"]'
         default: ''
 permissions: {}
 jobs:
   preview:
-    # Side by side, so it's done sooner.
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","today","reminder","race","schools","schools-2"]') }}
+        parts: ${{ fromJSON(inputs.parts || '["schools schools-2 pictures","taps-1 taps-2 today reminder race"]') }}
+    name: ${{ matrix.parts }}
     runs-on: macos-latest
-    timeout-minutes: 50
+    timeout-minutes: 75
     permissions:
       contents: read
     steps:
@@ -49,134 +48,31 @@ jobs:
           PY
           )
           echo "UDID=$UDID" >> "$GITHUB_ENV"
-      # The checks read from this Mac: it's so busy that a secure connection to the real site can take too long. (The
-      # pictures come from the real site.) For the schools part: made-up schools; for the others: Hellgate's real menus.
-      - name: A copy of the site on this Mac
-        if: matrix.part != 'pictures'
-        env:
-          PART: ${{ matrix.part }}
+          # Both take a while, so they start now, next to the build.
+          nohup xcrun simctl boot "$UDID" > /dev/null 2>&1 &
+          nohup brew install --quiet xcodegen > "$RUNNER_TEMP/brew.log" 2>&1 &
+      - name: Build the app and its checks
         run: |
           npm ci --ignore-scripts --no-audit --no-fund > /dev/null
-          if [ "$PART" = schools ] || [ "$PART" = schools-2 ]; then export SAMPLES=2026-12-09; READY="samples are in"; else
-            export DAY=2026-12-09 PLANNER=empty; READY="app: "
-            curl -sf --retry 5 --retry-all-errors https://bigskylunch.com/data/menu.json -o web/data/menu.json
-          fi
-          LOG=1 nohup node tools/try-it.mjs > "$RUNNER_TEMP/try-it.log" 2>&1 &
-          for i in $(seq 1 60); do grep -q "$READY" "$RUNNER_TEMP/try-it.log" && break; sleep 0.5; done
-          curl -sf http://localhost:8791/data/schools.json | head -c 300
+          curl -sf --retry 5 --retry-all-errors https://bigskylunch.com/data/menu.json -o web/data/menu.json
           # Only in this copy: let the app read from this Mac.
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" -c "Add :NSAppTransportSecurity:NSAllowsLocalNetworking bool true" ios/HawksLunch/Info.plist
-      - name: Build for the simulator
-        run: |
-          xcodebuild -project ios/HawksLunch.xcodeproj -scheme HawksLunch -configuration Debug \
-            -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error:" "$RUNNER_TEMP/build.log" | sort -u; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
-      - name: Take screenshots
-        if: matrix.part == 'pictures'
-        timeout-minutes: 15
-        env:
-          ONLY_SPLASH: ${{ inputs.only_splash }}
-        run: |
-          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "HawksLunch.app" -maxdepth 2 | head -1)
-          BID=com.l33dot.hawkslunch
-          OUT=preview; mkdir -p "$OUT"
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
-          xcrun simctl install "$UDID" "$APP"
-          shot() {  # name, appearance, extra launch args...
-            name=$1; look=$2; shift 2
-            xcrun simctl ui "$UDID" appearance "$look"
-            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
-            xcrun simctl launch "$UDID" "$BID" "$@"
-            sleep 12
-            xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
+          build() {  # log, xcodebuild arguments...
+            log="$RUNNER_TEMP/$1.log"; shift
+            xcodebuild "$@" > "$log" 2>&1 || { grep -E "error:" "$log" | sort -u; tail -30 "$log"; exit 1; }
           }
-          # The launch screen: start the app but hold it before its first screen. It is just the page's color.
-          xcrun simctl ui "$UDID" appearance dark
-          xcrun simctl launch --wait-for-debugger "$UDID" "$BID" > /dev/null 2>&1 &
-          HOLD=$!
-          sleep 15
-          xcrun simctl io "$UDID" screenshot "$OUT/0-splash.png" || true
-          kill "$HOLD" 2>/dev/null || true
-          xcrun simctl terminate "$UDID" "$BID" > /dev/null 2>&1 &
-          sleep 5
-          if [ "$ONLY_SPLASH" = "true" ]; then exit 0; fi
-          ON="-HLNow 2026-12-09-09 -hl-likes-hint YES"
-          PLAN='{"2026-12-07"=school;"2026-12-08"=home;"2026-12-09"=school;"2026-12-10"=school;"2026-12-11"=home;}'
-          film() {  # name, how many pictures, extra launch args...
-            name=$1; n=$2; shift 2; mkdir -p "$OUT/$name"
-            xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
-            xcrun simctl launch "$UDID" "$BID" $ON -hl-plan "$PLAN" "$@"
-            for i in $(seq -w 1 "$n"); do xcrun simctl io "$UDID" screenshot "$OUT/$name/$i.png" 2>/dev/null; echo "$name $i $(python3 -c 'import time; print(round(time.time() % 1000, 2))')"; done
-          }
-          # Opening the app: no splash screen, right on the menu. In dark too.
-          film opening-light 14
-          xcrun simctl ui "$UDID" appearance dark; film opening-dark 14
-          for look in light dark; do
-            shot 1-day-$look $look $ON -hl-plan "$PLAN"
-            shot 2-week-$look $look $ON -hl-plan "$PLAN" -HLScreen week
-            shot 3-month-$look $look $ON -hl-plan "$PLAN" -HLScreen month
-            shot 4-settings-$look $look $ON -hl-plan "$PLAN" -HLScreen settings
-          done
-          xcrun simctl ui "$UDID" appearance light
-          ls -la "$OUT"
-      - name: Taps and swipes
-        if: matrix.part != 'pictures'
-        timeout-minutes: 22
-        env:
-          PART: ${{ matrix.part }}
-        run: |
-          mkdir -p preview
-          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "HawksLunch.app" -maxdepth 2 | head -1)
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
-          xcrun simctl install "$UDID" "$APP"
-          if [ "$PART" = schools-2 ]; then xcrun simctl ui "$UDID" appearance dark; fi   # the other parts are in light
-          brew install --quiet xcodegen
-          # A Mac that is still busy starting up drops swipes and taps: wait until it's calm (four minutes at most).
-          for i in $(seq 1 24); do L=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$L" -lt 12 ] && break; sleep 10; done; echo "load: $(sysctl -n vm.loadavg)"
-          case "$PART" in
-            taps-1) ONLY="test1Day test2Picks test3Glance test4Week test9HomeScreen";;
-            schools) ONLY="testSchools1Pick testSchools2Hellgate testSchools3Planner";;
-            schools-2) ONLY="testSchools4Sort";;
-            today) ONLY="test4Today";;
-            reminder) ONLY="testReminder";;
-            race) ONLY="test9RaceA test9RaceB";;
-            race-1*) ONLY="test9RaceA";;
-            swipe*) ONLY="test9FirstSwipe test9BusySwipe";;
-            *) ONLY="test0First test5Month test6Below test6Scroll test7DaysOff test8BigText";;
-          esac
-          ARGS=""; for t in $ONLY; do ARGS="$ARGS -only-testing:HLCheck/HLCheck/$t"; done
+          build app -project ios/HawksLunch.xcodeproj -scheme HawksLunch -configuration Debug -sdk iphonesimulator \
+            -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build
+          for i in $(seq 1 60); do command -v xcodegen > /dev/null && break; sleep 5; done; command -v xcodegen || { cat "$RUNNER_TEMP/brew.log"; exit 1; }
           (cd tools/ios/uitest && xcodegen generate --quiet)
-          CODE=0
-          xcodebuild test -project tools/ios/uitest/HLCheck.xcodeproj -scheme HLCheck -destination "id=$UDID" $ARGS \
-            -derivedDataPath "$RUNNER_TEMP/uidd" -resultBundlePath "$RUNNER_TEMP/check.xcresult" > "$RUNNER_TEMP/check.log" 2>&1 || CODE=$?
-          grep -E "error:|HLCheck.swift: (race|launch)|Test Case .*(passed|failed)|Executed" "$RUNNER_TEMP/check.log" | sed 's/^.*HLCheck.swift/HLCheck.swift/' | tee preview/check.txt
-          mkdir -p "$RUNNER_TEMP/pics" && xcrun xcresulttool export attachments --path "$RUNNER_TEMP/check.xcresult" --output-path "$RUNNER_TEMP/pics" || true
-          python3 - "$RUNNER_TEMP/pics" <<'PY'
-          import json, os, shutil, sys
-          d = sys.argv[1]; os.makedirs("preview/steps", exist_ok=True)
-          for t in json.load(open(os.path.join(d, "manifest.json"))):
-              for a in t["attachments"]:
-                  n = a["suggestedHumanReadableName"].rsplit("_", 2)[0]
-                  if n.split("-")[0] in ("day", "pick", "glance", "week", "month", "below", "settings", "scroll", "off", "big", "today", "race", "schools", "planner", "home"):
-                      shutil.copy(os.path.join(d, a["exportedFileName"]), f"preview/steps/{n}.png")
-          PY
-          cp "$RUNNER_TEMP/check.log" preview/check.log
-          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLFinger"' > preview/fingers.log 2>/dev/null || true
-          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLLogo"' > preview/logos.log 2>/dev/null || true
-          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLRemind"' > preview/reminders.log 2>/dev/null || true
-          cp "$RUNNER_TEMP/try-it.log" preview/ || true
-          if [ "$CODE" != 0 ]; then
-            xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "HawksLunch" OR eventMessage CONTAINS "com.l33dot.hawkslunch"' 2>/dev/null | tail -20000 > preview/phone.log || true
-            cp ~/Library/Logs/DiagnosticReports/HawksLunch* preview/ 2>/dev/null || true
-            uptime | tee -a preview/check.txt
-          fi
-          exit $CODE
+          build checks -project tools/ios/uitest/HLCheck.xcodeproj -scheme HLCheck -destination "id=$UDID" -derivedDataPath "$RUNNER_TEMP/uidd" build-for-testing
+      - name: Try it
+        env:
+          PARTS: ${{ matrix.parts }}
+        run: mkdir -p preview && bash tools/ios/try.sh "$PARTS"
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: ios-${{ matrix.part }}
+          name: iphone-${{ strategy.job-index }}
           path: preview/
           retention-days: 7
