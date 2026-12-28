@@ -19,7 +19,7 @@ import org.junit.Test;
 
 public class ReminderTest {
     private static String file(String path) throws Exception { return new String(Files.readAllBytes(Paths.get(path)), StandardCharsets.UTF_8); }
-    private static String[] words(JSONArray a) { return new String[]{a.getString(0), a.getString(1)}; }
+    private static String[] words(JSONArray a) throws Exception { return new String[]{a.getString(0), a.getString(1)}; }
 
     /** The same words as the website's reminder, every evening of the menu file (test/run-tests.mjs writes the cases). */
     @Test public void saysWhatTheWebsiteSays() throws Exception {
