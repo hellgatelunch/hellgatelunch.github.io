@@ -696,6 +696,22 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     for (const o of ["https://bigskylunch.com", "https://hawkslunch.netlify.app"]) assert.equal((await ask(o)).status, 415, o); // past the door: it only wants JSON
     for (const o of ["", "http://bigskylunch.com", "https://bigskylunch.com.example", "https://www.bigskylunch.com", "null"]) assert.equal((await ask(o)).status, 403, o);
   });
+  test("on Netlify, every function that needs lib/school-menu.js is packed with it (a missing one only fails once it's live)", () => {
+    const root = path.join(import.meta.dirname, ".."), toml = fs.readFileSync(path.join(root, "netlify.toml"), "utf8").replace(/\r/g, ""), dir = path.join(root, "netlify", "functions");
+    const reach = (file, seen = new Set()) => {
+      if (seen.has(file)) return seen;
+      seen.add(file);
+      for (const m of fs.readFileSync(file, "utf8").matchAll(/(?:\bfrom|^import|\bimport\()\s*["'](\.[^"']+)["']/gm)) reach(path.resolve(path.dirname(file), m[1]), seen);
+      return seen;
+    };
+    let needing = 0;
+    for (const f of fs.readdirSync(dir).filter(f => f.endsWith(".mjs"))) {
+      const block = (toml.split(`[functions.${f.replace(".mjs", "")}]`)[1] || "").split(/\n\[/)[0], needs = reach(path.join(dir, f)).has(path.join(root, "lib", "script-parts.mjs"));
+      if (needs) needing++;
+      assert.ok(!needs || block.includes('"lib/school-menu.js"'), `${f} needs lib/school-menu.js: list it in netlify.toml, or import less`);
+    }
+    assert.ok(needing >= 3, "the check itself still finds the functions that need it");
+  });
 }
 
 {

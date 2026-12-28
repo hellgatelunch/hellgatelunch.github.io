@@ -3,7 +3,7 @@
 import { getStore } from "@netlify/blobs";
 import webpush from "web-push";
 import { handleSignup, WELCOME } from "../../menu/reminder.mjs";
-import { FIRST_SITE, SITE } from "../../menu/site-store.mjs";
+import { FIRST_SITE, SITE } from "../../menu/address.mjs";
 import { VAPID_PUBLIC_KEY } from "../../menu/vapid-public.mjs";
 
 const ORIGINS = [SITE, FIRST_SITE].map(s => new URL(s).origin);

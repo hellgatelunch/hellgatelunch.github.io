@@ -22,9 +22,8 @@ export function isCheckTime(now = new Date()) {
 }
 
 import { ROOT } from "../lib/root.mjs";
-// The app's own address. The first one, https://hawkslunch.netlify.app, is the same site and has to keep working: installed
-// apps, widgets and calendars from before the move read it (don't rename the site in Netlify, and don't redirect it).
-export const SITE = "https://bigskylunch.com/", FIRST_SITE = "https://hawkslunch.netlify.app/";
+import { SITE, FIRST_SITE } from "./address.mjs";
+export { SITE, FIRST_SITE };
 
 const readOr = (p, fallback) => { try { return fs.readFileSync(p); } catch (e) { return fallback; } };
 
