@@ -17,6 +17,8 @@ H="$(openssl x509 -subject_hash_old -noout -in "$T/ca.pem").0"; D=/data/misc/use
 FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --remote-allow-origins=* --ignore-certificate-errors --host-resolver-rules="MAP bigskylunch.com:443 127.0.0.1:8443, MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://bigskylunch.com"'   # this one takes a single address
 # real: nothing is pretended. The signed app, the real website, and Chrome checks for itself that they belong together.
 [ "$VARIANTS" = real ] && FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check'
+# update-real: the same, and the test may talk to Chrome.
+[ "$VARIANTS" = update-real ] && FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --remote-allow-origins=*'
 # desktop: only the website new, on a phone whose Chrome has "Desktop site" on. The app must still be full size.
 [ "$VARIANTS" = desktop ] && FLAGS="$FLAGS --request-desktop-sites"
 "$ADB" shell "echo '$FLAGS' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line"
@@ -37,10 +39,13 @@ fi
 "$ADB" shell dumpsys window | grep -m6 -E 'InsetsSource.*(statusBars|navigationBars|displayCutout)'
 "$ADB" shell settings put system screen_off_timeout 1800000
 "$ADB" shell input keyevent 82
-if [ "$VARIANTS" = update ]; then # from 1.0.41 to the app without Chrome
+if [ "$VARIANTS" = update ] || [ "$VARIANTS" = update-real ]; then # from 1.0.41 to the app without Chrome
+  SRV=""
+  if [ "$VARIANTS" = update ]; then
   node tools/android/opening-server.mjs "$RUNNER_TEMP/old/web" 8443 film/update-page.txt "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & SRV=$!
   sleep 1; "$ADB" reverse tcp:8443 tcp:8443
-  node --experimental-websocket tools/android/update-test.mjs; kill $SRV; rm -f film/update-page.txt
+  fi
+  node --experimental-websocket tools/android/update-test.mjs; [ -n "$SRV" ] && kill $SRV; rm -f film/update-page.txt
   "$ADB" logcat -d | grep -E 'AndroidRuntime|cr_(Notif|Install|Origin|Trusted|TWA|Custom|Digital|Perm)|TWA|TrustedWeb|hawkslunch.twa|START u0' | grep -vE 'AppsFilter|AssetManager|CarrierSvc|Satellite|AiAi|Wifi' | tail -3000 > film/update-logcat.txt
   ls film; exit 0
 fi
