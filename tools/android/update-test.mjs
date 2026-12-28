@@ -46,9 +46,15 @@ const inApp = () => page(() => { const pid = sh(`pidof ${PKG}`).trim(); return p
 // Every message the phone shows or showed, and whose it is.
 const seen = () => { const l = []; for (const r of sh("dumpsys notification --noredact").split("NotificationRecord(").slice(1)) { const p = (r.match(/pkg=([\w.]+)/) || [])[1], t = (r.match(/android\.title=String \(([^\n]*)\)/) || [])[1]; if (t && (p === PKG || p === CHROME) && !l.some(x => x.p === p && x.t === t)) l.push({ p, t }); } return l; };
 const words = l => l.map(x => `${x.p === PKG ? "app" : "Chrome"}: ${x.t}`).join(" | ") || "nothing";
-const pending = () => /twa\.REMIND/.test(sh("dumpsys alarm | sed -n '/Pending alarm/,/Past-due/p'"));
+// When the app's next alarm rings: a time, "none", or "unreadable". Only the list of alarms still to come: the same dump also has the ones that rang.
+function pending() {
+  const all = sh("dumpsys alarm"), from = all.search(/^\s*(\d+ pending alarms:|Pending alarm batches:)/m), rest = from < 0 ? "" : all.slice(from), to = rest.search(/^\s*(Past-due|Pending user blocked|App Alarm history|Alarm Stats|Top Alarms|Allow while idle)/mi), list = to < 0 ? rest : rest.slice(0, to);
+  const at = list.indexOf("twa.REMIND"), more = at < 0 ? "" : list.slice(at, at + 500); appendFileSync("film/update-alarms.txt", `== ${sh("date").trim()}: list at ${from}, ${list.length} letters\n${more}\n\n`);
+  return from < 0 || !/type[= ]|tag=/.test(list) ? "unreadable" : at < 0 ? "none" : (more.match(/origWhen=([\d-]+ [\d:]+)/) || [])[1] || "set";
+}
 async function shows(title, s = 40) { for (let i = 0; i < s; i += 2) { const x = seen().find(x => x.t === title); if (x) return x; await sleep(2000); } return null; }
 
+let late = 0; // pictures of a phone that didn't allow messages
 let sub, real; // the phone's own address at Google for these messages
 async function send(title) {
   const text = JSON.stringify({ title, body: "Sent by the test", tag: "tomorrow-hellgate" });
@@ -70,10 +76,22 @@ async function before() {
   sh(`date @${Math.floor(Date.now() / 1000)}`); adb("shell", `pm uninstall ${PKG} || true`); sh(`pm clear ${CHROME}`); await sleep(1500);
   sh(`pm grant ${CHROME} android.permission.POST_NOTIFICATIONS`); // as on most phones; without it Chrome can't show anything by itself
   install("old"); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`); open();
-  const p = await inChrome(); if (!p) throw new Error("the old app didn't open");
+  let p = await inChrome(); if (!p) throw new Error("the old app didn't open");
   await p.until(`navigator.serviceWorker.ready.then(()=>true)`, 40); await sleep(2000);
-  if (await p.run("Notification.permission") !== "granted") say("     asked for permission, like the reminder's button: " + await p.run("Notification.requestPermission()"));
-  check(await p.until(`Notification.permission==="granted"`, 10), "1.0.41 may show messages", await p.run("Notification.permission"));
+  // Chrome learns from the app that it may, sometimes only when it's opened again. If not then either, ask like the reminder's button does.
+  let may = await p.until(`Notification.permission==="granted"`, 10);
+  for (let i = 0; i < 2 && !may; i++) {
+    shot(`0-not-yet-${++late}`); say(`     not allowed yet (${await p.run("Notification.permission")}, ${await p.run('matchMedia("(display-mode: standalone)").matches')}): opened again`);
+    p.close(); sh(`am force-stop ${PKG}`); sh(`am force-stop ${CHROME}`); await sleep(1500); open(); p = await inChrome(); if (!p) throw new Error("the old app didn't open again");
+    may = await p.until(`Notification.permission==="granted"`, 15);
+  }
+  if (!may) {
+    await p.run("void Notification.requestPermission()"); await sleep(4000); shot(`0-asked-${++late}`); // the answer comes with the tap
+    sh("uiautomator dump /sdcard/ui.xml"); const ui = sh("cat /sdcard/ui.xml"), b = ui.match(/text="(?:Allow|Continue|OK)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/i);
+    say("     asked, like the reminder's button; on the screen: " + ([...ui.matchAll(/text="([^"]+)"/g)].map(m => m[1]).slice(0, 12).join(" / ") || "no words")); if (b) sh(`input tap ${(+b[1] + +b[3]) >> 1} ${(+b[2] + +b[4]) >> 1}`);
+    may = await p.until(`Notification.permission==="granted"`, 15); shot(`0-answered-${++late}`);
+  }
+  check(may, "1.0.41 may show messages", await p.run("Notification.permission")); if (!may) { p.close(); throw new Error("no old reminder to replace on this phone"); }
   real = false;
   for (let i = 0; i < 6 && !real; i++) {
     const s = await p.run(`navigator.serviceWorker.ready.then(r=>r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:"${keys.publicKey}"})).then(s=>JSON.stringify(s),e=>"no: "+e)`);
@@ -102,10 +120,10 @@ await part("nobody touches anything", async () => {
   const want = reminderFor(menu, "2027-01-04"); clock("010419312027.00"); await sleep(1500); say("     the phone's clock: " + sh("date").trim());
   const r = await send("Tomorrow: from Chrome"), x = await shows(want.title, 90); check(x && x.p === PKG, "7:30 PM: the app shows tomorrow's lunch itself", `${r}; ${words(seen())}`);
   await sleep(10000); check(!seen().some(x => x.t === "Tomorrow: from Chrome"), "and Chrome's doesn't come on top of it", words(seen())); sh("cmd statusbar expand-notifications"); await sleep(1500); shot("1-one-reminder"); sh("cmd statusbar collapse");
-  const o = own(); check(o.on && o.alarm, "the reminder is on in the app from now on", JSON.stringify(o));
+  const o = own(); check(o.on && /^2027|^set/.test(o.alarm), "the reminder is on in the app from now on, with its next alarm set", JSON.stringify(o)); if (o.on) say("     the next alarm: " + o.alarm);
   await send("Tomorrow: from Chrome again"); await sleep(20000); check(!seen().some(x => x.t === "Tomorrow: from Chrome again"), "the next one from Chrome is refused", words(seen())); await gone();
+  const next = reminderFor(menu, "2027-01-05"); clock("010519302027.30"); const y = await shows(next.title, 120); check(y && y.p === PKG, "the next evening it comes by itself, and nobody has opened the app yet", `wanted "${next.title}"; ${words(seen())}`);
   const p = await settings(); check(/^7:30 PM/.test(await p.run(STATUS)) && await p.run(`!document.getElementById("reminder-when").hidden`), "Settings shows it's on, at 7:30 PM", await p.run(STATUS)); shot("1-settings"); p.close(); sh("input keyevent HOME");
-  const next = reminderFor(menu, "2027-01-05"); clock("010519302027.30"); const y = await shows(next.title, 120); check(y && y.p === PKG, "the next evening it comes by itself", `wanted "${next.title}"; ${words(seen())}`);
 });
 await part("1.0.53 in between, then turned on in the app", async () => {
   await before(); install("between"); const x = await reach("Tomorrow: with 1.0.53"); check(x && x.p === CHROME, "(1.0.53 has the bug: Chrome shows the old one by itself)", words(seen())); sh("cmd statusbar expand-notifications"); await sleep(1500); shot("2-the-bug"); sh("cmd statusbar collapse");
@@ -116,6 +134,6 @@ await part("1.0.53 in between, then turned on in the app", async () => {
 await part("turned off in the app", async () => {
   await before(); install("new"); const p = await settings(); const press = `document.getElementById("reminder-go").click()`;
   await p.run(press); await p.until(`${STATUS}.startsWith("Done")`); await p.run(press); check(await p.until(`${STATUS}==="Reminder off."`), "the family turns it off", await p.run(STATUS)); p.close(); sh("input keyevent HOME");
-  await send("Tomorrow: from Chrome"); await sleep(30000); check(!seen().some(x => x.t === "Tomorrow: from Chrome"), "then nothing comes at all", words(seen())); const o = own(); check(!o.on && !o.alarm, "and it stays off", JSON.stringify(o)); await gone();
+  await send("Tomorrow: from Chrome"); await sleep(30000); check(!seen().some(x => x.t === "Tomorrow: from Chrome"), "then nothing comes at all", words(seen())); const o = own(); check(!o.on && o.alarm === "none", "and it stays off, with no alarm left", JSON.stringify(o)); await gone();
 });
 process.exit(0);

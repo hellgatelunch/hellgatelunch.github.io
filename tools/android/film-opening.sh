@@ -5,10 +5,10 @@ mkdir -p film; exec > >(tee film/run.txt) 2>&1
 "$ADB" root; sleep 3; "$ADB" wait-for-device
 # A test certificate the emulator trusts (Chrome shows its address bar over the app if it doesn't).
 T="$RUNNER_TEMP"
-openssl req -x509 -newkey rsa:2048 -nodes -days 5 -subj "/CN=Opening film test CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -keyout "$T/cak.pem" -out "$T/ca.pem" 2>/dev/null
+openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=Opening film test CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -keyout "$T/cak.pem" -out "$T/ca.pem" 2>/dev/null
 openssl req -newkey rsa:2048 -nodes -subj "/CN=bigskylunch.com" -keyout "$T/k.pem" -out "$T/r.pem" 2>/dev/null
 printf 'subjectAltName=DNS:bigskylunch.com,DNS:hawkslunch.netlify.app\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > "$T/ext"
-openssl x509 -req -in "$T/r.pem" -CA "$T/ca.pem" -CAkey "$T/cak.pem" -CAcreateserial -days 5 -sha256 -extfile "$T/ext" -out "$T/leaf.pem" 2>/dev/null
+openssl x509 -req -in "$T/r.pem" -CA "$T/ca.pem" -CAkey "$T/cak.pem" -CAcreateserial -days 30 -sha256 -extfile "$T/ext" -out "$T/leaf.pem" 2>/dev/null
 cat "$T/leaf.pem" "$T/ca.pem" > "$T/c.pem"
 H="$(openssl x509 -subject_hash_old -noout -in "$T/ca.pem").0"; D=/data/misc/user/0/cacerts-added
 "$ADB" shell mkdir -p $D; "$ADB" push "$T/ca.pem" $D/$H > /dev/null
@@ -41,7 +41,7 @@ if [ "$VARIANTS" = update ]; then # from 1.0.41 to the app without Chrome
   node tools/android/opening-server.mjs "$RUNNER_TEMP/old/web" 8443 film/update-page.txt "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & SRV=$!
   sleep 1; "$ADB" reverse tcp:8443 tcp:8443
   node --experimental-websocket tools/android/update-test.mjs; kill $SRV; rm -f film/update-page.txt
-  "$ADB" logcat -d | grep -E 'AndroidRuntime|cr_|TWA|TrustedWeb|hawkslunch|GCM|FCM' | tail -500 > film/update-logcat.txt
+  "$ADB" logcat -d | grep -E 'AndroidRuntime|cr_(Notif|Install|Origin|Trusted|TWA|Custom|Digital|Perm)|TWA|TrustedWeb|hawkslunch.twa|START u0' | grep -vE 'AppsFilter|AssetManager|CarrierSvc|Satellite|AiAi|Wifi' | tail -3000 > film/update-logcat.txt
   ls film; exit 0
 fi
 "$ADB" install -r "$RUNNER_TEMP/app.apk"
