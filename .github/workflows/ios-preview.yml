@@ -61,7 +61,7 @@ jobs:
             export DAY=2026-12-09 PLANNER=empty; READY="app: "
             curl -sf --retry 5 --retry-all-errors https://hawkslunch.netlify.app/data/menu.json -o web/data/menu.json
           fi
-          nohup node tools/try-it.mjs > "$RUNNER_TEMP/try-it.log" 2>&1 &
+          LOG=1 nohup node tools/try-it.mjs > "$RUNNER_TEMP/try-it.log" 2>&1 &
           for i in $(seq 1 60); do grep -q "$READY" "$RUNNER_TEMP/try-it.log" && break; sleep 0.5; done
           curl -sf http://localhost:8791/data/schools.json | head -c 300
           # Only in this copy: let the app read from this Mac.
@@ -165,6 +165,8 @@ jobs:
           PY
           cp "$RUNNER_TEMP/check.log" preview/check.log
           xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLFinger"' > preview/fingers.log 2>/dev/null || true
+          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLLogo"' > preview/logos.log 2>/dev/null || true
+          cp "$RUNNER_TEMP/try-it.log" preview/ || true
           if [ "$CODE" != 0 ]; then
             xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "HawksLunch" OR eventMessage CONTAINS "com.l33dot.hawkslunch"' 2>/dev/null | tail -20000 > preview/phone.log || true
             cp ~/Library/Logs/DiagnosticReports/HawksLunch* preview/ 2>/dev/null || true

@@ -40,9 +40,19 @@ enum Logos {
     }
 
     private static func download(_ s: SchoolInfo) async -> UIImage? {
-        guard let url = URL(string: s.logo, relativeTo: School.site)?.absoluteURL,
-              let (data, resp) = try? await URLSession.shared.data(from: url),
-              (resp as? HTTPURLResponse)?.statusCode == 200, data.count < 3_000_000, let image = UIImage(data: data) else { return nil }
+        guard let url = URL(string: s.logo, relativeTo: School.site)?.absoluteURL else { return nil }
+        let start = Date()
+        var said = "", got: (Data, UIImage)?
+        do {
+            let (data, resp) = try await URLSession.shared.data(from: url)
+            let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            said = "\(code), \(data.count) bytes"
+            if code == 200, data.count < 3_000_000, let image = UIImage(data: data) { got = (data, image) }
+        } catch { said = error.localizedDescription }
+        #if DEBUG
+        NSLog("HLLogo %@ %@ after %.1f s: %@", s.id, got == nil ? "missing" : "in", Date().timeIntervalSince(start), said)
+        #endif
+        guard let (data, image) = got else { return nil }
         if let f = file(s) { try? data.write(to: f, options: .atomic) }
         memory.setObject(image, forKey: s.logo as NSString)
         return image
@@ -58,7 +68,15 @@ struct SchoolLogo: View {
             .overlay {
                 if let ui = image ?? Logos.saved(school) { Image(uiImage: ui).resizable().interpolation(.high).scaledToFit() }
             }
-            .task(id: school.logo) { image = await Logos.fetch(school) }
+            .task(id: school.logo) {
+                image = Logos.saved(school)
+                // A download can fail, like on a bad connection: it's tried again as long as the logo is on the screen.
+                for wait in [0, 2, 4, 8, 15, 30, 60] as [UInt64] where image == nil {
+                    if wait > 0 { try? await Task.sleep(nanoseconds: wait * 1_000_000_000) }
+                    if Task.isCancelled { return }
+                    image = await Logos.fetch(school)
+                }
+            }
             .accessibilityHidden(true)
     }
 }

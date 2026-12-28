@@ -219,6 +219,21 @@ final class HLCheck: XCTestCase {
         }
         b.tap()
     }
+    /// The school's logo is in its tile in the list: the right end of the tile isn't one color.
+    private func logoIn(_ s: String) -> Bool {
+        guard let cg = button(s).screenshot().image.cgImage,
+              let part = cg.cropping(to: CGRect(x: cg.width * 70 / 100, y: cg.height * 25 / 100, width: cg.width * 25 / 100, height: cg.height * 50 / 100)) else { return false }
+        let w = 40, h = 40
+        var dots = [UInt8](repeating: 0, count: w * h * 4)
+        guard let c = CGContext(data: &dots, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        c.draw(part, in: CGRect(x: 0, y: 0, width: w, height: h))
+        let other = (0..<w * h).filter { i in (0..<3).contains { abs(Int(dots[i * 4 + $0]) - Int(dots[$0])) > 40 } }.count
+        return other > w * h / 20
+    }
+    private func expectLogos(_ names: [String], within seconds: Int) {
+        for _ in 0..<seconds { if names.allSatisfy(logoIn) { return }; sleep(1) }
+        for s in names { XCTAssertTrue(logoIn(s), "\(s)'s logo is in the list after \(seconds) s") }
+    }
     func testSchools1Pick() {
         schools(["-HLFresh", "YES"])
         XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40), "a new family sees the list")
@@ -323,10 +338,11 @@ final class HLCheck: XCTestCase {
     func testSchools4Sort() {
         planner("{\"more\":true}")
         schools(["-HLFresh", "YES"])
-        XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40), "a new family sees the list"); sleep(3); snap("schools-30-name")
+        XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40), "a new family sees the list"); sleep(1); snap("schools-29-first")
+        expectLogos(["Aspen Grove", "Blue Heron", "Cedar Creek"], within: 25); snap("schools-30-name")
         let above = { (a: String, b: String) in self.button(a).exists && self.button(b).exists && self.button(a).frame.minY < self.button(b).frame.minY }
         XCTAssertTrue(app.buttons["Sort by name"].isSelected && above("Aspen Grove", "Blue Heron"), "by name")
-        app.buttons["Sort by town"].tap(); sleep(1); snap("schools-31-town")
+        app.buttons["Sort by town"].tap(); sleep(1); expectLogos(["River Bend", "Sagebrush"], within: 15); snap("schools-31-town")
         XCTAssertTrue(app.buttons["Sort by town"].isSelected && app.staticTexts["Billings"].exists && app.staticTexts["Bozeman"].exists, "a heading for each town")
         XCTAssertTrue(above("River Bend", "Sagebrush") && above("Sagebrush", "Aspen Grove"), "Billings before Bozeman")
         let q = app.textFields["School or town"]

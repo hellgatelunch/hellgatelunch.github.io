@@ -259,9 +259,12 @@ export async function plannerLogo(o, id, file) {
   try {
     const png = fitLogo(await download(o.planner.get, school.planner.logo, MAX_LOGO));
     if (!png) throw new Error("it isn't a PNG the app can use");
-    await o.store.set(key, bytes(png));
-    const old = new RegExp(`^planner/logos/${id}-[0-9a-f]{12}\\.png$`);
-    for (const b of (await o.store.list({ prefix: `planner/logos/${id}-` })).blobs) if (old.test(b.key) && b.key !== key) await o.store.delete(b.key);
+    // If it can't be kept, or the school's old one can't be cleared away, the logo is still good.
+    try {
+      await o.store.set(key, bytes(png));
+      const old = new RegExp(`^planner/logos/${id}-[0-9a-f]{12}\\.png$`);
+      for (const b of (await o.store.list({ prefix: `planner/logos/${id}-` })).blobs) if (old.test(b.key) && b.key !== key) await o.store.delete(b.key);
+    } catch (e) { (o.log || console.log)(`${id}'s logo wasn't kept: ${e.message}`); }
     return png;
   } catch (e) { (o.log || console.log)(`${id}'s logo: ${e.message}`); return null; }
 }

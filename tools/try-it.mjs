@@ -53,6 +53,8 @@ async function site(name, base, listen) {
     const url = new URL(q.url, `http://localhost:${listen}`), run = routes.find(([is]) => is(url.pathname));
     try {
       if (run) {
+        // LOG=1 writes down every answer: what was asked for, how it went and how long it took.
+        const asked = Date.now(); if (process.env.LOG) r.on("close", () => console.log(`${new Date().toISOString().slice(11, 23)} ${r.writableFinished ? r.statusCode : "gone"} ${Date.now() - asked} ms ${url.pathname}`));
         const body = []; for await (const c of q) body.push(c);
         const res = await storage.run(context(name), () => run[1](new Request(url, { method: q.method, headers: q.headers, body: ["GET", "HEAD"].includes(q.method) ? undefined : Buffer.concat(body) }), { ip: q.socket.remoteAddress }));
         const cookies = res.headers.getSetCookie();

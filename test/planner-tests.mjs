@@ -156,6 +156,13 @@ await test("odd schools are left out, and an odd color or name can't break the a
   const list = await t.list(); assert.deepEqual(list.map(s => s.id).sort(), ["fine", "hellgate"]);
   const f = list.find(s => s.id === "fine"); assert.ok(f.name.length <= 60 && !/[<>]/.test(f.name)); for (const c of Object.values(f.colors)) assert.match(c, /^#[0-9A-F]{6}$/); assert.equal(f.salad, null);
 });
+await test("a logo that can't be kept, or whose old one can't be cleared away, still reaches the app", async () => {
+  for (const broken of ["set", "list"]) {
+    const t = many(), file = (await t.list()).find(s => s.id === "pine-ridge").logo.split("/").pop();
+    const png = await P.plannerLogo({ ...t.o, log: () => {}, store: { ...t.o.store, [broken]: async () => { throw new Error("no room"); } } }, "pine-ridge", file);
+    assert.equal(PNG.sync.read(png).width, 774, broken);
+  }
+});
 await test("logos of any shape are fitted in the middle, with nothing but the picture in the file", () => {
   const p = new PNG({ width: 300, height: 300 }); // a red square with clear edges
   for (let y = 100; y < 200; y++) for (let x = 50; x < 150; x++) p.data.set([200, 10, 20, 255], (y * 300 + x) * 4);
