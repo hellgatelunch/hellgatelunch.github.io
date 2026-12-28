@@ -18,6 +18,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -73,8 +74,6 @@ public class LauncherActivity extends Activity {
         super.onCreate(saved);
         green = barsLight = barsDark = getColor(R.color.opening);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        if (Build.VERSION.SDK_INT < 35) { getWindow().setStatusBarColor(Color.TRANSPARENT); getWindow().setNavigationBarColor(Color.TRANSPARENT); }
-        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
 
         screen = new FrameLayout(this);
         ViewCompat.setOnApplyWindowInsetsListener(screen, (v, insets) -> {
@@ -87,6 +86,10 @@ public class LauncherActivity extends Activity {
         opening = openingScreen();
         screen.addView(opening, full());
         setContentView(screen);
+        // After setContentView: that's when the window takes these from the theme, over anything set before.
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         paintBars();
         if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
 
@@ -240,6 +243,7 @@ public class LauncherActivity extends Activity {
     private void paintBars() {
         int color = dark() ? barsDark : barsLight;
         screen.setBackgroundColor(color);
+        getWindow().setBackgroundDrawable(new ColorDrawable(color)); // newer phones tint the three buttons' bar with this
         boolean bright = Color.red(color) * .299 + Color.green(color) * .587 + Color.blue(color) * .114 > 150;
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), screen);
         c.setAppearanceLightStatusBars(bright);

@@ -48,7 +48,7 @@ async function tap(q) {
 async function press(words) { // a button of the phone's own, by what it says
   for (let i = 0; i < 8; i++) {
     sh("uiautomator dump /sdcard/ui.xml"); const x = sh("cat /sdcard/ui.xml");
-    const m = x.match(new RegExp(`text="${words}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, "i"));
+    const m = x.match(new RegExp(`text="${words}"[^<>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, "i"));
     if (m) { sh(`input tap ${(+m[1] + +m[3]) / 2 | 0} ${(+m[2] + +m[4]) / 2 | 0}`); await sleep(900); return true; }
     await sleep(700);
   }
@@ -62,7 +62,8 @@ async function film(name, start) {
 const part = async (name, f) => { try { await f(); } catch (e) { say(`FAIL ${name}: ${String(e && e.message).slice(0, 300)}`); shot("trouble-" + name.replace(/\W+/g, "-")); } };
 
 adb("reverse", "tcp:8443", "tcp:8443"); serve(); await sleep(1200);
-sh("cmd alarm set-timezone America/Denver"); sh("settings put global auto_time 0"); sh("settings put system accelerometer_rotation 0");
+sh("cmd alarm set-timezone America/Denver"); sh("settings put global auto_time 0"); sh("settings put system accelerometer_rotation 0"); sh("cmd uimode night yes"); await sleep(1500);
+say("     the phone: " + sh("cmd uimode night").trim() + ", Android " + sh("getprop ro.build.version.release").trim());
 await part("first opening", async () => {
   sh("am force-stop com.android.chrome");
   await film("1-first", () => open());
@@ -70,7 +71,7 @@ await part("first opening", async () => {
   check(await until(SEEN("#pick .sch")), "a new family finds its school first");
   const s = JSON.parse(await run(`JSON.stringify({ua:/BigSkyLunch\\//.test(navigator.userAgent),app:!!window.BigSkyApp,front:document.documentElement.classList.contains("front"),wide:innerWidth,scr:screen.width,dark:matchMedia("(prefers-color-scheme: dark)").matches,at:location.href})`));
   check(s.app && s.ua && !s.front && s.wide === s.scr && s.dark, "it knows it's the app, full size, dark like the phone", JSON.stringify(s));
-  check(front() === PKG && !/com\.android\.chrome/.test(sh("ps -A -o NAME")), "Chrome isn't running at all", front());
+  const on = sh("uiautomator dump /sdcard/ui.xml; cat /sdcard/ui.xml"); check(front() === PKG && !/ActivityRecord\{[^}]*com\.android\.chrome/.test(sh("dumpsys activity activities")) && !/Running in Chrome|package="com\.android\.chrome"/.test(on) && /package="app\.netlify/.test(on), "no Chrome on the screen or behind it, and no 'Running in Chrome'", front());
 });
 await part("picking", async () => {
   await tap("#pick .sch"); await tap("#pick-show");
@@ -115,7 +116,7 @@ await part("half past seven", async () => {
   sh("input keyevent HOME"); sh("cmd notification set_dnd off"); sh("date 010419292027.30"); await sleep(1000); say("     the phone's clock: " + sh("date").trim());
   let got = ""; for (let i = 0; i < 24 && !got; i++) { await sleep(5000); got = (sh("dumpsys notification --noredact").match(/android\.title=String \((Tomorrow: [^)\n]*)\)/) || [])[1] || ""; }
   check(want && got === want.title, "the reminder comes at 7:30 PM", `wanted "${want && want.title}", got "${got}" at ${sh("date").trim()}`);
-  sh("cmd statusbar expand-notifications"); await sleep(1800); shot("12-reminder"); check(await press("Tomorrow: .*"), "tapping it"); await sleep(2500); check(front() === PKG, "opens the app", front());
+  sh("cmd statusbar expand-notifications"); await sleep(1800); shot("12-reminder"); check(await press('Tomorrow: [^"]*'), "tapping it"); await sleep(3000); check(front() === PKG, "opens the app", front()); shot("12b-tapped"); sh("cmd statusbar collapse");
 });
 await part("no connection", async () => {
   server.kill(); sh("svc wifi disable; svc data disable"); await sleep(1500);

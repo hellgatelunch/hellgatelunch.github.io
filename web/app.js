@@ -1179,7 +1179,7 @@
   }
   if (PHONE) PHONE.onmessage = function (e) {
     var d = safeParse(e.data) || {}, before = phoneSays;
-    if (!/^(on|off|blocked)$/.test(d.reminder)) return;
+    if (!/^(on|off|blocked)$/.test(d.reminder) || (!d.asked && d.reminder === before)) return; // nothing new: keep what the card says
     phoneSays = d.reminder;
     phoneCard(!d.asked ? "" : phoneSays === "on" ? "Done. 7:30 PM on school nights." : before === "on" ? "Reminder off." : "No problem. Turn it on any time.");
   };
