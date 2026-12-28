@@ -159,6 +159,7 @@ python -m http.server 8788 --directory web
 The Android app is the website wrapped by PWABuilder (a Trusted Web Activity), so menu changes need no app update.
 - `store-kit/START HERE.html`: everything both stores ask for, with copy buttons, in order.
 - `store-kit/Google Play/` and `store-kit/App Store/`: the pictures to upload. Redraw them with `node tools/store-art.mjs` (run the `ios-store-shots` workflow first for new iPhone pictures, into `tools/store-raw/iphone/`).
+- bigskylunch.com is two things, decided by `web/start.js` before anything is drawn: in a browser it's the front page (`web/front.css`, `web/front.js`, and `#front` in `web/index.html`), and the menu is at `/?menu` or `/?school=<id>`. The Android app and home screen icons open the menu at the plain address too.
 - `web/support/`: the support page (https://bigskylunch.com/support/).
 - `web/privacy/`: the privacy policy (https://bigskylunch.com/privacy/).
 - After the first upload, copy the app signing key's SHA-256 from Play Console › Setup › App signing and run `node tools/make-assetlinks.mjs <package id> <SHA-256>`; that writes `web/.well-known/assetlinks.json`, which must be deployed so the app opens without an address bar.
