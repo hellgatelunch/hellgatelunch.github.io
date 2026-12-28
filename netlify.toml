@@ -2,6 +2,7 @@
 #   refresh-menu  noon and 7 PM Montana time, reads the school's menus into Netlify Blobs
 #   schools       serves the school list and each school's logo, menu and calendar (/data/schools…)
 #                 Schools and menus come from the school menu planner (menu/planner.mjs), reading only.
+#   embed         a school's menu for the school's own website (/embed/<school>), the one page other sites may frame
 #   schools-changed  only with the setting PLANNER=off: copies the list after a change on the add-a-school site
 #                 (schools-site/, a site of its own); that site's address is the setting SCHOOLS_SITE.
 #   menu-data     serves that data at /data/menu.json, /calendar.ics and the day pictures
@@ -26,6 +27,9 @@
   included_files = ["lib/school-menu.js", "menu/break.json", "web/data/**", "web/calendar.ics"]
 
 [functions.schools]
+  included_files = ["lib/school-menu.js", "menu/break.json", "menu/school-logo.png", "web/data/**", "web/calendar.ics"]
+
+[functions.embed]
   included_files = ["lib/school-menu.js", "menu/break.json", "menu/school-logo.png", "web/data/**", "web/calendar.ics"]
 
 [functions.schools-changed]
