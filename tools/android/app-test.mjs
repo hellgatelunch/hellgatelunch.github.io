@@ -38,6 +38,8 @@ async function page() {
 const run = js => Promise.race([new Promise(r => { const id = ++n; waiting.set(id, m => r(m.result && m.result.result ? m.result.result.value : undefined)); ws.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression: js, awaitPromise: true, returnByValue: true } })); }), sleep(6000)]);
 const until = async (js, s = 12) => { for (let i = 0; i < s * 4; i++) { const v = await run(js); if (v) return v; await sleep(250); } return null; };
 const SEEN = q => `(()=>{const e=document.querySelector(${JSON.stringify(q)}); return !!e&&e.getBoundingClientRect().height>0&&getComputedStyle(e).visibility!=="hidden"})()`;
+const STATUS = `document.getElementById("reminder-status").textContent`;
+const pick = async (at, says) => { await run(`(()=>{const t=document.getElementById("reminder-at"); t.value="${at}"; t.dispatchEvent(new Event("change"))})()`); check(await until(`${STATUS}===${JSON.stringify(says)}`, 6), `another time: ${says}`, await run(STATUS)); };
 // A real finger: where the element is on the glass.
 async function tap(q) {
   await run(`document.querySelector(${JSON.stringify(q)}).scrollIntoView({block:"center"})`); await sleep(500);
@@ -48,7 +50,7 @@ async function tap(q) {
 async function press(words) { // a button of the phone's own, by what it says
   for (let i = 0; i < 8; i++) {
     sh("uiautomator dump /sdcard/ui.xml"); const x = sh("cat /sdcard/ui.xml");
-    const m = x.match(new RegExp(`text="${words}"[^<>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, "i"));
+    const m = x.match(new RegExp(`text="(?:${words})"[^<>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`, "i"));
     if (m) { sh(`input tap ${(+m[1] + +m[3]) / 2 | 0} ${(+m[2] + +m[4]) / 2 | 0}`); await sleep(900); return true; }
     await sleep(700);
   }
@@ -85,6 +87,9 @@ await part("reminder", async () => {
   check((await until(`document.getElementById("reminder-status").textContent.startsWith("Done")`, 8)), "it says it's on", await run(`document.getElementById("reminder-status").textContent`)); shot("5-on");
   check(/Evening reminder is on/.test(sh("dumpsys notification --noredact")), "the 'reminder is on' message shows");
   check(/twa\.REMIND/.test(sh("dumpsys alarm")), "the alarm is set");
+  await tap("#reminder-at"); await sleep(1500); shot("5b-clock"); check(await press("Set|OK"), "a tap on the time opens the phone's own clock"); await sleep(800);
+  check((await run(STATUS)) === "Done. 7:30 PM on school nights.", "the same time as before", await run(STATUS));
+  await pick("18:45", "Done. 6:45 PM on school nights."); shot("5c-time");
 });
 await part("back and links", async () => {
   const t = await run("performance.timeOrigin");
@@ -111,12 +116,19 @@ await part("closed and opened again", async () => {
     open(url); await sleep(2500); await page(); check(await until(`location.origin==="https://bigskylunch.com"&&${SEEN(".g > .dt")}&&!document.documentElement.classList.contains("front")`), what + " opens the menu", await run("location.href"));
   }
 });
-await part("half past seven", async () => {
+await part("the time they picked", async () => {
   const menu = await (await fetch("https://bigskylunch.com/data/menu.json")).json(), want = reminderFor(menu, "2027-01-04");
-  sh("input keyevent HOME"); sh("cmd notification set_dnd off"); sh("date 010419292027.30"); await sleep(1000); say("     the phone's clock: " + sh("date").trim());
+  sh("input keyevent HOME"); sh("cmd notification set_dnd off"); sh("date 010418442027.30"); await sleep(1000); say("     the phone's clock: " + sh("date").trim());
   let got = ""; for (let i = 0; i < 24 && !got; i++) { await sleep(5000); got = (sh("dumpsys notification --noredact").match(/android\.title=String \((Tomorrow: [^)\n]*)\)/) || [])[1] || ""; }
-  check(want && got === want.title, "the reminder comes at 7:30 PM", `wanted "${want && want.title}", got "${got}" at ${sh("date").trim()}`);
+  check(want && got === want.title, "the reminder comes at 6:45 PM, the time they picked", `wanted "${want && want.title}", got "${got}" at ${sh("date").trim()}`);
   sh("cmd statusbar expand-notifications"); await sleep(1800); shot("12-reminder"); check(await press('Tomorrow: [^"]*'), "tapping it"); await sleep(3000); check(front() === PKG, "opens the app", front()); shot("12b-tapped"); sh("cmd statusbar collapse");
+  // A morning time: about today.
+  await page(); await tap('[data-view="settings"]'); await pick("06:45", "Done. 6:45 AM on school days.");
+  sh("input keyevent HOME"); sh("date 010506442027.30"); await sleep(1000); got = "";
+  for (let i = 0; i < 24 && !got; i++) { await sleep(5000); got = (sh("dumpsys notification --noredact").match(/android\.title=String \((Today: [^)\n]*)\)/) || [])[1] || ""; }
+  check(want && got === want.title.replace("Tomorrow", "Today"), "in the morning it's about today", `got "${got}" at ${sh("date").trim()}`); sh("cmd statusbar expand-notifications"); await sleep(1800); shot("12c-morning"); sh("cmd statusbar collapse"); await sleep(800);
+  const said = sh("dumpsys notification --noredact").match(/android\.title=String \(To(day|morrow): /g) || []; check(new Set(said).size === 1, "the evening's message made way for it", said.join());
+  open(); await sleep(1500); await run(`document.getElementById("reminder-go").click()`); check(await until(`${STATUS}==="Reminder off."`, 6), "off again", await run(STATUS)); await sleep(500); check(!/twa\.REMIND/.test(sh("dumpsys alarm | sed -n '/Pending alarm/,/Past-due/p'")), "and no alarm is left");
 });
 await part("no connection", async () => {
   server.kill(); sh("svc wifi disable; svc data disable"); await sleep(1500);

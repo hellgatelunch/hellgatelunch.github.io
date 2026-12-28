@@ -1,5 +1,6 @@
-// The evening reminder: 7:30 PM Montana time on school nights, with tomorrow's lunch. The phone does it by itself: an alarm
-// wakes the app, it reads the menu and shows the message. Nothing is sent to us, so there is nothing to sign up for.
+// The lunch reminder, at the time the family picked (7:30 PM until they do), Montana time. From 2 PM on it's about tomorrow's
+// lunch, on school nights; earlier in the day it's about today's, on school days: the app itself changes days at 2 PM too.
+// The phone does it by itself: an alarm wakes the app, it reads the menu and shows the message. Nothing is sent to us.
 // The words are the website's (menu/reminder.mjs, for iPhone home screen icons and browsers): test/reminder-cases.json keeps them the same.
 package app.netlify.hawkslunch.twa.widget;
 
@@ -20,15 +21,18 @@ import java.time.LocalTime;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import app.netlify.hawkslunch.twa.R;
 
 public class Reminder extends BroadcastReceiver {
     private static final String DUE = "app.netlify.hawkslunch.twa.REMIND", CHANNEL = "reminder";
-    static final LocalTime AT = LocalTime.of(19, 30);
-    /** A phone that was off at 7:30 still gets it this evening, but not in the middle of the night. */
-    static final LocalTime TOO_LATE = LocalTime.of(22, 30);
     private static final int MOST = 3;
+    /** Times are minutes after midnight. */
+    static final int FIRST = 19 * 60 + 30, SWITCH = Menu.SWITCH_HOUR * 60;
+    /** A phone that was off at that time still gets it for this long, and never lunch after lunch. */
+    private static final int LATE = 3 * 60;
+    private static final long MINUTE = 60_000;
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("reminder", Context.MODE_PRIVATE); }
 
@@ -47,6 +51,19 @@ public class Reminder extends BroadcastReceiver {
     public static boolean wasAsked(Context c) { return prefs(c).getBoolean("asked", false); }
     public static void askedOnce(Context c) { prefs(c).edit().putBoolean("asked", true).apply(); }
 
+    /** The time, like "19:30". */
+    public static String at(Context c) { int m = minutes(c); return String.format(Locale.US, "%02d:%02d", m / 60, m % 60); }
+    private static int minutes(Context c) { return prefs(c).getInt("at", FIRST); }
+
+    public static void at(Context c, String time) {
+        if (!time.matches("([01]\\d|2[0-3]):[0-5]\\d")) return;
+        int m = Integer.parseInt(time.substring(0, 2)) * 60 + Integer.parseInt(time.substring(3));
+        if (m == minutes(c)) return;
+        prefs(c).edit().putInt("at", m).apply();
+        startToday(c);
+        keepGoing(c);
+    }
+
     /** Which schools it's about: the family's own, as the page has them. */
     public static void schools(Context c, List<String> ids) {
         List<String> ok = new ArrayList<>();
@@ -57,8 +74,9 @@ public class Reminder extends BroadcastReceiver {
     public static void on(Context c) {
         boolean before = isOn(c);
         prefs(c).edit().putBoolean("on", true).apply();
+        if (!before) startToday(c);
         schedule(c);
-        if (!before) show(c, null, "Evening reminder is on", "You'll get tomorrow's lunch at 7:30 PM on school nights.");
+        if (!before) show(c, null, "Reminder is on", welcome(minutes(c)));
     }
 
     public static void off(Context c) {
@@ -74,30 +92,65 @@ public class Reminder extends BroadcastReceiver {
         return PendingIntent.getBroadcast(c, 2, new Intent(c, Reminder.class).setAction(DUE), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    static ZonedDateTime next(ZonedDateTime now) {
-        ZonedDateTime today = now.toLocalDate().atTime(AT).atZone(Menu.TZ);
-        return now.isBefore(today) ? today : now.toLocalDate().plusDays(1).atTime(AT).atZone(Menu.TZ);
+    static String welcome(int at) {
+        String time = (at / 60 % 12 == 0 ? 12 : at / 60 % 12) + String.format(Locale.US, ":%02d ", at % 60) + (at < 12 * 60 ? "AM" : "PM");
+        return at < SWITCH ? "You'll get the day's lunch at " + time + " on school days." : "You'll get tomorrow's lunch at " + time + " on school nights.";
+    }
+
+    static ZonedDateTime next(ZonedDateTime now, int at) {
+        LocalTime time = LocalTime.of(at / 60, at % 60);
+        ZonedDateTime today = now.toLocalDate().atTime(time).atZone(Menu.TZ);
+        return now.isBefore(today) ? today : now.toLocalDate().plusDays(1).atTime(time).atZone(Menu.TZ);
+    }
+
+    /** Whether it's time: from the time they picked until it would be no use any more. */
+    static boolean due(LocalTime now, int at) {
+        int m = now.getHour() * 60 + now.getMinute();
+        return m >= at && m < Math.min(at + LATE, at < SWITCH ? SWITCH : 24 * 60);
+    }
+
+    /**
+     * How long to sleep (ms) when the reminder is this far away. Without a permission only alarm clocks get, a phone may ring
+     * late by up to three quarters of the wait, though never more than an hour. So the app wakes up early and sets it again,
+     * closer each time, never past the time itself: the last alarm is a few minutes late at most.
+     */
+    static long sleep(long left) {
+        if (left <= 10 * MINUTE) return left;
+        return left > 140 * MINUTE ? left - 70 * MINUTE : left * 4 / 7;
     }
 
     private static void schedule(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
-        if (am != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next(Menu.now()).toInstant().toEpochMilli(), alarm(c));
+        ZonedDateTime now = Menu.now();
+        long left = next(now, minutes(c)).toInstant().toEpochMilli() - now.toInstant().toEpochMilli();
+        if (am != null) am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + sleep(left), alarm(c));
+    }
+
+    /** Turned on, or another time picked: if that time has passed today, it starts tomorrow. */
+    private static void startToday(Context c) {
+        ZonedDateTime now = Menu.now();
+        prefs(c).edit().putString("done", due(now.toLocalTime(), minutes(c)) ? now.toLocalDate().toString() : "").apply();
     }
 
     @Override
     public void onReceive(Context context, Intent i) {
         final Context c = context.getApplicationContext();
         if (!isOn(c)) return;
-        schedule(c); // the next evening's
-        if (!DUE.equals(i.getAction())) return;
+        final ZonedDateTime now = Menu.now();
+        final String today = now.toLocalDate().toString();
+        boolean time = due(now.toLocalTime(), minutes(c)) && !today.equals(prefs(c).getString("done", ""));
+        if (time) prefs(c).edit().putString("done", today).apply();
+        schedule(c);
+        if (!time) return;
         final PendingResult done = goAsync();
         new Thread(() -> {
-            try { remind(c, Menu.now()); } finally { done.finish(); }
+            try { remind(c, now); } finally { done.finish(); }
         }).start();
     }
 
     static void remind(Context c, ZonedDateTime now) {
-        if (now.toLocalTime().isBefore(AT) || now.toLocalTime().isAfter(TOO_LATE)) return;
+        boolean today = minutes(c) < SWITCH;
+        LocalDate day = today ? now.toLocalDate() : now.toLocalDate().plusDays(1);
         List<School> list = null;
         if (MenuWidget.stale(new File(c.getFilesDir(), MenuWidget.SCHOOLS))) list = MenuWidget.downloadSchools(c);
         if (list == null) list = MenuWidget.cachedSchools(c);
@@ -106,19 +159,18 @@ public class Reminder extends BroadcastReceiver {
         for (String id : prefs(c).getString("schools", School.FIRST).split(",")) { School s = School.find(list, id); if (s != null) mine.add(s); }
         for (School s : mine) {
             if (MenuWidget.stale(new File(c.getFilesDir(), s.menuFile()))) MenuWidget.downloadMenu(c, s); // no connection: the last menu it has
-            String[] m = message(MenuWidget.cached(c, s), now.toLocalDate(), mine.size() > 1 ? s.name : "");
+            String[] m = message(MenuWidget.cached(c, s), day, today, mine.size() > 1 ? s.name : "");
             if (m != null) show(c, mine.size() > 1 ? s : null, m[0], m[1]);
         }
     }
 
-    /** What the reminder says on an evening (its title and its line below), or null when tomorrow isn't a school day. */
-    static String[] message(Menu menu, LocalDate today, String name) {
-        LocalDate d = today.plusDays(1);
+    /** What the reminder says about a day (its title and its line below), or null when that isn't a school day. today: it's that day already. */
+    static String[] message(Menu menu, LocalDate d, boolean today, String name) {
         if (menu == null || Menu.isWeekend(d)) return null;
         Menu.Serving l = menu.serving(Menu.Meal.LUNCH, d), b = menu.serving(Menu.Meal.BREAKFAST, d);
         boolean lunch = l != null && l.isReal(), breakfast = b != null && b.isReal();
         if (!lunch && !breakfast) return null;
-        String when = name.isEmpty() ? "Tomorrow" : name + ", tomorrow";
+        String when = name.isEmpty() ? (today ? "Today" : "Tomorrow") : name + (today ? ", today" : ", tomorrow");
         String title = !lunch ? when + " (" + Menu.DOW[Menu.weekday(d)] + ")" : l.main() == null ? when + ": see the lunch menu" : when + ": " + l.main();
         List<String> parts = new ArrayList<>();
         if (breakfast) parts.add(b.main() == null ? "Breakfast: see the menu" : "Breakfast: " + b.main());
@@ -140,6 +192,6 @@ public class Reminder extends BroadcastReceiver {
         n.setSmallIcon(R.drawable.ic_notification_icon).setContentTitle(title).setContentText(line)
                 .setStyle(new Notification.BigTextStyle().bigText(line)).setAutoCancel(true)
                 .setContentIntent(MenuWidget.openApp(c, s));
-        nm.notify("tomorrow-" + (s == null ? "" : s.id), 1, n.build());
+        nm.notify("lunch-" + (s == null ? "" : s.id), 1, n.build());
     }
 }

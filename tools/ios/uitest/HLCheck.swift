@@ -179,7 +179,7 @@ final class HLCheck: XCTestCase {
     /// The menu screen is only the menu; everything else is in Settings.
     func test6Below() {
         open()
-        let chip = app.buttons["Show Breakfast @ Break"], bell = app.switches["Evening reminder"], bar = app.buttons["Settings"]
+        let chip = app.buttons["Show Breakfast @ Break"], bell = app.switches["Reminder"], bar = app.buttons["Settings"]
         let meal = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Break'")).firstMatch
         XCTAssertFalse(chip.exists || bell.exists || app.buttons["Choose schools"].exists || app.links["Privacy"].exists, "no settings under the menu")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Thu, Dec 10'")).firstMatch.exists, "no tile for the next day")
@@ -218,6 +218,35 @@ final class HLCheck: XCTestCase {
         app.launchArguments += ["-HLScreen", "settings", "-HLDelay", "1.2"]
         app.launch(); XCTAssertTrue(app.buttons["Choose schools"].waitForExistence(timeout: 40), "Settings during the opening"); sleep(3); snap("scroll-2-settings")
         app.buttons["Day"].tap(); sleep(1); XCTAssertTrue(button("Hellgate Hawks. Go").isHittable, "the logo is in its tile"); snap("scroll-3-day")
+    }
+
+    /// The reminder and its time, on the phone's real date (the log says what the phone was told: HLRemind).
+    func testReminder() {
+        app.launchArguments = ["-HLFresh", "YES", "-hl-schools", "(hellgate)", "-hl-likes-hint", "YES"] + site
+        app.launch()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 40), "the app didn't open"); sleep(4)
+        app.buttons["Settings"].tap(); sleep(1)
+        let bell = app.switches["Reminder"], picker = app.datePickers.firstMatch
+        XCTAssertFalse(picker.exists, "no time while it's off"); expect("7:30 PM, school nights", "the time it starts with"); snap("settings-r1-off")
+        bell.tap()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 10), "the phone asks"); ask.tap(); sleep(2)
+        expect("Done. 7:30 PM on school nights.", "turned on"); XCTAssertTrue(picker.exists, "the time shows"); snap("settings-r2-on")
+        let pick = { (h: String, m: String, half: String, name: String) in
+            picker.tap(); sleep(1)
+            if self.app.pickerWheels.count < 3 { picker.buttons.firstMatch.tap(); sleep(1) }
+            self.app.pickerWheels.element(boundBy: 0).adjust(toPickerWheelValue: h)
+            self.app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: m)
+            self.app.pickerWheels.element(boundBy: 2).adjust(toPickerWheelValue: half)
+            sleep(1); self.snap(name)
+            self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap(); sleep(2)
+        }
+        pick("6", "45", "AM", "settings-r3-wheel"); expect("Done. 6:45 AM on school days.", "a morning time"); snap("settings-r4-morning")
+        pick("8", "15", "PM", "settings-r5-wheel"); expect("Done. 8:15 PM on school nights.", "an evening time"); snap("settings-r6-evening")
+        app.terminate()
+        app.launchArguments = site; app.launch(); XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 40)); sleep(4)
+        app.buttons["Settings"].tap(); sleep(1); expect("8:15 PM, school nights", "still there after opening it again")
+        bell.tap(); sleep(1); expect("Reminder off.", "turned off"); XCTAssertFalse(picker.exists, "the time goes away"); snap("settings-r7-off")
     }
 
     func test7DaysOff() {

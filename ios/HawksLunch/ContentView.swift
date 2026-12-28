@@ -1135,22 +1135,43 @@ struct ReminderTile: View {
     @EnvironmentObject var m: AppModel
     @State private var asking = false
     var body: some View {
-        HStack(spacing: 12) {
-            GlyphView(.bell, size: 24).foregroundColor(Theme.ink).padding(.leading, -2)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Reminder").font(.hl(16, .bold)).foregroundColor(Theme.ink)
-                Text(m.reminderNote ?? "7:30 PM, school nights").font(.hl(13.5)).foregroundColor(Theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                GlyphView(.bell, size: 24).foregroundColor(Theme.ink).padding(.leading, -2)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Reminder").font(.hl(16, .bold)).foregroundColor(Theme.ink)
+                    Text(m.reminderNote ?? Reminders.words(m.reminderAt)).font(.hl(13.5)).foregroundColor(Theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Toggle("Reminder", isOn: Binding(get: { m.reminderOn || asking }, set: { on in
+                    asking = on
+                    Task { if on { await m.turnReminderOn() } else { await m.turnReminderOff() }; asking = false }
+                }))
+                .labelsHidden()
+                .tint(Theme.greenLine)
             }
-            Spacer(minLength: 0)
-            Toggle("Evening reminder", isOn: Binding(get: { m.reminderOn || asking }, set: { on in
-                asking = on
-                Task { if on { await m.turnReminderOn() } else { await m.turnReminderOff() }; asking = false }
-            }))
-            .labelsHidden()
-            .tint(Theme.greenLine)
+            if m.reminderOn {
+                HStack(spacing: 12) {
+                    Text("Time").font(.hl(16, .bold)).foregroundColor(Theme.ink).accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    DatePicker("Reminder time", selection: time, displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                        .tint(Theme.greenLine)
+                        .environment(\.timeZone, School.tz)
+                        .environment(\.calendar, School.cal)
+                }
+                .padding(.leading, 34)
+            }
         }
         .tile()
+    }
+    /// The time as the phone's own picker wants it: a moment on some day.
+    private var time: Binding<Date> {
+        Binding(get: { School.at(m.now.day, hour: m.reminderAt / 60, minute: m.reminderAt % 60) }, set: { d in
+            let c = School.cal.dateComponents([.hour, .minute], from: d)
+            m.setReminder(at: (c.hour ?? 19) * 60 + (c.minute ?? 30))
+        })
     }
 }
 

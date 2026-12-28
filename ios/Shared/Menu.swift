@@ -285,15 +285,15 @@ struct LunchMenu {
         return ("No meals listed", nil)
     }
 
-    /// The evening reminder for the night before `tomorrow` (same wording as the web reminder).
+    /// The reminder about a day's lunch: the evening before, or (today) that same day. The same words as the website's and Android's.
     /// name: the school's, for a family with kids at more than one.
-    func reminder(for tomorrow: Date, name: String = "") -> (title: String, body: String)? {
-        if School.isWeekend(tomorrow) { return nil }
-        let L = serving(.lunch, tomorrow), B = serving(.breakfast, tomorrow)
+    func reminder(for day: Date, today: Bool = false, name: String = "") -> (title: String, body: String)? {
+        if School.isWeekend(day) { return nil }
+        let L = serving(.lunch, day), B = serving(.breakfast, day)
         let lReal = L?.isReal ?? false, bReal = B?.isReal ?? false
         if !lReal && !bReal { return nil }
-        let when = name.isEmpty ? "Tomorrow" : "\(name), tomorrow"
-        let title = lReal ? (L?.main.map { "\(when): \($0)" } ?? "\(when): see the lunch menu") : "\(when) (\(School.dow[School.weekday(tomorrow)]))"
+        let when = name.isEmpty ? (today ? "Today" : "Tomorrow") : "\(name), \(today ? "today" : "tomorrow")"
+        let title = lReal ? (L?.main.map { "\(when): \($0)" } ?? "\(when): see the lunch menu") : "\(when) (\(School.dow[School.weekday(day)]))"
         var parts: [String] = []
         if bReal { parts.append(B?.main.map { "Breakfast: \($0)" } ?? "Breakfast: see the menu") }
         if lReal { parts.append("Tap to pick School or Home") }

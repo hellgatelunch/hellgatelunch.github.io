@@ -1,5 +1,5 @@
 // The lunch menu app for iPhone. Reads the same school list and menus as the website (bigskylunch.com), keeps
-// the family's schools, favorites and School/Home picks on the phone, and schedules the 7:30 PM reminder as local
+// the family's schools, favorites and School/Home picks on the phone, and schedules the lunch reminder as local
 // notifications (no server, no push address). The widgets live in ../HawksLunchWidget.
 import BackgroundTasks
 import SwiftUI
@@ -47,6 +47,7 @@ enum Keys {
     static let gone = "hl-gone"          // the ones the family was told about
     static let hint = "hl-likes-hint"
     static let reminder = "hl-reminder-on"
+    static let reminderAt = "hl-reminder-at"   // minutes after midnight
     static func own(_ key: String, _ s: SchoolInfo) -> String { s.isFirst ? key : key + "@" + s.id }
 }
 
@@ -105,11 +106,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var show: [MealID: Bool]
     @Published private(set) var hintDone: Bool
     @Published private(set) var reminderOn: Bool
+    @Published private(set) var reminderAt = Reminders.at
     @Published var reminderNote: String?
 
     private let defaults = UserDefaults.standard
     private var menus: [String: LunchMenu] = [:]            // each school's, by id
     private var fetched: [String: Date] = [:]
+    private var settling: Task<Void, Never>?
     private var asked = Date.distantPast                    // when the app last looked for new menus
     private(set) var ready: Bool                            // it's clear which school to open with, or that there's one to pick
     private(set) var round = 0                              // goes up when a school is opened from the list: start on its first day
@@ -309,7 +312,7 @@ final class AppModel: ObservableObject {
         defaults.set(Dictionary(uniqueKeysWithValues: show.map { ($0.key.rawValue, $0.value) }), forKey: own(Keys.meals))
     }
 
-    // MARK: Evening reminder
+    // MARK: Reminder
 
     func turnReminderOn() async {
         let granted = await Reminders.requestPermission()
@@ -322,7 +325,17 @@ final class AppModel: ObservableObject {
         reminderOn = true
         defaults.set(true, forKey: Keys.reminder)
         await remind()
-        reminderNote = "Done. 7:30 PM on school nights."
+        reminderNote = "Done. " + Reminders.words(reminderAt, " on ") + "."
+    }
+
+    /// The family picked a time. The wheel says every minute it passes, so the phone is told once it has stopped.
+    func setReminder(at minutes: Int) {
+        guard minutes != reminderAt, (0..<24 * 60).contains(minutes) else { return }
+        reminderAt = minutes
+        defaults.set(minutes, forKey: Keys.reminderAt)
+        reminderNote = "Done. " + Reminders.words(minutes, " on ") + "."
+        settling?.cancel()
+        settling = Task { try? await Task.sleep(nanoseconds: 700_000_000); if !Task.isCancelled { await remind() } }
     }
 
     func turnReminderOff() async {
@@ -333,12 +346,26 @@ final class AppModel: ObservableObject {
     }
 }
 
-/// The 7:30 PM reminder, scheduled on the phone from the menus: one notification per school for each school
-/// night ahead that its menu covers. Rescheduled whenever the menus are fetched.
+/// The lunch reminder, scheduled on the phone from the menus: one notification per school for each school day ahead that
+/// its menu covers. Rescheduled whenever the menus are fetched. At the time the family picked (7:30 PM until they do): from
+/// 2 PM on it's about tomorrow's lunch, earlier in the day about today's. The app itself changes days at 2 PM too.
 enum Reminders {
     typealias Source = (school: SchoolInfo, menu: LunchMenu)
     static let taskID = "com.l33dot.hawkslunch.refresh"
     private static let prefix = "hl-evening-"
+
+    /// Minutes after midnight, in Montana.
+    static var at: Int {
+        let d = UserDefaults.standard
+        guard d.object(forKey: Keys.reminderAt) != nil else { return 19 * 60 + 30 }
+        return min(max(d.integer(forKey: Keys.reminderAt), 0), 24 * 60 - 1)
+    }
+    static func sameDay(_ at: Int) -> Bool { at < School.switchHour * 60 }
+    /// "7:30 PM, school nights"
+    static func words(_ at: Int, _ between: String = ", ") -> String {
+        let h = at / 60, m = at % 60
+        return "\(h % 12 == 0 ? 12 : h % 12):\(m < 10 ? "0" : "")\(m) \(h < 12 ? "AM" : "PM")" + between + (sameDay(at) ? "school days" : "school nights")
+    }
 
     static func requestPermission() async -> Bool {
         (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
@@ -355,13 +382,13 @@ enum Reminders {
         guard on, !all.isEmpty else { return }
         let status = await center.notificationSettings().authorizationStatus
         guard status == .authorized || status == .provisional else { return }
-        let today = School.now().day
+        let today = School.now().day, time = at, same = sameDay(time)
         // The phone keeps at most 64 of these. Night by night, so every school gets the nights that come first.
         var count = 0
         for i in 0..<45 { for s in all where count < (all.count == 1 ? 40 : 60) {
             let evening = School.add(today, i)
-            guard let msg = s.menu.reminder(for: School.add(evening, 1), name: all.count > 1 ? s.school.name : "") else { continue }
-            let fire = School.at(evening, hour: 19, minute: 30)
+            guard let msg = s.menu.reminder(for: same ? evening : School.add(evening, 1), today: same, name: all.count > 1 ? s.school.name : "") else { continue }
+            let fire = School.at(evening, hour: time / 60, minute: time % 60)
             let wait = fire.timeIntervalSinceNow
             guard wait > 60 else { continue }
             let content = UNMutableNotificationContent()
@@ -372,6 +399,9 @@ enum Reminders {
                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false))
             try? await center.add(req)
             count += 1
+            #if DEBUG
+            if count <= 3 { NSLog("HLRemind %@ | %@ | %@", fire.description, msg.title, msg.body) }
+            #endif
         } }
     }
 

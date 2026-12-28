@@ -4,8 +4,8 @@
 // The page and the app talk over "BigSkyApp" (web/app.js, web/school.js), which only our own address can see. The page says:
 //   {"do": "drawn"}                                  the page's own opening screen is on the screen
 //   {"do": "bars", "light": "#F2F3F1", "dark": "#0F110F"}   what color goes behind the phone's bars
-//   {"do": "reminder", "set": "on" | "off", "schools": ["hellgate"]}   the 7:30 PM reminder; without "set" it only asks
-// and the app answers {"reminder": "on" | "off" | "blocked", "asked": true} (asked: the family just tapped the switch).
+//   {"do": "reminder", "set": "on" | "off", "at": "19:30", "schools": ["hellgate"]}   the lunch reminder; without "set" or "at" it only asks
+// and the app answers {"reminder": "on" | "off" | "blocked", "at": "19:30", "asked": true} (asked: the family just changed something).
 package app.netlify.hawkslunch.twa;
 
 import android.Manifest;
@@ -296,7 +296,8 @@ public class LauncherActivity extends Activity {
         JSONArray a = o.optJSONArray("schools");
         for (int i = 0; a != null && i < a.length(); i++) schools.add(a.optString(i));
         Reminder.schools(this, schools);
-        String want = o.optString("set");
+        String want = o.optString("set"), at = o.optString("at");
+        if (!at.isEmpty()) { Reminder.at(this, at); if (want.isEmpty()) { answer(true); return; } }
         if (want.equals("off")) { Reminder.off(this); answer(true); }
         else if (!want.equals("on")) answer(false);
         else if (Reminder.allowed(this)) { Reminder.on(this); answer(true); }
@@ -325,6 +326,6 @@ public class LauncherActivity extends Activity {
     private void answer(boolean asked) {
         if (page == null) return;
         String now = blocked() ? "blocked" : Reminder.isOn(this) && Reminder.allowed(this) ? "on" : "off";
-        page.postMessage("{\"reminder\":\"" + now + "\",\"asked\":" + asked + "}");
+        page.postMessage("{\"reminder\":\"" + now + "\",\"at\":\"" + Reminder.at(this) + "\",\"asked\":" + asked + "}");
     }
 }

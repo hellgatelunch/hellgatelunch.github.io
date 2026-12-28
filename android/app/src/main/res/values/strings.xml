@@ -3,7 +3,7 @@
     <string name="appName">Big Sky Lunch</string>
     <string name="no_connection">No connection. The menu shows here once you\'re online.</string>
     <string name="try_again">Try again</string>
-    <string name="reminder_channel">Evening reminder</string>
+    <string name="reminder_channel">Lunch reminder</string>
     <!-- Home-screen widgets -->
     <string name="widget_school_label">School for this widget</string>
     <string name="widget_lunch_label">Big Sky Lunch: lunch (thin)</string>

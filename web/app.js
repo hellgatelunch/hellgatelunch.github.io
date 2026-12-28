@@ -1162,7 +1162,12 @@
     });
   }
   // In our own Android app: the app sets the alarm and shows the message. It's asked how things are, and answers.
-  var phoneSays = "";
+  // The family picks the time. Before 2 PM it's about that day's lunch, after that about the next day's (Reminder.java).
+  var phoneSays = "", phoneAt = "19:30";
+  function reminderTime() {
+    var h = +phoneAt.slice(0, 2);
+    return (h % 12 || 12) + phoneAt.slice(2) + (h < 12 ? " AM" : " PM") + "|" + (h < SWITCH_HOUR ? "school days" : "school nights");
+  }
   function phoneCard(note) {
     var btn = $("reminder-go"), blocked = phoneSays === "blocked", on = phoneSays === "on";
     if (!phoneSays) return tellPhone({ do: "reminder", schools: mine }); // the card shows once it has answered
@@ -1170,7 +1175,14 @@
     btn.hidden = blocked;
     btn.disabled = false;
     btn.setAttribute("aria-checked", String(on));
-    $("reminder-status").textContent = blocked ? "Notifications are blocked for " + APP + ". Allow them in your phone's settings to get the reminder." : note || "7:30 PM, school nights";
+    $("reminder-status").textContent = blocked ? "Notifications are blocked for " + APP + ". Allow them in your phone's settings to get the reminder." : note || reminderTime().replace("|", ", ");
+    var time = $("reminder-at");
+    $("reminder-when").hidden = !on;
+    time.value = phoneAt;
+    time.onchange = function () {
+      if (/^\d\d:\d\d$/.test(time.value)) tellPhone({ do: "reminder", at: time.value, schools: mine });
+      else time.value = phoneAt; // the phone's own "Clear"
+    };
     btn.onclick = function () {
       btn.disabled = true;
       btn.setAttribute("aria-checked", String(!on));
@@ -1181,7 +1193,8 @@
     var d = safeParse(e.data) || {}, before = phoneSays;
     if (!/^(on|off|blocked)$/.test(d.reminder) || (!d.asked && d.reminder === before)) return; // nothing new: keep what the card says
     phoneSays = d.reminder;
-    phoneCard(!d.asked ? "" : phoneSays === "on" ? "Done. 7:30 PM on school nights." : before === "on" ? "Reminder off." : "No problem. Turn it on any time.");
+    if (/^\d\d:\d\d$/.test(d.at)) phoneAt = d.at;
+    phoneCard(!d.asked ? "" : phoneSays === "on" ? "Done. " + reminderTime().replace("|", " on ") + "." : before === "on" ? "Reminder off." : "No problem. Turn it on any time.");
   };
   function reminderOn() {
     var btn = $("reminder-go");

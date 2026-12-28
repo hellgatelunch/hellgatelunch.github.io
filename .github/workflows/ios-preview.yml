@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","today","race","schools","schools-2"]') }}
+        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","today","reminder","race","schools","schools-2"]') }}
     runs-on: macos-latest
     timeout-minutes: 50
     permissions:
@@ -143,6 +143,7 @@ jobs:
             schools) ONLY="testSchools1Pick testSchools2Hellgate testSchools3Planner";;
             schools-2) ONLY="testSchools4Sort";;
             today) ONLY="test4Today";;
+            reminder) ONLY="testReminder";;
             race) ONLY="test9RaceA test9RaceB";;
             race-1*) ONLY="test9RaceA";;
             swipe*) ONLY="test9FirstSwipe test9BusySwipe";;
@@ -167,6 +168,7 @@ jobs:
           cp "$RUNNER_TEMP/check.log" preview/check.log
           xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLFinger"' > preview/fingers.log 2>/dev/null || true
           xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLLogo"' > preview/logos.log 2>/dev/null || true
+          xcrun simctl spawn "$UDID" log show --last 20m --style compact --predicate 'eventMessage CONTAINS "HLRemind"' > preview/reminders.log 2>/dev/null || true
           cp "$RUNNER_TEMP/try-it.log" preview/ || true
           if [ "$CODE" != 0 ]; then
             xcrun simctl spawn "$UDID" log show --last 15m --style compact --predicate 'process == "HawksLunch" OR eventMessage CONTAINS "com.l33dot.hawkslunch"' 2>/dev/null | tail -20000 > preview/phone.log || true
