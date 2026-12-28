@@ -339,6 +339,9 @@ final class HLCheck: XCTestCase {
         app.buttons["Show 2 schools"].tap(); sleep(6)
         app.buttons["Settings"].tap(); sleep(1); app.buttons["Choose schools"].tap(); sleep(1); snap("schools-33-yours")
         XCTAssertTrue(app.staticTexts["Your schools"].exists && app.staticTexts["More schools"].exists && above("River Bend", "Trout Run") && above("Trout Run", "Aspen Grove"), "this family's schools on top")
+        XCUIDevice.shared.appearance = .dark; sleep(2); snap("schools-34-yours-dark")
+        app.buttons["Sort by town"].tap(); sleep(1); snap("schools-35-town-dark")
+        XCUIDevice.shared.appearance = .light
     }
 
     /// Changing screens at any moment of the opening must never leave half of the old one behind.
