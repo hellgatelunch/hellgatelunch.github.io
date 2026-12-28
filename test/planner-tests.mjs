@@ -119,6 +119,7 @@ await test("no answer: the last published menus and schools stay; never any answ
 console.log("The menu planner: schools");
 await test("Hellgate comes out of the planner exactly as the app has it", async () => {
   const t = setup(); assert.deepEqual(await t.list(), S.listForApps(S.BUILT_IN).schools);
+  t.find("hellgate").settings.town = "Missoula, MT"; assert.equal((await t.list())[0].town, "Missoula, MT", "its town in the planner wins");
 });
 const many = () => { const t = setup(); for (const s of SAMPLES) t.addSample(s, AT); return t; };
 await test("a school switched on is in the list with its own colors, meals and logo; switched off, it's gone, menu and all", async () => {
@@ -141,7 +142,7 @@ await test("a new school with nothing published yet has an empty menu, and one w
   const t = many(); t.find("cedar-creek").logo_url = null; delete t.find("cedar-creek").settings.town; t.find("river-bend").logo_url = "https://elsewhere.example/x.png";
   const list = await t.list(), m = await t.menu({ months: {}, days: {}, noLunch: [], typed: {}, breakfast: { months: {}, days: {}, noLunch: [] } }, "cedar-creek");
   assert.deepEqual([m.days, m.months], [{}, {}]);
-  assert.equal(list.find(s => s.id === "cedar-creek").town, "", "the planner doesn't ask for a town");
+  assert.equal(list.find(s => s.id === "cedar-creek").town, "", "no town in the planner");
   for (const id of ["cedar-creek", "river-bend"]) {
     const { logo } = list.find(s => s.id === id); assert.equal(logo, `data/schools/${id}/${id}-000000000000.png`);
     assert.ok((await P.plannerLogo(t.o, id, logo.split("/").pop())).equals(fs.readFileSync(path.join(ROOT, "menu/school-logo.png"))));

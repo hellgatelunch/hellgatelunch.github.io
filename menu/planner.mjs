@@ -91,8 +91,8 @@ function schoolFrom(row, origin) {
   const at = logoAddress(row.logo_url, origin), file = at && `${row.slug}-${crypto.createHash("sha256").update(at).digest("hex").slice(0, 12)}.png`;
   const school = {
     id: row.slug,
-    // Hellgate keeps the name and town it has always had in the app.
-    name: first ? HELLGATE.name : name, full: first ? name : "", town: first ? HELLGATE.town : words(isObj(row.settings) ? row.settings.town : "", 40),
+    // Hellgate keeps the name it has always had in the app, and its town until the planner has one.
+    name: first ? HELLGATE.name : name, full: first ? name : "", town: words(isObj(row.settings) ? row.settings.town : "", 40) || (first ? HELLGATE.town : ""),
     colors: { main: c.main, high: c.high, light: c.light, line: c.line },
     meals, breakNote: meals.includes("break") ? words(served.get("break").sublabel, 40) : "", salad: saladOf(row, served.get("lunch")),
     logo: file || !first ? `data/schools/${row.slug}/${file || row.slug + NO_LOGO}` : logoPath(HELLGATE),
