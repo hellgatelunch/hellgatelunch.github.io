@@ -114,7 +114,9 @@ final class HLCheck: XCTestCase {
         let gone = { !back.exists || !back.isHittable }
         XCTAssertTrue(gone(), "not there today")
         swipe(0.6); expect("Thursday, Tomorrow", "a swipe"); XCTAssertTrue(back.isHittable, "there on another day"); snap("today-1-another-day")
-        XCTAssertGreaterThan(back.frame.minY, text("Thursday, Tomorrow").frame.maxY - 6, "under the date")
+        // The date's own area reaches down to the end of its tile, so this measures against the logo's tile next to it.
+        let tile = button("Hellgate Hawks").frame
+        XCTAssertTrue(back.frame.minY > tile.midY && back.frame.maxY <= tile.maxY + 1, "under the date, in its tile: \(back.frame) in \(tile)")
         text("Thursday, Tomorrow").tap(); usleep(700_000); snap("today-2-with-arrows")
         if app.buttons["Next day"].exists, app.buttons["Next day"].isHittable {
             XCTAssertEqual(back.frame.midX, (app.buttons["Previous day"].frame.minX + app.buttons["Next day"].frame.maxX) / 2, accuracy: 2, "in the middle of the arrows")
