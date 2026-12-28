@@ -26,8 +26,20 @@ enum Logos {
         return image
     }
 
-    static func fetch(_ s: SchoolInfo) async -> UIImage? {
+    /// Downloads on their way. One carries on when the row that asked for it goes away (sorted, searched, scrolled), and the
+    /// school's next row waits for the same one instead of starting over.
+    @MainActor private static var coming: [String: Task<UIImage?, Never>] = [:]
+    @MainActor static func fetch(_ s: SchoolInfo) async -> UIImage? {
         if let have = saved(s) { return have }
+        if let same = coming[s.logo] { return await same.value }
+        let download = Task.detached { await Self.download(s) }
+        coming[s.logo] = download
+        let image = await download.value
+        coming[s.logo] = nil
+        return image
+    }
+
+    private static func download(_ s: SchoolInfo) async -> UIImage? {
         guard let url = URL(string: s.logo, relativeTo: School.site)?.absoluteURL,
               let (data, resp) = try? await URLSession.shared.data(from: url),
               (resp as? HTTPURLResponse)?.statusCode == 200, data.count < 3_000_000, let image = UIImage(data: data) else { return nil }
