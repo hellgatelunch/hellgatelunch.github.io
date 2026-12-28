@@ -85,7 +85,7 @@ await part("reminder", async () => {
   check(await until(SEEN("#reminder")), "the reminder is in Settings"); shot("3-settings");
   await tap("#reminder-go"); shot("4-asks"); check(await press("Allow"), "the phone asks to allow notifications");
   check((await until(`document.getElementById("reminder-status").textContent.startsWith("Done")`, 8)), "it says it's on", await run(`document.getElementById("reminder-status").textContent`)); shot("5-on");
-  check(/Evening reminder is on/.test(sh("dumpsys notification --noredact")), "the 'reminder is on' message shows");
+  check(/title=String \(Reminder is on\)/.test(sh("dumpsys notification --noredact")), "the 'reminder is on' message shows");
   check(/twa\.REMIND/.test(sh("dumpsys alarm")), "the alarm is set");
   await tap("#reminder-at"); await sleep(1500); shot("5b-clock"); check(await press("Set|OK"), "a tap on the time opens the phone's own clock"); await sleep(800);
   check((await run(STATUS)) === "Done. 7:30 PM on school nights.", "the same time as before", await run(STATUS));
