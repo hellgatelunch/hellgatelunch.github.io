@@ -211,6 +211,14 @@ final class HLCheck: XCTestCase {
         app.launchArguments = ["-HLNow", "2026-12-09-09", "-HLSite", "http://localhost:8791/"] + extra
         app.launch()
     }
+    /// Taps a school in the list, pulling the list up first when it's behind the button at the bottom or further down.
+    private func pick(_ s: String) {
+        let b = button(s)
+        for _ in 0..<12 where !b.exists || b.frame.midY > app.windows.firstMatch.frame.height * 0.8 {
+            at(0.5, 0.7).press(forDuration: 0.05, thenDragTo: at(0.5, 0.5), withVelocity: 500, thenHoldForDuration: 0.2); usleep(400_000)
+        }
+        b.tap()
+    }
     func testSchools1Pick() {
         schools(["-HLFresh", "YES"])
         XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40), "a new family sees the list")
@@ -222,7 +230,7 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(button("River Bend School, Billings").exists && !button("Hellgate Hawks, Missoula").exists, "search by town"); snap("schools-02-search")
         q.typeText("zz\n"); sleep(1); XCTAssertTrue(app.staticTexts["No school found"].exists, "nothing found")
         q.tap(); q.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "\n"); sleep(1)
-        button("River Bend School, Billings").tap(); XCTAssertTrue(app.buttons["Show menu"].isEnabled, "one picked"); snap("schools-03-one")
+        pick("River Bend School, Billings"); XCTAssertTrue(app.buttons["Show menu"].isEnabled, "one picked"); snap("schools-03-one")
         app.buttons["Show menu"].tap()
         for i in 0..<8 { snap("schools-04-grow-\(i)") }
         XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 10), "its menu opens")
@@ -232,7 +240,7 @@ final class HLCheck: XCTestCase {
         app.buttons["Settings"].tap(); sleep(1); snap("schools-06-yours")
         XCTAssertTrue(app.buttons["Show Breakfast"].exists && !app.buttons["Show Breakfast @ Break"].exists, "it serves no break")
         app.buttons["Choose schools"].tap(); sleep(1); XCTAssertTrue(app.buttons["Close"].exists, "Close")
-        button("Hellgate Hawks, Missoula").tap(); button("Pine Ridge Bears, Butte").tap(); sleep(1)
+        pick("Hellgate Hawks, Missoula"); pick("Pine Ridge Bears, Butte"); sleep(1)
         XCTAssertTrue(app.staticTexts["Uncheck one to pick another."].exists && !button("Cedar Creek").isEnabled, "three is the most"); snap("schools-07-three")
         app.buttons["Show 3 schools"].tap(); sleep(2); snap("schools-08-three-yours")
         XCTAssertTrue(button("Your school: Pine Ridge Bears").exists && app.buttons["Settings"].isSelected, "still in Settings, with all three")
@@ -254,7 +262,7 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(text("Wednesday, Today").waitForExistence(timeout: 40), "the menu opens"); sleep(3)
         XCTAssertTrue(button("Hellgate Hawks. Go").exists && !app.staticTexts["Find your school"].exists, "Hellgate, without a list")
         app.buttons["Settings"].tap(); sleep(1); app.buttons["Choose schools"].tap(); sleep(1); snap("schools-20-list")
-        button("Hellgate Hawks, Missoula").tap(); button("Cedar Creek").tap(); sleep(1)
+        pick("Hellgate Hawks, Missoula"); pick("Cedar Creek"); sleep(1)
         app.buttons["Show menu"].tap(); sleep(5); snap("schools-21-cedar")
         XCTAssertTrue(button("Cedar Creek Elementary. Go").exists, "opens the other one, on its menu"); XCTAssertTrue(app.buttons["Day"].isSelected, "not in Settings"); expect("Menu not posted", "nothing posted yet")
     }
@@ -280,7 +288,7 @@ final class HLCheck: XCTestCase {
         lunch("Beef Taco")
         schools(["-HLFresh", "YES"])
         XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40)); sleep(2)
-        button("River Bend School").tap(); button("Pine Ridge Bears").tap(); app.buttons["Show 2 schools"].tap()
+        pick("River Bend School"); pick("Pine Ridge Bears"); app.buttons["Show 2 schools"].tap()
         XCTAssertTrue(text("Beef Taco").waitForExistence(timeout: 15), "the published lunch"); sleep(2)
         lunch("Fresh Ravioli"); away()
         XCTAssertTrue(text("Fresh Ravioli").waitForExistence(timeout: 12), "a month published while the app was away"); snap("planner-1-back")
@@ -309,6 +317,28 @@ final class HLCheck: XCTestCase {
         XCTAssertFalse(text("Veggie Wrap").exists || app.buttons["Pick a school"].exists, "no menu, and nothing to pick")
         planner("{\"show\":\"river-bend\"}"); away()
         XCTAssertTrue(text("Veggie Wrap").waitForExistence(timeout: 15), "turned on again: back to its menu"); sleep(1); snap("planner-9-back")
+    }
+
+    /// A long list: by name, by town, a search with its Clear button, and the family's own schools on top.
+    func testSchools4Sort() {
+        planner("{\"more\":true}")
+        schools(["-HLFresh", "YES"])
+        XCTAssertTrue(app.staticTexts["Find your school"].waitForExistence(timeout: 40), "a new family sees the list"); sleep(3); snap("schools-30-name")
+        let above = { (a: String, b: String) in self.button(a).exists && self.button(b).exists && self.button(a).frame.minY < self.button(b).frame.minY }
+        XCTAssertTrue(app.buttons["Sort by name"].isSelected && above("Aspen Grove", "Blue Heron"), "by name")
+        app.buttons["Sort by town"].tap(); sleep(1); snap("schools-31-town")
+        XCTAssertTrue(app.buttons["Sort by town"].isSelected && app.staticTexts["Billings"].exists && app.staticTexts["Bozeman"].exists, "a heading for each town")
+        XCTAssertTrue(above("River Bend", "Sagebrush") && above("Sagebrush", "Aspen Grove"), "Billings before Bozeman")
+        let q = app.textFields["School or town"]
+        q.tap(); q.typeText("missoula"); sleep(1); snap("schools-32-search")
+        XCTAssertTrue(app.staticTexts["Missoula"].exists && button("Blue Heron").exists && !button("River Bend").exists, "one town")
+        app.buttons["Clear the search"].tap(); sleep(1)
+        XCTAssertTrue(button("River Bend").exists && !app.buttons["Clear the search"].exists, "cleared"); snap("schools-32b-cleared")
+        q.typeText("trout\n"); sleep(1); button("Trout Run").tap()
+        app.buttons["Clear the search"].tap(); sleep(1); q.typeText("river\n"); sleep(1); button("River Bend").tap()
+        app.buttons["Show 2 schools"].tap(); sleep(6)
+        app.buttons["Settings"].tap(); sleep(1); app.buttons["Choose schools"].tap(); sleep(1); snap("schools-33-yours")
+        XCTAssertTrue(app.staticTexts["Your schools"].exists && app.staticTexts["More schools"].exists && above("River Bend", "Trout Run") && above("Trout Run", "Aspen Grove"), "this family's schools on top")
     }
 
     /// Changing screens at any moment of the opening must never leave half of the old one behind.

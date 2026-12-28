@@ -45,7 +45,7 @@ enum Theme {
 /// The website's line icons, copied character for character from web/app.js and web/index.html
 /// (test/run-tests.mjs checks they still match), so the web, Android and iPhone apps draw the same pictures.
 enum Glyph {
-    case breakfast, brk, lunch, school, home, heart, bell, back, forward, check, search
+    case breakfast, brk, lunch, school, home, heart, bell, back, forward, check, search, clear
     case day, week, month, settings      // the bar at the bottom
 
     static func meal(_ id: MealID) -> Glyph { id == .breakfast ? .breakfast : id == .brk ? .brk : .lunch }
@@ -62,6 +62,7 @@ enum Glyph {
         case .back: return #"<path d="M14.5 5.5L8 12l6.5 6.5"/>"#
         case .check: return #"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#
         case .search: return #"<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>"#
+        case .clear: return #"<path d="M6.5 6.5l11 11"/><path d="M17.5 6.5l-11 11"/>"#
         case .day: return #"<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M11 14.5h2V16h-2z"/>"#
         case .week: return #"<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M7.8 15.3h8.4"/>"#
         case .month: return #"<path d="M7 5h10a3.5 3.5 0 0 1 3.5 3.5V17a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V8.5A3.5 3.5 0 0 1 7 5z"/><path d="M8 3v4"/><path d="M16 3v4"/><path d="M3.5 10h17"/><path d="M8 13.7h.01"/><path d="M12 13.7h.01"/><path d="M16 13.7h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/>"#

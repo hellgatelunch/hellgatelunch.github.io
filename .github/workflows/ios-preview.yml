@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","race","schools"]') }}
+        part: ${{ fromJSON(inputs.only_splash && '["pictures"]' || inputs.parts || '["pictures","taps-1","taps-2","race","schools","schools-2"]') }}
     runs-on: macos-latest
     timeout-minutes: 50
     permissions:
@@ -57,7 +57,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           npm ci --ignore-scripts --no-audit --no-fund > /dev/null
-          if [ "$PART" = schools ]; then export SAMPLES=2026-12-09; READY="samples are in"; else
+          if [ "$PART" = schools ] || [ "$PART" = schools-2 ]; then export SAMPLES=2026-12-09; READY="samples are in"; else
             export DAY=2026-12-09 PLANNER=empty; READY="app: "
             curl -sf --retry 5 --retry-all-errors https://hawkslunch.netlify.app/data/menu.json -o web/data/menu.json
           fi
@@ -140,6 +140,7 @@ jobs:
           case "$PART" in
             taps-1) ONLY="test1Day test2Picks test3Glance test4Week test9HomeScreen";;
             schools) ONLY="testSchools1Pick testSchools2Hellgate testSchools3Planner";;
+            schools-2) ONLY="testSchools4Sort";;
             race) ONLY="test9RaceA test9RaceB";;
             race-1*) ONLY="test9RaceA";;
             swipe*) ONLY="test9FirstSwipe test9BusySwipe";;

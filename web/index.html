@@ -100,7 +100,8 @@
     <h2 id="pick-title">Find your school</h2>
     <p id="pick-note" class="pnote" role="status" hidden></p>
     <p id="pick-sub" class="sub"></p>
-    <label id="find" class="find"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="text" placeholder="School or town" aria-label="School or town" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"></label>
+    <label id="find" class="find"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="q" type="text" placeholder="School or town" aria-label="School or town" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="search"><button id="q-clear" type="button" aria-label="Clear the search" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11"/><path d="M17.5 6.5l-11 11"/></svg></button></label>
+    <div id="sort" class="sort" role="group" aria-labelledby="sort-by" hidden><span id="sort-by">Sort by</span><div><button type="button" data-sort="name">Name</button><button type="button" data-sort="town">Town</button></div></div>
     <div id="list" class="list"></div>
     <div class="foot-bar"><p id="most" role="status" hidden>Uncheck one to pick another.</p><button id="pick-show" type="button">Pick a school</button></div>
   </div>

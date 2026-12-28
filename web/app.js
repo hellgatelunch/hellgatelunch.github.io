@@ -703,7 +703,7 @@
   }
 
   // ---------- choosing schools ----------
-  var want = [];
+  var want = [], order = "name";
   // The first card in Settings: this family's schools, and the way to choose others.
   function mySchools() {
     $("mine").innerHTML = mine.map(function (id) {
@@ -725,11 +725,34 @@
     }).catch(function (e) { if (window.console) console.error(e); trouble(x); });
   }
   function plainWords(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); }
+  // Just the town, without the state behind it.
+  function townOf(x) { return x.town.split(",")[0].trim(); }
+  function az(a, b) { return a.localeCompare(b, "en", { sensitivity: "base", numeric: true }); }
+  // The schools found, in parts with a heading: the ones this family already has first (so they're easy to take out), then
+  // the others by name, or town by town. A school without a town comes last.
+  function parts(hit) {
+    var all = hit.slice().sort(function (a, b) { return az(a.name, b.name); }), ours = function (x) { return mine.indexOf(x.id) >= 0; };
+    var yours = all.filter(ours), rest = all.filter(function (x) { return !ours(x); }), out = yours.length ? [["Your schools", yours]] : [];
+    if (order !== "town") return rest.length ? out.concat([[yours.length ? "More schools" : "", rest]]) : out;
+    rest.sort(function (a, b) { var s = townOf(a), t = townOf(b); return !s - !t || az(s, t); }); // the same town: still by name
+    rest.forEach(function (x) {
+      var t = townOf(x) || "No town listed", last = out[out.length - 1];
+      if (last && last[1] !== yours && !az(last[0], t)) last[1].push(x); else out.push([t, [x]]);
+    });
+    return out;
+  }
   function drawPicker() {
+    var towns = LIST.map(townOf).filter(function (t, i, all) { return t && all.findIndex(function (u) { return !az(t, u); }) === i; });
+    $("sort").hidden = towns.length < 2;
+    if ($("sort").hidden) order = "name";
+    Array.prototype.forEach.call($("sort").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-sort") === order)); });
+    $("q-clear").hidden = !$("q").value;
     var q = plainWords($("q").value).split(" ").filter(Boolean);
     var hit = LIST.filter(function (x) { var t = " " + plainWords([x.name, x.full, x.town].join(" ")); return q.every(function (w) { return t.indexOf(" " + w) >= 0; }); });
-    $("list").innerHTML = hit.map(function (x) {
-      return '<button type="button" class="sch" data-pick="' + x.id + '" style="--c:' + x.colors.main + '"><i class="ck">' + svg(CHECK) + "</i><span><b>" + esc(x.name) + "</b>" + (x.town ? "<span>" + esc(x.town) + "</span>" : "") + '</span><img src="' + x.logo + '" width="774" height="448" alt=""></button>';
+    $("list").innerHTML = parts(hit).map(function (p) {
+      return (p[0] ? "<h3>" + esc(p[0]) + "</h3>" : "") + p[1].map(function (x) {
+        return '<button type="button" class="sch" data-pick="' + x.id + '" style="--c:' + x.colors.main + '"><i class="ck">' + svg(CHECK) + "</i><span><b>" + esc(x.name) + "</b>" + (x.town ? "<span>" + esc(x.town) + "</span>" : "") + '</span><img src="' + x.logo + '" width="774" height="448" loading="lazy" alt=""></button>';
+      }).join("");
     }).join("") || (!LIST.length && !$("pick-note").hidden ? "" : '<div class="none"><b>' + (LIST.length ? "No school found" : "No schools yet") + "</b><p>" + (LIST.length ? "Check the spelling, or search by town." : "Please check back soon.") + "</p></div>");
     $("pick-sub").textContent = LIST.length > 1 ? "Pick up to " + MOST + " schools." : "";
     $("find").hidden = LIST.length < 2;
@@ -748,7 +771,7 @@
     finish();
     want = mine.slice();
     $("pick-note").textContent = note || ""; $("pick-note").hidden = !note;
-    $("q").value = "";
+    $("q").value = ""; order = "name";
     drawPicker();
     $("pick").hidden = false; $("pick").scrollTop = 0;
     $("app").inert = $("tabs").inert = true;
@@ -803,6 +826,12 @@
   // The family's other schools: their menus too, so a tap shows them at once and they're there without a connection.
   function others() { mine.forEach(function (id) { var x = byId(id); if (x && x !== SCH) getMenu(x.menu).catch(function () {}); }); }
   $("q").addEventListener("input", drawPicker);
+  $("q").addEventListener("keydown", function (e) { if (e.key === "Enter") e.target.blur(); }); // puts the keyboard away
+  $("q-clear").onclick = function () { $("q").value = ""; drawPicker(); $("q").focus(); };
+  $("sort").addEventListener("click", function (e) {
+    var to = e.target.getAttribute("data-sort");
+    if (to && to !== order) { order = to; drawPicker(); }
+  });
   $("pick-show").onclick = choose;
   $("pick-close").onclick = function () { closePicker(); var b = document.querySelector("[data-choose]"); if (b) b.focus({ preventScroll: true }); };
   $("list").addEventListener("click", function (e) {

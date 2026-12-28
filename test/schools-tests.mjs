@@ -85,6 +85,16 @@ await test("the list only has schools that are on, and reads back the same; odd 
   assert.throws(broken(o => { o.schools[0].name = "<img src=x>"; }));
 });
 
+await test("the school list: by name, town by town, a family's own schools first, and a school without a town last", () => {
+  const js = fs.readFileSync(path.join(ROOT, "web/app.js"), "utf8"), code = js.slice(js.indexOf("  // Just the town, without"), js.indexOf("  function drawPicker()"));
+  const list = [["otter", "Otter School", "Butte, Montana"], ["elk", "elk Elementary", "missoula, MT"], ["none", "Aspen School", ""], ["ten", "School 10", "Missoula, Montana"], ["two", "School 2", "Missoula"], ["bear", "Bear School", "Billings, Montana"]].map(([id, name, town]) => ({ id, name, town }));
+  const show = (mine, order) => JSON.parse(vm.runInNewContext(code + "; JSON.stringify(parts(list).map(p => [p[0], p[1].map(x => x.id)]))", { mine, order, list }));
+  assert.deepEqual(show([], "name"), [["", ["none", "bear", "elk", "otter", "two", "ten"]]]);
+  assert.deepEqual(show([], "town"), [["Billings", ["bear"]], ["Butte", ["otter"]], ["missoula", ["elk", "two", "ten"]], ["No town listed", ["none"]]]);
+  assert.deepEqual(show(["two", "bear"], "name"), [["Your schools", ["bear", "two"]], ["More schools", ["none", "elk", "otter", "ten"]]]);
+  assert.deepEqual(show(["elk"], "town"), [["Your schools", ["elk"]], ["Billings", ["bear"]], ["Butte", ["otter"]], ["Missoula", ["two", "ten"]], ["No town listed", ["none"]]]);
+});
+
 console.log("Several schools: the app's copy");
 const site = memStore(), app = memStore(), menus = memStore();
 const get = async url => {

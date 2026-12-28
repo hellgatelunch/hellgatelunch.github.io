@@ -3,7 +3,7 @@
 // planner is never written to. Used by tools/try-it.mjs and test/planner-tests.mjs.
 import crypto from "node:crypto";
 import http from "node:http";
-import { SAMPLES } from "./sample-schools.mjs";
+import { MORE, SAMPLES } from "./sample-schools.mjs";
 
 export const KEY = "sb_publishable_pretend";
 const id = slug => { const h = crypto.createHash("sha256").update(slug).digest("hex"); return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`; };
@@ -68,7 +68,7 @@ export const BREAKFASTS = [["Oatmeal", "Raisins", "Milk"], ["Egg Sandwich", "Ban
 export const BREAKS = [["Granola Bar", "Cheese Stick"], ["Muffin", "Apple Slices"]];
 
 // Hellgate with this month and the next one published, and with SAMPLES the made-up schools too. Change it while it runs:
-//   POST /pretend {"on":false} the planner can't be reached · {"site":false} the app's own site can't · {"hide":"pine-ridge"} its app is off, {"show":…} on · {"edit":["hellgate",{"brand":{…},"logo_url":"…"}]} "Name, logo & colors" · {"publish":["hellgate","lunch","2027-01",{…}]}
+//   POST /pretend {"on":false} the planner can't be reached · {"site":false} the app's own site can't · {"hide":"pine-ridge"} its app is off, {"show":…} on · {"more":true} ten more schools, false takes them away · {"edit":["hellgate",{"brand":{…},"logo_url":"…"}]} "Name, logo & colors" · {"publish":["hellgate","lunch","2027-01",{…}]}
 export async function startPlanner({ port, samples = false, from = new Date(), host = "127.0.0.1", publish = true }) {
   const planner = makePlanner(), address = `http://localhost:${port}`;
   const months = [0, 1].map(n => { const d = new Date(from.getFullYear(), from.getMonth() + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; });
@@ -84,6 +84,10 @@ export async function startPlanner({ port, samples = false, from = new Date(), h
       for (const k of ["on", "site"]) if (k in o) planner.state[k] = o[k];
       if (o.hide) planner.app(o.hide, false);
       if (o.show) planner.app(o.show, true);
+      if ("more" in o) {
+        planner.state.schools = planner.state.schools.filter(s => !MORE.some(m => m.record.id === s.slug));
+        if (o.more) for (const s of MORE) planner.addSample(s, address);
+      }
       if (o.edit) Object.assign(planner.find(o.edit[0]), o.edit[1]);
       if (o.publish) planner.publish(...o.publish);
       return r.writeHead(204).end();

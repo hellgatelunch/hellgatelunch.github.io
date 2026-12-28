@@ -70,6 +70,7 @@ struct PickerView: View {
     let close: () -> Void
     @State private var want: [String]
     @State private var search = ""
+    @State private var byTown = false
     @State private var spots: [String: Spot] = [:]
     @FocusState private var typing: Bool
 
@@ -87,6 +88,36 @@ struct PickerView: View {
             let t = " " + Self.plain("\(s.name) \(s.full) \(s.town)")
             return words.allSatisfy { t.contains(" " + $0) }
         }
+    }
+
+    /// Just the town, without the state behind it.
+    private static func town(_ s: SchoolInfo) -> String {
+        String(s.town.split(separator: ",", omittingEmptySubsequences: false).first ?? "").trimmingCharacters(in: .whitespaces)
+    }
+    private static func az(_ a: String, _ b: String) -> ComparisonResult { a.compare(b, options: [.caseInsensitive, .diacriticInsensitive, .numeric]) }
+    /// Sorting by town only helps when there is more than one.
+    private var towns: Bool {
+        let all = m.schools.map(Self.town).filter { !$0.isEmpty }
+        return all.contains { Self.az($0, all[0]) != .orderedSame }
+    }
+    private struct Part: Identifiable { let title: String; var schools: [SchoolInfo]; var id: String { title } }
+    /// The schools found, in parts with a heading: the ones this family already has first (so they're easy to take out),
+    /// then the others by name, or town by town. A school without a town comes last.
+    private func parts(byTown: Bool) -> [Part] {
+        let all = hits.sorted { Self.az($0.name, $1.name) == .orderedAscending }, have = Set(m.mine.map(\.id))
+        let yours = all.filter { have.contains($0.id) }, rest = all.filter { !have.contains($0.id) }
+        var out = yours.isEmpty ? [] : [Part(title: "Your schools", schools: yours)]
+        if !byTown {
+            if !rest.isEmpty { out.append(Part(title: yours.isEmpty ? "" : "More schools", schools: rest)) }
+            return out
+        }
+        var groups: [Part] = []
+        for s in rest {                                  // the same town: still by name
+            let t = Self.town(s)
+            if let i = groups.firstIndex(where: { Self.az($0.title, t) == .orderedSame }) { groups[i].schools.append(s) } else { groups.append(Part(title: t, schools: [s])) }
+        }
+        groups.sort { $0.title.isEmpty != $1.title.isEmpty ? $1.title.isEmpty : Self.az($0.title, $1.title) == .orderedAscending }
+        return out + groups.map { $0.title.isEmpty ? Part(title: "No town listed", schools: $0.schools) : $0 }
     }
 
     var body: some View {
@@ -110,18 +141,17 @@ struct PickerView: View {
                 }
                 if several {
                     Text("Pick up to \(SchoolInfo.most) schools.").font(.hl(16)).foregroundColor(Theme.muted).padding(.top, -4).padding(.bottom, 6)
-                    HStack(spacing: 10) {
-                        GlyphView(.search, size: 22).foregroundColor(Theme.muted)
-                        TextField("", text: $search, prompt: Text("School or town").foregroundColor(Theme.muted))
-                            .font(.hl(17, .medium)).foregroundColor(Theme.ink).focused($typing)
-                            .autocorrectionDisabled().submitLabel(.done).accessibilityLabel("School or town")
-                    }
-                    .padding(.horizontal, 18).frame(minHeight: 58)
-                    .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .contentShape(Rectangle()).onTapGesture { typing = true }
+                    finder
+                    if towns { sorter }
                 }
-                let found = hits
-                ForEach(found) { row($0, full: full) }
+                let found = parts(byTown: byTown && towns)
+                ForEach(found) { part in
+                    if !part.title.isEmpty {
+                        Text(part.title).font(.hl(16, .bold)).foregroundColor(Theme.ink)
+                            .padding(.horizontal, 4).padding(.top, part.id == found.first?.id ? 4 : 12).accessibilityAddTraits(.isHeader)
+                    }
+                    ForEach(part.schools) { row($0, full: full) }
+                }
                 if found.isEmpty && (several || m.gone == nil) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(several ? "No school found" : "No schools yet").font(.hl(20, .heavy)).foregroundColor(Theme.ink)
@@ -139,6 +169,44 @@ struct PickerView: View {
         .onPreferenceChange(Spots.self) { spots = $0 }
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { if !m.mine.isEmpty { close() } }
+    }
+
+    private var finder: some View {
+        HStack(spacing: 10) {
+            GlyphView(.search, size: 22).foregroundColor(Theme.muted)
+            TextField("", text: $search, prompt: Text("School or town").foregroundColor(Theme.muted))
+                .font(.hl(17, .medium)).foregroundColor(Theme.ink).focused($typing)
+                .autocorrectionDisabled().submitLabel(.done).accessibilityLabel("School or town")
+            if !search.isEmpty {
+                Button { search = ""; typing = true } label: {
+                    GlyphView(.clear, size: 20).foregroundColor(Theme.muted).frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).padding(.trailing, -12).accessibilityLabel("Clear the search")
+            }
+        }
+        .padding(.horizontal, 18).frame(minHeight: 58)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .contentShape(Rectangle()).onTapGesture { typing = true }
+    }
+
+    private var sorter: some View {
+        HStack(spacing: 0) {
+            Text("Sort by").font(.hl(16, .bold)).foregroundColor(Theme.ink).padding(.leading, 4)
+            Spacer(minLength: 8)
+            HStack(spacing: 0) { order("Name", town: false); order("Town", town: true) }
+                .padding(3).background(Theme.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }
+    }
+    private func order(_ name: String, town: Bool) -> some View {
+        Button { byTown = town } label: {
+            Text(name).font(.hl(15, .bold)).foregroundColor(byTown == town ? Theme.bg : Theme.muted).lineLimit(1)
+                .padding(.horizontal, 16).frame(minWidth: 82, minHeight: 44)
+                .background(byTown == town ? Theme.ink : .clear, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(Still())
+        .accessibilityLabel("Sort by \(name.lowercased())")
+        .accessibilityAddTraits(byTown == town ? .isSelected : [])
     }
 
     private func row(_ s: SchoolInfo, full: Bool) -> some View {
