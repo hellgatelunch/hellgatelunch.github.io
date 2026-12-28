@@ -2,6 +2,7 @@
 // This site's server makes both from the school menu planner (menu/planner.mjs). Families only ever choose schools here.
 (function () {
   "use strict";
+  if (document.documentElement.classList.contains("front")) return; // the front page (start.js), not the menu
 
   var APP = "Big Sky Lunch"; // the app's name, wherever this file says it
   var SWITCH_HOUR = 14; // after 2 PM, show the next school day
@@ -72,7 +73,7 @@
   // below tell the parent to swap it for a new one. Remembered for this visit, then the address is tidied.
   var OLD_ICON = /(^|[?&])from=old(&|$)/.test(location.search.slice(1));
   try {
-    if (OLD_ICON) { sessionStorage.setItem("hl-old-icon", "1"); history.replaceState(null, "", location.pathname + location.hash); }
+    if (OLD_ICON) { sessionStorage.setItem("hl-old-icon", "1"); history.replaceState(null, "", location.pathname + "?menu" + location.hash); }
     else OLD_ICON = sessionStorage.getItem("hl-old-icon") === "1";
   } catch (e) { /* private mode: still fine for this page load */ }
 
@@ -1011,7 +1012,7 @@
     // Links opened from the Google app, Gmail, Messages, a QR scan, Facebook... open in that app's
     // built-in browser, which looks like Chrome to the page but has no "Add to Home screen". So the
     // first step is always "be in Chrome", with a button that hands the page to the real Chrome app.
-    var chrome = "intent://" + esc(location.host + location.pathname) + "#Intent;scheme=https;package=com.android.chrome;end";
+    var chrome = "intent://" + esc(location.host + location.pathname) + "?menu#Intent;scheme=https;package=com.android.chrome;end";
     return "<li>Make sure you're in <strong>Chrome</strong>. If this page opened inside another app, its "
       + glyph(VDOTS) + " menu says <strong>Open in Chrome</strong>: tap that, or this button."
       + '<a class="btn btn-quiet open-chrome" href="' + chrome + '">Open in Chrome</a></li>'
@@ -1229,7 +1230,7 @@
   // ---------- starting ----------
   // A link to one school (on its flyer): …/?school=pine-ridge. The address is tidied once it's read.
   var asked = (location.search.match(/[?&]school=([a-z0-9-]{1,40})(?:&|$)/) || [])[1] || "";
-  if (asked) try { history.replaceState(null, "", location.pathname + location.search.replace(/([?&])school=[a-z0-9-]+(&|$)/, function (m, a, z) { return z ? a : ""; }) + location.hash); } catch (e) { /* the address stays as it is */ }
+  if (asked) try { history.replaceState(null, "", location.pathname + ["?menu"].concat(location.search.slice(1).split("&").filter(function (p) { return p && !/^(school|menu)(=|$)/.test(p); })).join("&") + location.hash); } catch (e) { /* the address stays as it is */ }
 
   // The schools this family picked, without any that are switched off now.
   function savedSchools() {

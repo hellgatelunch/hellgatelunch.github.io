@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Big Sky Lunch</title>
 <link rel="canonical" href="https://bigskylunch.com/">
-<meta name="description" content="Today's breakfast and lunch, plus this week's menus, at your kid's school, straight from the school's monthly menus.">
+<meta name="description" content="Your school's breakfast and lunch menus for today, this week and the whole month. On the web, iPhone and Android.">
 <meta name="theme-color" content="#29610B" data-then="#F2F3F1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#29610B" data-then="#0F110F" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -108,6 +108,55 @@
     <div class="foot-bar"><p id="most" role="status" hidden>Uncheck one to pick another.</p><button id="pick-show" type="button">Pick a school</button></div>
   </div>
 </div>
+<!-- The front page of bigskylunch.com, for people in a browser (start.js decides). The phone apps never show it. -->
+<div id="front">
+  <header class="f-top">
+    <a class="f-name" href="./"><img src="icons/icon-192.png" width="44" height="44" loading="lazy" alt="">Big Sky Lunch</a>
+    <nav aria-label="Pages"><a href="#for-schools">For schools</a><a href="support/">Help</a></nav>
+  </header>
+  <main>
+    <section class="f-hero">
+      <div>
+        <h1>What’s for lunch?</h1>
+        <p class="f-lead">Your school's breakfast and lunch menus for today, this week and the whole month.</p>
+        <p class="f-label">Pick your school</p>
+        <div id="f-schools"><a class="f-school" href="./?school=hellgate" style="--c: #29610B"><span><b>Hellgate Hawks</b><small>Missoula, Montana</small></span><img src="img/hawks-logo.png" width="774" height="448" loading="lazy" alt=""></a></div>
+        <a id="f-see" href="./?school=hellgate">See the menu</a>
+        <p class="f-get"><a href="https://apps.apple.com/us/app/id6844276379">Get the iPhone app</a><span>Android app coming soon</span></p>
+      </div>
+      <div class="f-phones"><picture class="f-a"><source media="(prefers-color-scheme: dark)" srcset="img/front/day-dark.webp"><img src="img/front/day-light.webp" width="720" height="1565" loading="lazy" decoding="async" alt="Today's menu in the app"></picture><picture class="f-b"><source media="(prefers-color-scheme: dark)" srcset="img/front/week-dark.webp"><img src="img/front/week-light.webp" width="720" height="1565" loading="lazy" decoding="async" alt="The week's lunches in the app"></picture></div>
+    </section>
+
+    <section class="f-tiles">
+      <div class="f-tile f-7">
+        <div class="f-t"><h2>The whole month</h2><p>See what's coming, and which days there's no school.</p></div>
+        <div class="f-shot"><picture><source media="(prefers-color-scheme: dark)" srcset="img/front/month-dark.webp"><img src="img/front/month-light.webp" width="1100" height="786" loading="lazy" decoding="async" alt="The month in the app"></picture></div>
+      </div>
+      <div class="f-tile f-5">
+        <div class="f-t"><h2>School or home?</h2><p>Choose for each day, and tap the heart on foods your kids love.</p></div>
+        <div class="f-shot"><picture><source media="(prefers-color-scheme: dark)" srcset="img/front/picks-dark.webp"><img src="img/front/picks-light.webp" width="900" height="1056" loading="lazy" decoding="async" alt="School or Home for each day"></picture></div>
+      </div>
+      <div class="f-tile f-5">
+        <div class="f-t"><h2>A reminder the night before</h2><p>Tomorrow's lunch at 7:30 PM, on school nights.</p></div>
+        <div class="f-note"><img src="icons/icon-192.png" width="46" height="46" loading="lazy" alt=""><div><p><span>Big Sky Lunch</span><span>7:30 PM</span></p><b>Tomorrow: Beef Nachos</b>Black Beans · Peaches</div></div>
+      </div>
+      <div class="f-tile f-7">
+        <div class="f-t"><h2>On your home screen</h2><p>Add a widget and see lunch without opening the app.</p></div>
+        <div class="f-wid">
+          <div class="f-w"><p><i class="f-y">TODAY</i><span>Wed, Dec 9</span></p><div class="f-two"><div><i class="f-y"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 18h19"/><path d="M7 18a5 5 0 0 1 10 0"/><path d="M12 6v3"/><path d="M5.6 10.6l2 2"/><path d="M18.4 10.6l-2 2"/></svg>BREAKFAST</i><b>Cinnamon Roll</b><small>String Cheese · Mandarin Oranges</small></div><div><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/></svg>LUNCH</i><b>Beef Pepperoni Pizza</b><small>Carrots/Ranch · Apple Slices</small></div></div></div>
+          <div class="f-w" aria-hidden="true"><i class="f-y"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v5a2.5 2.5 0 0 0 5 0V3"/><path d="M8.5 3v18"/><path d="M17 21V3c2 1.2 3 3.8 3 8h-3"/></svg>TODAY</i><b>Beef Pepperoni Pizza</b><small>Carrots/Ranch · Apple Slices</small><small>Wed, Dec 9</small></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="f-band" id="for-schools">
+      <div><h2>Want your school here?</h2><p>Your kitchen staff plan the month online and publish it. Families see it on their phones.</p></div>
+      <a class="f-mail" href="mailto:bigskylunch.app@gmail.com">bigskylunch.app@gmail.com</a>
+    </section>
+  </main>
+  <footer class="f-foot"><span>Free for families. No account, no ads, no tracking.</span><div><a href="privacy/">Privacy</a><a href="support/">Help</a></div></footer>
+</div>
+<script src="front.js"></script>
 <script src="motion.js"></script>
 <script src="app.js"></script>
 </body>

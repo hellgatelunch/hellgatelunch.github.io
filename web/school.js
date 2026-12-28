@@ -18,6 +18,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = color || m.getAttribute("data-then"); });
   }
   window.SchoolLook = { ok: ok, apply: apply, bars: bars };
+  if (root.classList.contains("front")) return; // the front page has its own look
   try {
     var saved = JSON.parse(localStorage.getItem("hl-look") || "null");
     if (ok(saved) && saved.id !== "hellgate") { apply(saved); bars(saved.colors.main); }

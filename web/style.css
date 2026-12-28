@@ -382,6 +382,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 /* Nothing but the logo at first. The phone's own green screen goes away as soon as this page shows a picture or some words,
    so words that arrived before the logo left the green empty for a moment. */
 .bare .app { display: none; }
+#front { display: none; } /* bigskylunch.com's front page: see start.js */
 .intro.go { animation: none; }
 .intro i { position: absolute; inset: 0; background: var(--cover, var(--green)); }
 /* The shrinking green tile: two bars and four round corners, so the phone can move it without redrawing anything */

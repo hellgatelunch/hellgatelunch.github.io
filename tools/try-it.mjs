@@ -15,7 +15,7 @@ import { BlobsServer } from "@netlify/blobs/server";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const [APP, ADMIN, PLAN] = [Number(process.env.APP_PORT || 8791), Number(process.env.ADMIN_PORT || 8792), Number(process.env.PLANNER_PORT || 8793)];
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".ics": "text/calendar; charset=utf-8" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".ics": "text/calendar; charset=utf-8" };
 
 const directory = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "try-it-"));
 const blobs = new BlobsServer({ directory, token: "local" });

@@ -23,7 +23,7 @@ plugins {
 def twaManifest = [
     applicationId: 'app.netlify.hawkslunch.twa',
     hostName: 'bigskylunch.com', // The domain being opened in the TWA.
-    launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
+    launchUrl: '/?menu', // The start path for the TWA. Must be relative to the domain.
     name: 'Big Sky Lunch', // The application name.
     launcherName: 'Big Sky Lunch', // The name shown on the Android Launcher.
     themeColor: '#29610B', // The color used for the status bar.

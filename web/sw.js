@@ -3,7 +3,7 @@
 var VERSION = "v51";
 var SHELL = "hellgate-shell-" + VERSION;
 var DATA = "hellgate-data";
-var SHELL_FILES = ["./", "index.html", "style.css", "start.js", "motion.js", "school.js", "app.js", "manifest.webmanifest",
+var SHELL_FILES = ["./", "index.html", "style.css", "start.js", "front.css", "front.js", "motion.js", "school.js", "app.js", "manifest.webmanifest",
   "icons/favicon-32.png", "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-192.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png", "img/hawks-logo.png",
   "fonts/roboto-latin-400-normal.woff2", "fonts/roboto-latin-500-normal.woff2", "fonts/roboto-latin-700-normal.woff2", "fonts/roboto-latin-900-normal.woff2"];
 
@@ -57,7 +57,7 @@ self.addEventListener("notificationclick", function (e) {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
     for (var i = 0; i < list.length; i++) if ("focus" in list[i]) return list[i].focus();
-    return self.clients.openWindow("./");
+    return self.clients.openWindow("./?menu");
   }));
 });
 

@@ -6,15 +6,15 @@ import { readFileSync, appendFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, normalize } from "node:path";
 
 const [dir, port, log, key, cert] = process.argv.slice(2);
-const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".ics": "text/calendar" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webmanifest": "application/manifest+json", ".ics": "text/calendar" };
 const PROBE = `(function () {
   var q = [], last = "", T0 = performance.timeOrigin, mq = matchMedia("(display-mode: standalone)");
   function say(o) { o.t = Math.round(performance.now()); q.push(o); }
   function look(why) {
     var i = document.querySelector("#intro > img"), r = i && i.getBoundingClientRect(), c = document.getElementById("intro");
-    var o = { why: why, app: mq.matches, vis: document.visibilityState, win: innerWidth + "x" + innerHeight, out: outerWidth + "x" + outerHeight, dpr: devicePixelRatio, scr: screen.width + "x" + screen.height, z: document.documentElement.style.zoom,
+    var o = { why: why, app: mq.matches, vis: document.visibilityState, win: innerWidth + "x" + innerHeight, out: outerWidth + "x" + outerHeight, dpr: devicePixelRatio, scr: screen.width + "x" + screen.height, z: document.documentElement.style.zoom, front: document.documentElement.classList.contains("front"),
       logo: r ? [r.x, r.y, r.width, r.height].map(function (v) { return +v.toFixed(1); }) : null, go: !!c && c.classList.contains("go") };
-    var k = JSON.stringify([o.app, o.vis, o.win, o.dpr, o.logo, o.go]);
+    var k = JSON.stringify([o.app, o.vis, o.win, o.dpr, o.logo, o.go, o.front, o.z]);
     if (k !== last) { last = k; say(o); }
   }
   say({ why: "start", at: Math.round(T0), ref: document.referrer, prerender: !!document.prerendering, sw: !!(navigator.serviceWorker && navigator.serviceWorker.controller) });
