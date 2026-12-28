@@ -55,6 +55,8 @@ struct ContentView: View {
                 .onChange(of: nav.toTop) { _ in withAnimation(calm ? nil : .easeOut(duration: 0.3)) { proxy.scrollTo("top", anchor: .top) } }
                 .task { await stage(proxy) }
             }
+            // Typing the reminder's time leaves the page and its bar where they are. (The school list does make room.)
+            .ignoresSafeArea(.keyboard, edges: .bottom)
             .onAppear { nav.width = width }
             .accessibilityHidden(m.picking)
             .overlay {

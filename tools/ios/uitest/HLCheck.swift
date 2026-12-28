@@ -239,10 +239,17 @@ final class HLCheck: XCTestCase {
             self.app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: m)
             self.app.pickerWheels.element(boundBy: 2).adjust(toPickerWheelValue: half)
             sleep(1); self.snap(name)
-            self.app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap(); sleep(2)
+            self.at(0.5, 0.79).tap(); sleep(2)
+            XCTAssertEqual(self.app.pickerWheels.count, 0, "a tap beside the wheel closes it")
         }
         pick("6", "45", "AM", "settings-r3-wheel"); expect("Done. 6:45 AM on school days.", "a morning time"); snap("settings-r4-morning")
         pick("8", "15", "PM", "settings-r5-wheel"); expect("Done. 8:15 PM on school nights.", "an evening time"); snap("settings-r6-evening")
+        // A tap on the wheel's own numbers brings up the keyboard: the bar at the bottom stays where it was.
+        let bar = app.buttons["Settings"].frame
+        picker.tap(); sleep(1)
+        if app.pickerWheels.count < 3 { picker.buttons.firstMatch.tap(); sleep(1) }
+        app.pickerWheels.element(boundBy: 0).tap(); sleep(2); snap("settings-r6-typing")
+        XCTAssertEqual(app.buttons["Settings"].frame.minY, bar.minY, accuracy: 1, "the bar moved for the keyboard")
         app.terminate()
         app.launchArguments = site; app.launch(); XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 40)); sleep(4)
         app.buttons["Settings"].tap(); sleep(1); expect("8:15 PM, school nights", "still there after opening it again")
