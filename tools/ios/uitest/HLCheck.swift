@@ -13,7 +13,9 @@ final class HLCheck: XCTestCase {
     private func open(_ extra: [String] = []) {
         app.launchArguments = ["-HLNow", "2026-12-09-09", "-hl-likes-hint", "YES", "-hl-likes", "()", "-hl-plan", "{}"] + site + extra
         app.launch()
-        XCTAssertTrue(text("Wednesday").waitForExistence(timeout: 40), "the menu didn't show up")
+        XCTAssertTrue(text("Wednesday").waitForExistence(timeout: 40), "the app didn't open")
+        // The date is there before the menu is, and a Mac that's far too busy can need a while for the menu.
+        XCTAssertTrue(app.staticTexts["Week At A Glance"].waitForExistence(timeout: 60), "the menu didn't show up")
         sleep(3)
     }
     private func text(_ s: String) -> XCUIElement { app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", s)).firstMatch }
