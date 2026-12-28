@@ -59,8 +59,13 @@ if REPLACE and state == "WAITING_FOR_REVIEW":
              {"data": {"type": "reviewSubmissions", "id": waiting[0]["id"], "attributes": {"canceled": True}}})
     for _ in range(40):
         state = asc.get(f"/v1/appStoreVersions/{v['id']}")["data"]["attributes"]["appStoreState"]
-        sub = asc.get(f"/v1/reviewSubmissions/{waiting[0]['id']}")["data"]["attributes"]["state"]
-        if state in EDITABLE and sub == "COMPLETE":
+        try:
+            sub = asc.get(f"/v1/reviewSubmissions/{waiting[0]['id']}")["data"]["attributes"]["state"]
+        except ApiError as e:     # sometimes Apple drops a cancelled submission completely
+            if e.code != 404:
+                raise
+            sub = "gone"
+        if state in EDITABLE and sub in ("COMPLETE", "gone"):
             break
         time.sleep(6)
     say(f"Took version {was} out of review (now {state}, submission {sub}).")
