@@ -55,6 +55,14 @@
             </intent-filter>
         </receiver>
 
+        <!-- Answers Chrome about the reminder it still has from before the update. Only the browser the old version used gets an answer. -->
+        <service android:name=".widget.OldReminder" android:exported="true">
+            <intent-filter>
+                <action android:name="android.support.customtabs.trusted.TRUSTED_WEB_ACTIVITY_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
+
         <!-- Home-screen widget (app/src/main/java/.../widget/MenuWidget.java) -->
         <receiver android:name=".widget.MenuWidget$LunchWidget"
             android:label="@string/widget_lunch_label"

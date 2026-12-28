@@ -14,7 +14,7 @@ H="$(openssl x509 -subject_hash_old -noout -in "$T/ca.pem").0"; D=/data/misc/use
 "$ADB" shell mkdir -p $D; "$ADB" push "$T/ca.pem" $D/$H > /dev/null
 "$ADB" shell "chown -R system:system $D; chmod 755 $D; chmod 644 $D/$H; restorecon -R $D; ls -laZ $D"
 # Chrome: skip its welcome screens, take this machine for the live site, and trust the test-signed app as the Play one.
-FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --host-resolver-rules="MAP bigskylunch.com:443 127.0.0.1:8443, MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://bigskylunch.com"'   # this one takes a single address
+FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --remote-allow-origins=* --ignore-certificate-errors --host-resolver-rules="MAP bigskylunch.com:443 127.0.0.1:8443, MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://bigskylunch.com"'   # this one takes a single address
 # real: nothing is pretended. The signed app, the real website, and Chrome checks for itself that they belong together.
 [ "$VARIANTS" = real ] && FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check'
 # desktop: only the website new, on a phone whose Chrome has "Desktop site" on. The app must still be full size.
@@ -37,6 +37,13 @@ fi
 "$ADB" shell dumpsys window | grep -m6 -E 'InsetsSource.*(statusBars|navigationBars|displayCutout)'
 "$ADB" shell settings put system screen_off_timeout 1800000
 "$ADB" shell input keyevent 82
+if [ "$VARIANTS" = update ]; then # from 1.0.41 to the app without Chrome
+  node tools/android/opening-server.mjs "$RUNNER_TEMP/old/web" 8443 film/update-page.txt "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & SRV=$!
+  sleep 1; "$ADB" reverse tcp:8443 tcp:8443
+  node --experimental-websocket tools/android/update-test.mjs; kill $SRV; rm -f film/update-page.txt
+  "$ADB" logcat -d | grep -E 'AndroidRuntime|cr_|TWA|TrustedWeb|hawkslunch|GCM|FCM' | tail -500 > film/update-logcat.txt
+  ls film; exit 0
+fi
 "$ADB" install -r "$RUNNER_TEMP/app.apk"
 if [ "$VARIANTS" = own ]; then # the app without Chrome
   node --experimental-websocket tools/android/app-test.mjs

@@ -38,6 +38,16 @@ public class Reminder extends BroadcastReceiver {
 
     public static boolean isOn(Context c) { return prefs(c).getBoolean("on", false); }
 
+    /** Whether the family ever turned it on or off in this app. */
+    static boolean wasSet(Context c) { return prefs(c).contains("on"); }
+
+    /** The old reminder (OldReminder.java) came, and nobody has set this one yet: from now on it's this one, tonight's too. */
+    static void takeOver(Context c) {
+        if (wasSet(c)) return;
+        prefs(c).edit().putBoolean("on", true).putString("done", "").apply();
+        c.sendBroadcast(new Intent(c, Reminder.class).setAction(DUE));
+    }
+
     /** Whether the phone lets this app show notifications. */
     public static boolean allowed(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);

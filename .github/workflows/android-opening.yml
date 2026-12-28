@@ -4,7 +4,8 @@
 # It films on Android 16 with an old Chrome (133) and on Android 17 with a newer one, which puts its copy of the opening
 # screen in another place, with the thin gesture line and with a tall camera bar and three buttons. The cases: old =
 # website and app from before, app = only the app new, web = only the website new, new = both new, desktop = like web, with "Desktop site" on in Chrome,
-# own = the app without Chrome, used like a family would (tools/android/app-test.mjs). It never fails, so it never sends an email: read the films and page.txt it leaves.
+# own = the app without Chrome, used like a family would (tools/android/app-test.mjs), update = updating to it from 1.0.41,
+# whose reminder lived in Chrome (tools/android/update-test.mjs, about the reminder only). It never fails, so it never sends an email: read the films and page.txt it leaves.
 name: Android opening film
 on:
   workflow_dispatch:
@@ -57,7 +58,12 @@ jobs:
           printf 'hw.lcd.width=640\nhw.lcd.height=1428\nhw.lcd.density=240\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel on > "$RUNNER_TEMP/emu.log" 2>&1 &
           export JAVA_HOME="$JAVA_HOME_17_X64"
-          if [ "${{ matrix.web }}" = real ]; then gh run download "$SIGNED_RUN" -n play-bundle -D "$RUNNER_TEMP/signed" && cp "$RUNNER_TEMP"/signed/*.apk "$RUNNER_TEMP/app.apk"; else
+          if [ "${{ matrix.web }}" = update ]; then
+            # main is 1.0.41 until this branch goes live; 9fcd8d8 is 1.0.53.
+            npm ci --ignore-scripts --no-audit --no-fund > /dev/null
+            git worktree add -q --detach "$RUNNER_TEMP/old" "$BEFORE"; git worktree add -q --detach "$RUNNER_TEMP/between" 9fcd8d8
+            for a in "old $RUNNER_TEMP/old" "between $RUNNER_TEMP/between" "new $PWD"; do (cd "${a#* }/android" && ./gradlew --no-daemon -q assembleDebug) && cp "${a#* }/android/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/${a%% *}.apk"; done
+          elif [ "${{ matrix.web }}" = real ]; then gh run download "$SIGNED_RUN" -n play-bundle -D "$RUNNER_TEMP/signed" && cp "$RUNNER_TEMP"/signed/*.apk "$RUNNER_TEMP/app.apk"; else
           git worktree add -q --detach "$RUNNER_TEMP/old" "$BEFORE"
           APP="$RUNNER_TEMP/old/android"; case "${{ matrix.web }}" in app|new|own) APP="$PWD/android";; esac
           (cd "$APP" && ./gradlew --no-daemon -q assembleDebug) && cp "$APP/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/app.apk"
