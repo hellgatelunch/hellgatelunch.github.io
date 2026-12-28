@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="appName">Big Sky Lunch</string>
-    <string name="no_connection">No connection. The menu shows here once you\'re online.</string>
+    <string name="no_connection">No connection. This page needs the internet.</string>
     <string name="try_again">Try again</string>
     <string name="reminder_channel">Lunch reminder</string>
     <!-- Home-screen widgets -->

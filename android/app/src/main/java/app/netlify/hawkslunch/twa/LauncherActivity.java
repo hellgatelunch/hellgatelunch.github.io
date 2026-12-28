@@ -15,6 +15,7 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -219,23 +220,25 @@ public class LauncherActivity extends Activity {
     private void noConnection() {
         if (offline != null) return;
         float dp = getResources().getDisplayMetrics().density;
+        int color = dark() ? barsDark : barsLight, ink = bright(color) ? 0xFF141613 : Color.WHITE; // the page's own colors
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
-        box.setBackgroundColor(green);
+        box.setBackgroundColor(color);
         box.setPadding(Math.round(32 * dp), 0, Math.round(32 * dp), 0);
         TextView words = new TextView(this);
         words.setText(R.string.no_connection);
-        words.setTextColor(Color.WHITE);
+        words.setTextColor(ink);
         words.setTextSize(20);
         words.setGravity(Gravity.CENTER);
         TextView again = new TextView(this);
         again.setText(R.string.try_again);
-        again.setTextColor(green);
+        again.setTextColor(color);
         again.setTextSize(18);
         again.setTypeface(again.getTypeface(), android.graphics.Typeface.BOLD);
         again.setGravity(Gravity.CENTER);
         again.setBackgroundResource(R.drawable.button);
+        again.setBackgroundTintList(ColorStateList.valueOf(ink));
         again.setOnClickListener(v -> web.reload());
         LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(Math.round(200 * dp), Math.round(56 * dp));
         at.topMargin = Math.round(24 * dp);
@@ -249,11 +252,13 @@ public class LauncherActivity extends Activity {
 
     private boolean dark() { return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }
 
+    private static boolean bright(int color) { return Color.red(color) * .299 + Color.green(color) * .587 + Color.blue(color) * .114 > 150; }
+
     private void paintBars() {
         int color = dark() ? barsDark : barsLight;
         screen.setBackgroundColor(color);
         getWindow().setBackgroundDrawable(new ColorDrawable(color)); // newer phones tint the three buttons' bar with this
-        boolean bright = Color.red(color) * .299 + Color.green(color) * .587 + Color.blue(color) * .114 > 150;
+        boolean bright = bright(color);
         WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), screen);
         c.setAppearanceLightStatusBars(bright);
         c.setAppearanceLightNavigationBars(bright);

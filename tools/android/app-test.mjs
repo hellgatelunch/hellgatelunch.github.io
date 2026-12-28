@@ -63,7 +63,7 @@ async function film(name, start) {
 }
 const part = async (name, f) => { try { await f(); } catch (e) { say(`FAIL ${name}: ${String(e && e.message).slice(0, 300)}`); shot("trouble-" + name.replace(/\W+/g, "-")); } };
 
-sh("cmd alarm set-timezone America/Denver"); sh("settings put global auto_time 0"); sh("settings put system accelerometer_rotation 0"); sh("cmd uimode night yes"); await sleep(1500);
+sh("cmd alarm set-timezone America/Denver"); sh("settings put global auto_time 0"); sh("settings put global hide_error_dialogs 1"); /* a slow test phone: "Pixel Launcher isn't responding" over everything */ sh("settings put system accelerometer_rotation 0"); sh("cmd uimode night yes"); await sleep(1500);
 say("     the phone: " + sh("cmd uimode night").trim() + ", Android " + sh("getprop ro.build.version.release").trim());
 await part("first opening", async () => {
   sh("am force-stop com.android.chrome");
