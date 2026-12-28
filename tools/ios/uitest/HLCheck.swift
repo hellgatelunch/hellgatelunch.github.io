@@ -74,6 +74,7 @@ final class HLCheck: XCTestCase {
     func test2Picks() {
         open()
         let school = app.buttons["School"].firstMatch, home = app.buttons["Home"].firstMatch
+        for _ in 0..<20 where !(school.isHittable && home.isHittable) { sleep(1) }   // a Mac that's far too busy is still playing the opening
         school.tap(); usleep(500_000); XCTAssertTrue(school.isSelected, "School is chosen"); snap("pick-1-school")
         home.tap(); usleep(500_000); XCTAssertTrue(home.isSelected && !school.isSelected, "Home is chosen"); snap("pick-2-home")
         home.tap(); usleep(500_000); XCTAssertFalse(home.isSelected, "tapping again clears it")
