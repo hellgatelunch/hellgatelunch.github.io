@@ -20,14 +20,16 @@ const clock = d => sh(`date ${d}`); // MMDDhhmmYYYY.ss, Montana time
 const keys = webpush.generateVAPIDKeys();
 
 // A page of Chrome's or of the app's, over the debugging door that test phones have.
+let door = 9500; // a new one each time: a connection that's still open would keep answering for the page before
 async function page(socket, url) {
+  try { adb("forward", "--remove-all"); } catch (e) {} const port = ++door;
   for (let i = 0; i < 60; i++) {
     await sleep(500);
     try {
       const at = typeof socket === "function" ? socket() : socket; if (!at) continue;
-      adb("forward", "tcp:9444", "localabstract:" + at);
-      const t = (await (await fetch("http://127.0.0.1:9444/json", { signal: AbortSignal.timeout(3000) })).json()).find(x => x.type === "page" && x.url.startsWith(url)); if (!t) continue;
-      const ws = new WebSocket(t.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/, "ws://127.0.0.1:9444")), waiting = new Map(), events = []; let n = 0;
+      adb("forward", "tcp:" + port, "localabstract:" + at);
+      const t = (await (await fetch(`http://127.0.0.1:${port}/json`, { signal: AbortSignal.timeout(3000) })).json()).find(x => x.type === "page" && x.url.startsWith(url)); if (!t) continue;
+      const ws = new WebSocket(t.webSocketDebuggerUrl.replace(/ws:\/\/[^/]*/, "ws://127.0.0.1:" + port)), waiting = new Map(), events = []; let n = 0;
       await new Promise((r, x) => { ws.onopen = r; ws.onerror = x; });
       ws.onmessage = e => { const m = JSON.parse(e.data); if (m.method) events.push(m); if (waiting.has(m.id)) { waiting.get(m.id)(m); waiting.delete(m.id); } };
       const ask = (method, params = {}) => Promise.race([new Promise(r => { const id = ++n; waiting.set(id, r); ws.send(JSON.stringify({ id, method, params })); }), sleep(30000).then(() => ({ late: true }))]);
@@ -44,6 +46,7 @@ const inApp = () => page(() => { const pid = sh(`pidof ${PKG}`).trim(); return p
 // Every message the phone shows or showed, and whose it is.
 const seen = () => { const l = []; for (const r of sh("dumpsys notification --noredact").split("NotificationRecord(").slice(1)) { const p = (r.match(/pkg=([\w.]+)/) || [])[1], t = (r.match(/android\.title=String \(([^\n]*)\)/) || [])[1]; if (t && (p === PKG || p === CHROME) && !l.some(x => x.p === p && x.t === t)) l.push({ p, t }); } return l; };
 const words = l => l.map(x => `${x.p === PKG ? "app" : "Chrome"}: ${x.t}`).join(" | ") || "nothing";
+const pending = () => /twa\.REMIND/.test(sh("dumpsys alarm | sed -n '/Pending alarm/,/Past-due/p'"));
 async function shows(title, s = 40) { for (let i = 0; i < s; i += 2) { const x = seen().find(x => x.t === title); if (x) return x; await sleep(2000); } return null; }
 
 let sub, real; // the phone's own address at Google for these messages
@@ -57,22 +60,27 @@ async function send(title) {
   const reg = c.events.filter(e => e.method === "ServiceWorker.workerRegistrationUpdated").flatMap(e => e.params.registrations).find(r => !r.isDeleted && r.scopeURL === SITE + "/");
   if (!reg) return "no worker"; await c.ask("ServiceWorker.deliverPushMessage", { origin: SITE, registrationId: reg.registrationId, data: text }); c.close(); return "sent";
 }
+// Google can be slow with the first message to a new phone: sent again until it's there.
+async function reach(title) { let x = null; for (let i = 0; i < 6 && !x; i++) { await send(title); x = await shows(title, 30); } return x; }
 // The site in Chrome itself, not through the app.
 async function chromeTab() { sh(`am start -W -n ${CHROME}/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d '${SITE}/?menu'`); return inChrome(); }
 
 // 1.0.41 with its reminder on, as a family has it.
 async function before() {
   sh(`date @${Math.floor(Date.now() / 1000)}`); adb("shell", `pm uninstall ${PKG} || true`); sh(`pm clear ${CHROME}`); await sleep(1500);
+  sh(`pm grant ${CHROME} android.permission.POST_NOTIFICATIONS`); // as on most phones; without it Chrome can't show anything by itself
   install("old"); sh(`pm grant ${PKG} android.permission.POST_NOTIFICATIONS`); open();
   const p = await inChrome(); if (!p) throw new Error("the old app didn't open");
-  check(await p.until(`navigator.serviceWorker.ready.then(()=>Notification.permission==="granted")`, 40), "1.0.41 may show messages", await p.run("Notification.permission"));
+  await p.until(`navigator.serviceWorker.ready.then(()=>true)`, 40); await sleep(2000);
+  if (await p.run("Notification.permission") !== "granted") say("     asked for permission, like the reminder's button: " + await p.run("Notification.requestPermission()"));
+  check(await p.until(`Notification.permission==="granted"`, 10), "1.0.41 may show messages", await p.run("Notification.permission"));
   real = false;
   for (let i = 0; i < 6 && !real; i++) {
     const s = await p.run(`navigator.serviceWorker.ready.then(r=>r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:"${keys.publicKey}"})).then(s=>JSON.stringify(s),e=>"no: "+e)`);
     if (s && s.startsWith("{")) { sub = JSON.parse(s); real = true; } else { say("     Google: " + s); await sleep(10000); }
   }
   say(`     messages go ${real ? "through Google, like the real ones" : "through Chrome's debugging door"}`); p.close();
-  const x = (await send("Tomorrow: the old way"), await shows("Tomorrow: the old way", 90)); check(x && x.p === PKG, "1.0.41 shows its reminder", words(seen()));
+  const x = await reach("Tomorrow: the old way"); check(x && x.p === PKG, "1.0.41 shows its reminder", words(seen()));
 }
 // The old one is really gone: Chrome has no permission and no address for it any more.
 async function gone() {
@@ -81,7 +89,7 @@ async function gone() {
   check(s === "denied, off", "Chrome dropped the old reminder", s); if (c) c.close(); sh("input keyevent HOME");
   check(!seen().some(x => x.t === "Tomorrow: a last one"), "and shows nothing more", words(seen()));
 }
-const own = () => ({ on: /name="on" value="true"/.test(sh(`cat /data/data/${PKG}/shared_prefs/reminder.xml`)), alarm: /twa\.REMIND/.test(sh("dumpsys alarm")) });
+const own = () => ({ on: /name="on" value="true"/.test(sh(`cat /data/data/${PKG}/shared_prefs/reminder.xml`)), alarm: pending() });
 const part = async (name, f) => { say("== " + name); try { await f(); } catch (e) { say(`FAIL ${name}: ${String(e && e.stack).slice(0, 500)}`); shot("trouble-" + name.replace(/\W+/g, "-").slice(0, 30)); } };
 
 sh("cmd alarm set-timezone America/Denver"); sh("settings put global auto_time 0"); sh("settings put global hide_error_dialogs 1"); sh("cmd notification set_dnd off");
@@ -100,7 +108,7 @@ await part("nobody touches anything", async () => {
   const next = reminderFor(menu, "2027-01-05"); clock("010519302027.30"); const y = await shows(next.title, 120); check(y && y.p === PKG, "the next evening it comes by itself", `wanted "${next.title}"; ${words(seen())}`);
 });
 await part("1.0.53 in between, then turned on in the app", async () => {
-  await before(); install("between"); await send("Tomorrow: with 1.0.53"); const x = await shows("Tomorrow: with 1.0.53", 60); check(x && x.p === CHROME, "(1.0.53 has the bug: Chrome shows the old one by itself)", words(seen()));
+  await before(); install("between"); const x = await reach("Tomorrow: with 1.0.53"); check(x && x.p === CHROME, "(1.0.53 has the bug: Chrome shows the old one by itself)", words(seen())); sh("cmd statusbar expand-notifications"); await sleep(1500); shot("2-the-bug"); sh("cmd statusbar collapse");
   install("new"); const p = await settings(); await p.run(`document.getElementById("reminder-go").click()`); check(await p.until(`${STATUS}.startsWith("Done")`), "the family turns the reminder on in the app", await p.run(STATUS)); p.close(); sh("input keyevent HOME");
   const want = reminderFor(menu, "2027-01-04"); clock("010419302027.30"); await sleep(1000); await send("Tomorrow: from Chrome"); const y = await shows(want.title, 120); check(y && y.p === PKG, "7:30 PM: the app's own reminder", words(seen()));
   await sleep(10000); check(!seen().some(x => x.t === "Tomorrow: from Chrome"), "only that one", words(seen())); shot("2-end"); await gone();
