@@ -17,6 +17,8 @@ H="$(openssl x509 -subject_hash_old -noout -in "$T/ca.pem").0"; D=/data/misc/use
 FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --host-resolver-rules="MAP bigskylunch.com:443 127.0.0.1:8443, MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://bigskylunch.com"'   # this one takes a single address
 # real: nothing is pretended. The signed app, the real website, and Chrome checks for itself that they belong together.
 [ "$VARIANTS" = real ] && FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check'
+# desktop: only the website new, on a phone whose Chrome has "Desktop site" on. The app must still be full size.
+[ "$VARIANTS" = desktop ] && FLAGS="$FLAGS --request-desktop-sites"
 "$ADB" shell "echo '$FLAGS' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line"
 "$ADB" shell settings put global development_settings_enabled 1
 "$ADB" shell cmd uimode night yes
@@ -61,7 +63,7 @@ if [ "$VARIANTS" = real ]; then
   ls -la film; exit 0
 fi
 for V in ${VARIANTS:-old}; do
-  D="$RUNNER_TEMP/old/web"; case "$V" in web|new) D="$PWD/web";; esac
+  D="$RUNNER_TEMP/old/web"; case "$V" in web|new|desktop) D="$PWD/web";; esac
   node tools/android/opening-server.mjs "$D" 8443 "film/$V-page.txt" "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & SRV=$!
   sleep 1; "$ADB" reverse tcp:8443 tcp:8443
   "$ADB" shell pm clear com.android.chrome

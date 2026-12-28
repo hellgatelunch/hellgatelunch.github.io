@@ -24,6 +24,9 @@
   --chip: var(--s-main, #29610B);        /* behind the small caps and houses, so white and yellow show on a light card */
   --tiny: var(--s-main, #29610B);        /* behind the small School and Home buttons in the week */
   --pick: 34px;
+  /* The phone's own bars around the page. --z: see start.js. */
+  --in-top: calc(env(safe-area-inset-top, 0px) / var(--z, 1)); --in-right: calc(env(safe-area-inset-right, 0px) / var(--z, 1));
+  --in-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--z, 1)); --in-left: calc(env(safe-area-inset-left, 0px) / var(--z, 1));
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -46,7 +49,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; overflow-anchor: none; scroll-padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+html { -webkit-text-size-adjust: 100%; overflow-anchor: none; scroll-padding-bottom: calc(92px + var(--in-bottom)); }
 body {
   margin: 0; overflow-x: hidden; overflow-x: clip;
   background: var(--bg); color: var(--ink);
@@ -62,7 +65,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 
 .app {
   position: relative; max-width: 480px; margin: 0 auto;
-  padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(92px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  padding: max(8px, var(--in-top)) max(16px, var(--in-right)) calc(92px + var(--in-bottom)) max(16px, var(--in-left));
   touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 /* While things move: copies of the tiles, above the real ones */
@@ -223,13 +226,13 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .tb .th { left: 0; width: 25%; translate: calc(var(--n) * 100%) 0; transition: translate .32s cubic-bezier(.3, .8, .25, 1); }
 .tb .th::before { content: ""; position: absolute; inset: 0; background: var(--on); }
 /* iPhones and computers: a floating pill, and the page fades out behind it */
-.ios .tabs { padding: 34px 21px max(12px, calc(env(safe-area-inset-bottom) - 13px)); background: linear-gradient(transparent, var(--bg) 70%); pointer-events: none; }
+.ios .tabs { padding: 34px 21px max(12px, calc(var(--in-bottom) - 13px)); background: linear-gradient(transparent, var(--bg) 70%); pointer-events: none; }
 .ios .tb { max-width: 368px; height: 62px; padding: 4px; border-radius: 31px; background: var(--bar); box-shadow: 0 6px 26px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .1); pointer-events: auto; }
 .ios .tb button { gap: 2px; border-radius: 27px; font-size: 11px; }
 .ios .tb .th { top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); }
 .ios .tb .th::before { border-radius: 27px; }
 /* Android: the whole width, in the color of the phone's own bar right below it */
-.and .tabs { padding: 0 8px env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: var(--bg); }
+.and .tabs { padding: 0 8px var(--in-bottom); border-top: 1px solid var(--line); background: var(--bg); }
 .and .tb { height: 70px; }
 .and .tb button { gap: 3px; font-size: 12.5px; }
 .and .tic { display: grid; place-items: center; height: 32px; }
@@ -323,7 +326,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .picking { overflow: hidden; }
 /* Pulling down to look for new menus. */
 .pulls { overscroll-behavior-y: contain; }
-.pull { position: fixed; z-index: 7; left: 50%; top: env(safe-area-inset-top); display: flex; align-items: center; justify-content: center; max-width: calc(100vw - 28px); min-width: 46px; height: 46px; padding: 0 11px; border-radius: 23px; background: var(--card); color: var(--mut); box-shadow: 0 2px 12px rgba(0, 0, 0, .28); transform: translate(-50%, -64px); font-size: 15px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.pull { position: fixed; z-index: 7; left: 50%; top: var(--in-top); display: flex; align-items: center; justify-content: center; max-width: calc(100vw - 28px); min-width: 46px; height: 46px; padding: 0 11px; border-radius: 23px; background: var(--card); color: var(--mut); box-shadow: 0 2px 12px rgba(0, 0, 0, .28); transform: translate(-50%, -64px); font-size: 15px; font-weight: 700; white-space: nowrap; pointer-events: none; }
 .pull .ic { width: 24px; height: 24px; }
 .pull.far, .pull.go { color: var(--ink); }
 .pull.glide { transition: transform .22s ease-out; }
@@ -332,7 +335,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .pull:has(span:not(:empty)) .ic { display: none; }
 @keyframes turn { to { transform: rotate(360deg); } }
 .pick { position: fixed; inset: 0; z-index: 8; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
-.pk { display: flex; flex-direction: column; gap: 10px; max-width: 480px; min-height: 100%; margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.pk { display: flex; flex-direction: column; gap: 10px; max-width: 480px; min-height: 100%; margin: 0 auto; padding: max(14px, var(--in-top)) max(16px, var(--in-right)) 0 max(16px, var(--in-left)); }
 .brand { display: flex; align-items: center; gap: 9px; min-height: 44px; font-size: 16px; font-weight: 700; }
 .brand i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--ink); color: var(--bg); font-size: 21px; }
 .brand button { margin-left: auto; height: 44px; padding: 0 16px; border-radius: 14px; background: var(--card); font-size: 14px; font-weight: 700; }
@@ -364,7 +367,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .none { padding: 18px; border-radius: 26px; background: var(--card); }
 .none b { display: block; font-size: 20px; font-weight: 900; letter-spacing: -.02em; line-height: 1.1; }
 .none p { margin-top: 6px; color: var(--mut); font-size: 15px; }
-.foot-bar { position: sticky; bottom: 0; margin: auto -16px 0; padding: 22px 16px max(18px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 22px); }
+.foot-bar { position: sticky; bottom: 0; margin: auto -16px 0; padding: 22px 16px max(18px, var(--in-bottom)); background: linear-gradient(transparent, var(--bg) 22px); }
 .foot-bar p { margin-bottom: 10px; font-size: 14.5px; font-weight: 700; line-height: 1.25; text-align: center; }
 .foot-bar button { width: 100%; height: 56px; border-radius: 18px; background: var(--ink); color: var(--bg); font-size: 17px; font-weight: 700; text-align: center; }
 .foot-bar button:disabled { background: var(--card); color: var(--mut); cursor: default; }
@@ -372,10 +375,10 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 /* ---------- the opening ---------- */
 /* Green from the very first moment: a phone may take its own green screen away just before this page has drawn anything */
 .op, .op body { background: var(--green); animation: ground 0s 15s forwards; }
-.intro { position: fixed; inset: 0; z-index: 9; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
+.intro { position: fixed; inset: 0; z-index: 9; padding: var(--in-top) 0 var(--in-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
 /* In the Android app, Chrome first measures the page as if its address bar were there, and takes it away a moment later.
    lvh is the height without it, so the logo is in its final place from the first picture. */
-@media (display-mode: standalone) { .intro { bottom: auto; height: 100lvh; } }
+@media (display-mode: standalone) { .intro { bottom: auto; height: calc(100lvh / var(--z, 1)); } }
 /* Nothing but the logo at first. The phone's own green screen goes away as soon as this page shows a picture or some words,
    so words that arrived before the logo left the green empty for a moment. */
 .bare .app { display: none; }

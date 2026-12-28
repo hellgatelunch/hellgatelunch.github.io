@@ -4,7 +4,8 @@
 window.HawksMotion = (function () {
   "use strict";
 
-  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  const less = matchMedia("(prefers-reduced-motion: reduce)");
+  const calm = { get matches() { return less.matches || document.documentElement.classList.contains("wide"); } }; // "wide": see start.js
   const clamp = t => Math.max(0, Math.min(1, t));
   const mix = (a, b, t) => a + (b - a) * t;
   const ease = t => { t = clamp(t); return t * t * (3 - 2 * t); };

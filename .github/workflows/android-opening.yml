@@ -3,7 +3,7 @@
 # "Before" is main, or any commit:  gh workflow run android-opening.yml --ref <branch> -f before=<commit>
 # It films on Android 16 with an old Chrome (133) and on Android 17 with a newer one, which puts its copy of the opening
 # screen in another place, with the thin gesture line and with a tall camera bar and three buttons. The cases: old =
-# website and app from before, app = only the app new, web = only the website new, new = both new. It never fails, so it never sends an email: read the films and page.txt it leaves.
+# website and app from before, app = only the app new, web = only the website new, new = both new, desktop = like web, with "Desktop site" on in Chrome. It never fails, so it never sends an email: read the films and page.txt it leaves.
 name: Android opening film
 on:
   workflow_dispatch:
