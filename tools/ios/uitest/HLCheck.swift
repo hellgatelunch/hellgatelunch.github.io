@@ -239,7 +239,7 @@ final class HLCheck: XCTestCase {
             self.app.pickerWheels.element(boundBy: 1).adjust(toPickerWheelValue: m)
             self.app.pickerWheels.element(boundBy: 2).adjust(toPickerWheelValue: half)
             sleep(1); self.snap(name)
-            self.at(0.5, 0.79).tap(); sleep(2)
+            self.at(0.5, 0.84).tap(); sleep(2)   // between Privacy and the bar
             XCTAssertEqual(self.app.pickerWheels.count, 0, "a tap beside the wheel closes it")
         }
         pick("6", "45", "AM", "settings-r3-wheel"); expect("Done. 6:45 AM on school days.", "a morning time"); snap("settings-r4-morning")
