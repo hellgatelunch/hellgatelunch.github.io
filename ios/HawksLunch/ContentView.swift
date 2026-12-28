@@ -318,6 +318,7 @@ struct DateTile: View {
     @EnvironmentObject var nav: Nav
     let width: CGFloat
     @State private var nudge: CGFloat = 0
+    @State private var away = false         // nav.away, a moment later: so it moves on its own, not with the words
 
     private func titles(_ d: Date) -> (String, String) {
         let month = School.monLong[School.month(d) - 1]
@@ -356,7 +357,7 @@ struct DateTile: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityAdjustableAction { nav.advance($0 == .increment ? 1 : -1) }
             .padding(.top, 11)
-            .offset(y: nav.arrows ? 0 : 18 * more)
+            .offset(y: nav.arrows || away ? 0 : 18 * more)
 
             HStack(spacing: 0) { arrow(-1); arrow(1) }
                 .padding(.horizontal, -8)
@@ -365,6 +366,7 @@ struct DateTile: View {
                 .opacity(nav.arrows ? 1 : 0)
                 .allowsHitTesting(nav.arrows)
                 .accessibilityHidden(!nav.arrows)
+            back
         }
         .padding(.horizontal, 14)
         .frame(width: width, height: 106 * more)
@@ -373,6 +375,33 @@ struct DateTile: View {
         .contentShape(Rectangle())
         .onTapGesture { if nav.tapOK { nav.arrows(!nav.arrows) } }
         .onChange(of: nav.arrows) { on in if on && !nav.calm { hint() } }
+        .onAppear { away = nav.away }
+        .onChange(of: nav.away) { on in withAnimation(nav.calm ? nil : .timingCurve(0.2, 0.9, 0.25, 1, duration: 0.28)) { away = on } }
+    }
+
+    /// Away from today: the way back, under the date, in today's green. It's named after the day it goes to: Today, or the next
+    /// school day in the afternoon and on days off. With the arrows out it's just the word, between them.
+    private var back: some View {
+        let more = Font.more
+        let name = nav.home == m.now.day ? "Today" : nav.home == School.add(m.now.day, 1) ? "Tomorrow" : date(nav.home)
+        return Button { if nav.tapOK { nav.goBack() } } label: {
+            HStack(spacing: 5) {
+                if !nav.arrows { GlyphView(.again, size: 17, weight: 2.6).transition(.opacity) }
+                Text(name).font(.hl(15, .bold)).lineLimit(1).minimumScaleFactor(0.75)
+            }
+            .foregroundColor(.adaptive(m.school.main, m.school.light))
+            .padding(.bottom, 4)
+            .frame(minWidth: 44)
+            .frame(height: 45 * more)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back to \(name)")
+        .padding(.horizontal, nav.arrows ? 20 * more : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: nav.arrows ? .bottom : .bottomLeading)
+        .opacity(away ? 1 : 0)
+        .allowsHitTesting(away)
+        .accessibilityHidden(!away)
     }
 
     private func arrow(_ n: Int) -> some View {

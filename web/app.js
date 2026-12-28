@@ -211,7 +211,7 @@
   var SCHOOL = '<path d="M12.24 3.56L23.22 9.05A0.51 0.51 0 0 1 23.22 9.96L22.39 10.37V14.6L23.28 17.73A0.54 0.54 0 0 1 22.77 18.48H20.25A0.54 0.54 0 0 1 19.71 17.73L20.6 14.6V11.25L12.24 15.43A0.54 0.54 0 0 1 11.76 15.43L0.78 9.96A0.51 0.51 0 0 1 0.78 9.05L11.76 3.56A0.54 0.54 0 0 1 12.24 3.56z" fill="currentColor" stroke="none"/><path d="M6 13.9L12 16.9L18 13.9V17.2C18 18.86 15.32 20.2 12 20.2 8.68 20.2 6 18.86 6 17.2z" fill="currentColor" stroke="none"/>'; // a solid graduation cap
   var HOME = '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5v11h13v-11"/><path d="M10 20.5v-6h4v6"/>';
   var CHECK = '<path d="M5 12.5l4.5 4.5L19 7.5"/>';
-  var BACK = '<path d="M14.5 5.5L8 12l6.5 6.5"/>', FWD = '<path d="M9.5 5.5L16 12l-6.5 6.5"/>';
+  var BACK = '<path d="M14.5 5.5L8 12l6.5 6.5"/>', FWD = '<path d="M9.5 5.5L16 12l-6.5 6.5"/>', RETURN = '<path d="M8.5 5L4 9.5 8.5 14"/><path d="M4 9.5h10.5a5 5 0 0 1 0 10H11"/>';
   function svg(paths) { return '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + paths + "</svg>"; }
 
   // A picture of the school's box, drawn in the text color (no white box). scale is about the text size.
@@ -286,6 +286,10 @@
       }).join("") + "</div>";
   }
 
+  // Not on the day (or its week) the app opens on. Then the date tile has a way back, named after that day: Today, or the
+  // next school day in the afternoon and on days off.
+  function away(v, k) { var h = key(picked.day); return h >= FIRST && h <= LAST && (v === "week" ? weekOf(k)[0] !== weekOf(h)[0] : k !== h); }
+  function homeName() { var h = key(picked.day); return h === TODAY ? "Today" : h === key(add(now.day, 1)) ? "Tomorrow" : short(h); }
   function dateTile() {
     var v = s.view, k = s.day, d = D(k), a = weekOf(k), t1, t2;
     if (v === "month" || (v === "day" && k === LAST && !mealFor("lunch", d) && !mealFor("breakfast", d))) { t1 = MONL[d.getMonth()]; t2 = d.getFullYear(); }
@@ -295,7 +299,8 @@
       t2 = short(a[0]) + " to " + (D(a[0]).getMonth() === D(a[4]).getMonth() ? num(a[4]) : short(a[4]));
     } else { t1 = dow(k); t2 = (k === TODAY ? "Today, " : k === key(add(now.day, 1)) ? "Tomorrow, " : "") + short(k); }
     var arr = function (n) { return '<button type="button" class="arr" data-go="' + n + '"' + (step(k, n) === k ? " disabled" : "") + ' aria-label="' + (n < 0 ? "Previous " : "Next ") + v + '">' + svg(n < 0 ? BACK : FWD) + "</button>"; };
-    return '<div class="t dt' + (arrowsOn ? " show" : "") + '" data-k="dt" data-ars><button type="button" class="ti" data-ars aria-expanded="' + arrowsOn + '"><b>' + t1 + "</b><span>" + t2 + '</span></button><span class="ars">' + arr(-1) + arr(1) + "</span></div>";
+    var off = away(v, k), back = homeName();
+    return '<div class="t dt' + (arrowsOn ? " show" : "") + (off ? " away" : "") + '" data-k="dt" data-ars><button type="button" class="ti" data-ars aria-expanded="' + arrowsOn + '"><b>' + t1 + "</b><span>" + t2 + '</span></button><span class="ars">' + arr(-1) + arr(1) + '</span><button type="button" class="tod" data-today aria-label="Back to ' + back + '">' + svg(RETURN) + back + "</button></div>";
   }
   function logoTile() { return '<button type="button" class="t lo" data-k="lo" data-still data-home aria-label="Go to today\'s menu"><img class="logo" src="' + SCH.logo + '" width="774" height="448" alt=""></button>'; }
   // The bar at the bottom. It stays put while the tiles above it change; its highlight glides on its own (style.css).
@@ -582,6 +587,7 @@
       release(begin("tick", 1, function () { setPlan(p[0], p[1]); }), true, 0, 260, 26);
       return bounce('.gl[data-day="' + p[0] + '"] .ic');
     }
+    if (b.hasAttribute("data-today")) return goHome();
     if (b.hasAttribute("data-home")) return s.view === "day" ? goHome() : setView("day", key(picked.day));
     if (a("day")) return go(a("day"));
     if (a("open")) return setView("day", a("open"));

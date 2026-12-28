@@ -90,7 +90,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .dt { height: 106px; padding: 0 14px; }
 .dt[data-ars] { cursor: pointer; }
 .ti { display: block; padding-top: 12px; color: var(--ink); translate: 0 17px; transition: translate .28s cubic-bezier(.2, .9, .25, 1); }
-.show .ti { translate: 0 0; }
+.show .ti, .away .ti { translate: 0 0; }
 .ti b { display: block; font-size: clamp(21px, 7.03vw, 27px); font-weight: 900; letter-spacing: -.035em; line-height: 1.02; white-space: nowrap; }
 .ti span { display: block; margin-top: 2px; font-size: 14.5px; line-height: 1.2; color: var(--mut); white-space: nowrap; }
 .ars { position: absolute; left: 0; right: 0; bottom: 0; height: 47px; display: grid; grid-template-columns: 1fr 1fr; opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }
@@ -99,6 +99,12 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .arr + .arr { justify-content: flex-end; }
 .arr .ic { stroke-width: 2.6; }
 .arr:disabled { opacity: .28; cursor: default; }
+/* Away from today: the way back, under the date, in today's green. With the arrows out it's just the word, between them. */
+.tod { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 5px; height: 47px; padding: 0 14px 5px; font-size: 15px; font-weight: 700; white-space: nowrap; color: var(--gtext); opacity: 0; visibility: hidden; transition: left .28s cubic-bezier(.2, .9, .25, 1), translate .28s cubic-bezier(.2, .9, .25, 1); }
+.away .tod { opacity: 1; visibility: inherit; }
+.tod .ic { font-size: 17px; stroke-width: 2.6; }
+.show .tod { left: 50%; translate: -50% 0; padding-inline: 5px; }
+.show .tod .ic { display: none; }
 /* The logo */
 .lo { display: grid; place-items: center; height: 106px; padding: 0; background: var(--green); }
 .logo { display: block; width: min(152px, 89%); height: auto; }
@@ -388,13 +394,14 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 @keyframes gone { to { visibility: hidden; } }
 @keyframes ground { to { background: var(--bg); } }
 
-@media (prefers-reduced-motion: reduce) { .ti, .ars, .tog, .tog::after, .tb .th { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ti, .ars, .tod, .tog, .tog::after, .tb .th { transition: none; } }
 /* The narrowest phones */
 @media (max-width: 350px) {
   .sm { padding: 14px 13px; }
   .lab { gap: 5px; font-size: 14px; }
   .sm .lab .ic { font-size: 17px; }
   .sm .row { gap: 2px; }
+  .tod { font-size: 14px; }
   .chip { gap: 4px; font-size: 12.5px; }
   .mb .gl { gap: 1px; }
   .mb .gl b { font-size: 16px; }

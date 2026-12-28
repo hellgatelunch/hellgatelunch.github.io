@@ -74,7 +74,8 @@ window.HawksMotion = (function () {
   const hang = (to, t, e) => { t.path.forEach(c => { const w = div(c, "display:contents"); to.appendChild(w); to = w; }); to.appendChild(e); };
   const parts = e => [...e.children].flatMap(c => c.classList.contains("row") ? [...c.children] : [c]);
   const sig = e => e.outerHTML.replace(/ (aria-label|data-plan|data-meal|data-food|data-t)="[^"]*"/g, "");
-  const fixed = e => e && e.matches(".heart,.seg,.ars"); // buttons fade in place instead of sliding
+  const fixed = e => e && e.matches(".heart,.seg,.ars,.tod"); // buttons fade in place instead of sliding
+  const up = t => /\b(show|away)\b/.test(t.el.className) ? 1 : 0; // the date sits higher when something is under it
   const pressed = e => e.getAttribute("aria-pressed") === "true";
   // The words under a gliding highlight change color as it passes, not before.
   function swap(o, n) {
@@ -100,6 +101,7 @@ window.HawksMotion = (function () {
         p.e = div("mbox");
         p.x = lay(o, true); p.y = lay(n, true);
         hang(p.e, o, p.x); hang(p.e, n, p.y);
+        if (kind === "text") p.lift = 17 * (up(n) - up(o));
         if (kind !== "morph") {
           const P = parts(p.x), Q = parts(p.y);
           p.lines = Q.map((e, i) => [P[i], e, P[i] && sig(P[i]) === sig(e)]);
@@ -149,11 +151,12 @@ window.HawksMotion = (function () {
         // Words, one line after another. The date moves a little and fades; the food slides the whole way across.
         const text = kind === "text", far = text ? Math.min(64, h * 0.5) : w;
         q.lines.forEach(([P, Q, eq], i) => {
-          if (eq) return;
+          const lift = text && !i ? q.lift : 0;
+          if (eq) { if (lift) Q.style.transform = "translateY(" + lift * (1 - ease(c)) + "px)"; return; }
           if (fixed(P || Q)) { if (P) P.style.opacity = 1 - ease(c * 2); if (Q) Q.style.opacity = ease(c * 2 - 1); return; }
           const u = text ? c * (1 + 0.06 * q.lines.length) - i * 0.06 : clamp(p * (1 + 0.1 * q.lines.length) - i * 0.1), t = text ? ease(u) : u;
-          if (P) { P.style.transform = "translateX(" + -dir * t * far + "px)"; P.style.opacity = text ? 1 - ease((u - 0.05) / 0.42) : 1 - ease(u * 1.15 - 0.1); }
-          if (Q) { Q.style.transform = "translateX(" + dir * (1 - t) * far + "px)"; Q.style.opacity = text ? ease((u - 0.36) / 0.44) : ease(u * 1.3); }
+          if (P) { P.style.transform = "translate(" + -dir * t * far + "px," + -lift * ease(c) + "px)"; P.style.opacity = text ? 1 - ease((u - 0.05) / 0.42) : 1 - ease(u * 1.15 - 0.1); }
+          if (Q) { Q.style.transform = "translate(" + dir * (1 - t) * far + "px," + lift * (1 - ease(c)) + "px)"; Q.style.opacity = text ? ease((u - 0.36) / 0.44) : ease(u * 1.3); }
         });
       }
       for (const { o, n, was, now } of this.thumbs) {

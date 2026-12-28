@@ -145,7 +145,12 @@ final class Nav: ObservableObject {
 
     /// The logo: back to today's menu.
     func goHome() { finish(); if screen == .day { scrollUp(); go(home) } else { show(.day, home) } }
+    /// The way back in the date tile: the same, in the week or month that is on screen.
+    func goBack() { finish(); scrollUp(); go(home) }
     func scrollUp() { toTop += 1 }
+
+    /// Not on the day (or its week) the app opens on.
+    var away: Bool { menuScreen == .week ? School.monday(shown) != School.monday(home) : shown != home }
 
     // MARK: The date tile's arrows
 

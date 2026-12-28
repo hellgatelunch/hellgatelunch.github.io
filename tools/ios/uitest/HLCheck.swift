@@ -105,6 +105,34 @@ final class HLCheck: XCTestCase {
         app.buttons["Day"].tap(); sleep(1); expect("Thursday, Tomorrow", "back to the same day")
     }
 
+    /// The way back to today in the date tile: there only when away, in the day, the week and the month.
+    func test4Today() {
+        open()
+        let back = app.buttons["Back to Today"]
+        let gone = { !back.exists || !back.isHittable }
+        XCTAssertTrue(gone(), "not there today")
+        swipe(0.6); expect("Thursday, Tomorrow", "a swipe"); XCTAssertTrue(back.isHittable, "there on another day"); snap("today-1-another-day")
+        XCTAssertGreaterThan(back.frame.minY, text("Thursday, Tomorrow").frame.maxY - 6, "under the date")
+        text("Thursday, Tomorrow").tap(); usleep(700_000); snap("today-2-with-arrows")
+        if app.buttons["Next day"].exists, app.buttons["Next day"].isHittable {
+            XCTAssertEqual(back.frame.midX, (app.buttons["Previous day"].frame.minX + app.buttons["Next day"].frame.maxX) / 2, accuracy: 2, "in the middle of the arrows")
+        }
+        back.tap(); usleep(900_000); expect("Wednesday, Today", "back to today"); XCTAssertTrue(gone(), "and gone again"); snap("today-3-back")
+        app.buttons["Week"].tap(); sleep(1); XCTAssertTrue(gone(), "not there this week")
+        swipe(0.5); expect("Next week", "a swipe in the week"); snap("today-4-week")
+        back.tap(); usleep(900_000); expect("This week", "back to this week"); XCTAssertTrue(app.buttons["Week"].isSelected && gone(), "still the week")
+        app.buttons["Month"].tap(); sleep(1); XCTAssertTrue(gone(), "not there on today in the month")
+        button("Tuesday, Dec 15").tap(); usleep(900_000); XCTAssertTrue(back.isHittable, "there on another day of the month"); snap("today-5-month")
+        back.tap(); usleep(900_000); XCTAssertTrue(gone() && app.buttons["Month"].isSelected && text("Today, Wed Dec 9").exists, "back to today in the month")
+        // In the afternoon the app opens on tomorrow, and in the winter break on January 4: it says so.
+        for (now, name) in [("2026-12-09-16", "Back to Tomorrow"), ("2026-12-27-10", "Back to Jan 4")] {
+            app.launchArguments[1] = now; app.launch()
+            XCTAssertTrue(app.staticTexts["Week At A Glance"].waitForExistence(timeout: 40), now); sleep(3)
+            swipe(0.6); XCTAssertTrue(app.buttons[name].isHittable, name); snap("today-6-\(name.suffix(5).filter { $0 != " " })")
+            app.buttons[name].tap(); usleep(900_000); XCTAssertFalse(app.buttons[name].exists && app.buttons[name].isHittable, "\(name): gone again")
+        }
+    }
+
     /// The icon on the home screen, with the app's whole name under it.
     func test9HomeScreen() {
         open()
