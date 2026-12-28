@@ -160,7 +160,7 @@ The Android app shows the website in its own web view (`LauncherActivity.java`),
 Try a change on test phones: `gh workflow run android-opening.yml --ref <branch> -f cases='["own"]'` (`tools/android/app-test.mjs`).
 - `store-kit/START HERE.html`: everything both stores ask for, with copy buttons, in order.
 - `store-kit/Google Play/` and `store-kit/App Store/`: the pictures to upload. Redraw them with `node tools/store-art.mjs` (run the `ios-store-shots` workflow first for new iPhone pictures, into `tools/store-raw/iphone/`).
-- bigskylunch.com is two things, decided by `web/start.js` before anything is drawn: in a browser it's the front page (`web/front.css`, `web/front.js`, and `#front` in `web/index.html`), and the menu is at `/?menu` or `/?school=<id>`. The Android app and home screen icons open the menu at the plain address too.
+- bigskylunch.com is two things, decided by `web/start.js` before anything is drawn: in a browser it's the front page (`web/front.css` and `#front` in `web/index.html`; it's about the app, and doesn't list schools or link to menus), and the menu is at `/?menu` or `/?school=<id>`. The Android app and home screen icons open the menu at the plain address too.
 - `web/support/`: the support page (https://bigskylunch.com/support/).
 - `web/privacy/`: the privacy policy (https://bigskylunch.com/privacy/).
 - After the first upload, copy the app signing key's SHA-256 from Play Console › Setup › App signing and run `node tools/make-assetlinks.mjs <package id> <SHA-256>`; that writes `web/.well-known/assetlinks.json`, which must be deployed so links to the site open the app.
