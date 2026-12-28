@@ -43,7 +43,8 @@ function breakOn(menu, d) {
 // menu: the object written to web/data/menu.json. site: the website's address (for links).
 // school: { id, name, full, breakNote } for any school but Hellgate, whose feed never changes shape.
 export function makeIcs(menu, site = "https://hellgatelunch.github.io/", school = null) {
-  const host = new URL(site).host, other = school && school.id !== "hellgate" ? school : null;
+  // The events' names stay as they were at the first address: with new ones, calendars would take every day for a new event.
+  const host = new URL(site).host.replace(/^bigskylunch\.com$/, "hawkslunch.netlify.app"), other = school && school.id !== "hellgate" ? school : null;
   const bf = menu.breakfast || { days: {}, months: {} };
   const keys = [...new Set([...Object.keys(menu.days || {}), ...Object.keys(menu.typed || {}), ...Object.keys(bf.days || {})])].sort();
 

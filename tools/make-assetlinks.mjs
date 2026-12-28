@@ -8,7 +8,7 @@
 //   1. "App signing key certificate" SHA-256 (the key Google signs Play downloads with): required.
 //   2. "Upload key certificate" SHA-256 (the key in PWABuilder's zip): optional, lets a copy
 //      installed straight from PWABuilder's .apk open full screen too.
-// Then deploy (npm run deploy) and check https://hawkslunch.netlify.app/.well-known/assetlinks.json
+// Then deploy (npm run deploy) and check https://bigskylunch.com/.well-known/assetlinks.json
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

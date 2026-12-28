@@ -139,11 +139,7 @@ public class LauncherActivity
 
     @Override
     protected Uri getLaunchingUrl() {
-        // Get the original launch Url.
-        Uri uri = super.getLaunchingUrl();
-
-        
-
-        return uri;
+        // A link or an old widget with the first address opens the same page at the new one, where the family's picks are.
+        return Uri.parse(app.netlify.hawkslunch.twa.widget.School.current(super.getLaunchingUrl().toString()));
     }
 }

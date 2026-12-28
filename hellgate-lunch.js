@@ -1,11 +1,11 @@
 // Hawks Lunch — Scriptable widget (small or medium)
 // Shows the next school day's breakfast and lunch at Hellgate Elementary K-8 (Hawks).
-// Tap it to open the full week at hawkslunch.netlify.app.
+// Tap it to open the full week at bigskylunch.com.
 //
 // Which meals: long-press the widget › Edit Widget › Parameter. Leave it empty for
 // breakfast and lunch, or type: lunch · breakfast · break · all · "breakfast, break"
 
-const SITE = "https://hawkslunch.netlify.app/";
+const SITE = "https://bigskylunch.com/";
 const MENU_URL = SITE + "data/menu.json";
 const SWITCH_HOUR = 14; // after 2 PM, show the next school day
 

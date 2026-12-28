@@ -9,13 +9,13 @@ import { runReminders } from "../../menu/reminder.mjs";
 import { openPlanner } from "../../menu/planner.mjs";
 import { allMenus } from "../../menu/school-store.mjs";
 import { FIRST_SCHOOL } from "../../menu/schools.mjs";
-import { bundled } from "../../menu/site-store.mjs";
+import { SITE, bundled } from "../../menu/site-store.mjs";
 import { VAPID_PUBLIC_KEY } from "../../menu/vapid-public.mjs";
 
 export default async () => {
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!priv) { console.log("No VAPID_PRIVATE_KEY set; reminders are off."); return; }
-  webpush.setVapidDetails("https://hawkslunch.netlify.app/", VAPID_PUBLIC_KEY, priv);
+  webpush.setVapidDetails(SITE, VAPID_PUBLIC_KEY, priv);
   const menus = getStore("menu"), first = (await menus.get("menu.json", { type: "text" })) || bundled().menu;
   // With the months published in the menu planner, as they are right now.
   const schools = await allMenus({ store: getStore({ name: "schools", consistency: "strong" }), menus, first, planner: openPlanner() });

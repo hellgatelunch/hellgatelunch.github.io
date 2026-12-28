@@ -1020,7 +1020,7 @@
         + "can't get reminders: press and hold it, tap <strong>Remove App</strong> "
         + "(or <strong>Delete Bookmark</strong>), then <strong>Delete</strong>.</li>"
         + "<li>Open " + (/android/i.test(ua) ? "<strong>Chrome</strong>" : "<strong>Safari</strong>")
-        + " and go to <strong>hawkslunch.netlify.app</strong>. Then add it again:</li>"
+        + " and go to <strong>bigskylunch.com</strong>. Then add it again:</li>"
       : "";
     if (/android/i.test(ua)) return swap + androidSteps(ua);
     var addSteps = "<li>Scroll down and tap <strong>Add to Home Screen</strong> " + glyph(PLUS) + "</li>"

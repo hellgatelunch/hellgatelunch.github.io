@@ -154,6 +154,8 @@
                     android:host="@string/hostName"
                 
                 />
+                <!-- Links to the app's first address keep opening the app. -->
+                <data android:scheme="https" android:host="hawkslunch.netlify.app" />
             </intent-filter>
 
             

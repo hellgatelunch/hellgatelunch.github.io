@@ -1,4 +1,4 @@
-// A school's menu, read from its menu.json on https://hawkslunch.netlify.app (the same file the website
+// A school's menu, read from its menu.json on https://bigskylunch.com (the same file the website
 // and the iPhone app read), and the rules for which day to show. A straight port of
 // ios/Shared/Menu.swift (itself a port of web/app.js), so all three always pick the same day.
 package app.netlify.hawkslunch.twa.widget;

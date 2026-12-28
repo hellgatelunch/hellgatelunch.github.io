@@ -1,4 +1,4 @@
-// The schools in the app, read from https://hawkslunch.netlify.app/data/schools.json (which that site makes from the
+// The schools in the app, read from https://bigskylunch.com/data/schools.json (which that site makes from the
 // school menu planner, see menu/planner.mjs):
 // each one's name, colors, meals and menu. A straight port of ios/Shared/Schools.swift.
 package app.netlify.hawkslunch.twa.widget;
@@ -16,7 +16,13 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class School {
-    public static final String SITE = "https://hawkslunch.netlify.app/";
+    public static final String SITE = "https://bigskylunch.com/";
+    /** The app's first address. It still works, for links and widgets from before the move. */
+    private static final String FIRST_SITE = "https://hawkslunch.netlify.app/";
+    /** The same page at the address the app uses now. */
+    public static String current(String address) {
+        return address.startsWith(FIRST_SITE) ? SITE + address.substring(FIRST_SITE.length()) : address;
+    }
     /** The first school. Its menu keeps the address and the file name it always had. */
     public static final String FIRST = "hellgate";
 

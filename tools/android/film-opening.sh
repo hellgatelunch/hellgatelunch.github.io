@@ -6,15 +6,15 @@ mkdir -p film; exec > >(tee film/run.txt) 2>&1
 # A test certificate the emulator trusts (Chrome shows its address bar over the app if it doesn't).
 T="$RUNNER_TEMP"
 openssl req -x509 -newkey rsa:2048 -nodes -days 5 -subj "/CN=Opening film test CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign,cRLSign" -keyout "$T/cak.pem" -out "$T/ca.pem" 2>/dev/null
-openssl req -newkey rsa:2048 -nodes -subj "/CN=hawkslunch.netlify.app" -keyout "$T/k.pem" -out "$T/r.pem" 2>/dev/null
-printf 'subjectAltName=DNS:hawkslunch.netlify.app\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > "$T/ext"
+openssl req -newkey rsa:2048 -nodes -subj "/CN=bigskylunch.com" -keyout "$T/k.pem" -out "$T/r.pem" 2>/dev/null
+printf 'subjectAltName=DNS:bigskylunch.com,DNS:hawkslunch.netlify.app\nbasicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\nextendedKeyUsage=serverAuth\n' > "$T/ext"
 openssl x509 -req -in "$T/r.pem" -CA "$T/ca.pem" -CAkey "$T/cak.pem" -CAcreateserial -days 5 -sha256 -extfile "$T/ext" -out "$T/leaf.pem" 2>/dev/null
 cat "$T/leaf.pem" "$T/ca.pem" > "$T/c.pem"
 H="$(openssl x509 -subject_hash_old -noout -in "$T/ca.pem").0"; D=/data/misc/user/0/cacerts-added
 "$ADB" shell mkdir -p $D; "$ADB" push "$T/ca.pem" $D/$H > /dev/null
 "$ADB" shell "chown -R system:system $D; chmod 755 $D; chmod 644 $D/$H; restorecon -R $D; ls -laZ $D"
 # Chrome: skip its welcome screens, take this machine for the live site, and trust the test-signed app as the Play one.
-FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --host-resolver-rules="MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://hawkslunch.netlify.app"'
+FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --host-resolver-rules="MAP bigskylunch.com:443 127.0.0.1:8443, MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://bigskylunch.com,https://hawkslunch.netlify.app"'
 "$ADB" shell "echo '$FLAGS' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line"
 "$ADB" shell settings put global development_settings_enabled 1
 "$ADB" shell cmd uimode night yes
@@ -61,7 +61,7 @@ for V in ${VARIANTS:-old}; do
   "$ADB" shell settings put global transition_animation_scale 5; "$ADB" shell settings put global window_animation_scale 5; "$ADB" shell settings put global animator_duration_scale 1
   shut; film 4-early; shut; film 5-early
   "$ADB" shell settings put global transition_animation_scale 1; "$ADB" shell settings put global window_animation_scale 1
-  "$ADB" logcat -d | grep -iE 'splash|TWA|preload|mayLaunch|OriginVerif|hawkslunch' | tail -400 > "film/$V-logcat.txt"
+  "$ADB" logcat -d | grep -iE 'splash|TWA|preload|mayLaunch|OriginVerif|hawkslunch|bigskylunch' | tail -400 > "film/$V-logcat.txt"
   kill $SRV
 done
 ls -la film

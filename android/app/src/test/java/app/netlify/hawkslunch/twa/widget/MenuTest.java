@@ -81,7 +81,7 @@ public class MenuTest {
         assertEquals(b.id, h.id); assertEquals(b.name, h.name); assertEquals(b.town, h.town);
         assertEquals(b.main, h.main); assertEquals(b.high, h.high);
         assertTrue(h.breakfast && h.lunch && b.breakfast && b.lunch);
-        assertEquals("https://hawkslunch.netlify.app/data/menu.json", h.menuUrl());
+        assertEquals("https://bigskylunch.com/data/menu.json", h.menuUrl());
         assertEquals("menu.json", h.menuFile());
     }
 
@@ -95,7 +95,7 @@ public class MenuTest {
         School s = list.get(0);
         assertEquals(0xFF1D4F91, s.main);
         assertFalse(s.breakfast);
-        assertEquals("https://hawkslunch.netlify.app/data/schools/river-bend/menu.json", s.menuUrl());
+        assertEquals("https://bigskylunch.com/data/schools/river-bend/menu.json", s.menuUrl());
         assertEquals("menu-river-bend.json", s.menuFile());
         // The menu planner has no towns.
         for (String t : new String[]{"\"town\":\"\"", "\"town\":null"})

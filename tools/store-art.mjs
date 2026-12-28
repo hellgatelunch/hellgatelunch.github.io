@@ -16,7 +16,7 @@ import { PNG } from "pngjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const KIT = path.join(ROOT, "store-kit"), RAW = path.join(ROOT, "tools", "store-raw");
-const LIVE = "https://hawkslunch.netlify.app";
+const LIVE = "https://bigskylunch.com";
 const NOW = "2026-12-09T09";   // a school day with a good lunch
 const LIKES = { "lunch|beef pepperoni pizza": 1, "breakfast|cinnamon roll": 1, "lunch|chicken teriyaki/rice": 1 };
 const PLAN = { "2026-12-07": "school", "2026-12-08": "home", "2026-12-09": "school", "2026-12-10": "school", "2026-12-11": "home" };

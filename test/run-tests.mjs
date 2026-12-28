@@ -330,7 +330,7 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     class Color { constructor(h) { this.hex = h; } static dynamic(a, b) { return { light: a, dark: b }; } }
     const font = n => s => ({ name: n, size: s });
     const Font = { heavySystemFont: font("heavy"), boldSystemFont: font("bold"), semiboldSystemFont: font("semibold"), systemFont: font("regular") };
-    class Request { constructor(u) { this.url = u; } async loadJSON() { if (!online) throw new Error("offline"); assert.equal(this.url, "https://hawkslunch.netlify.app/data/menu.json"); return JSON.parse(JSON.stringify(menu)); } }
+    class Request { constructor(u) { this.url = u; } async loadJSON() { if (!online) throw new Error("offline"); assert.equal(this.url, "https://bigskylunch.com/data/menu.json"); return JSON.parse(JSON.stringify(menu)); } }
     const fmApi = {
       documentsDirectory: () => "/docs", joinPath: (a, b) => a + "/" + b,
       fileExists: p => files.has(p) || p === "/docs/hellgate-lunch", createDirectory() {},
@@ -360,7 +360,7 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     const t = f.texts.map(x => x.text);
     assert.equal(f.calls.setWidget, 1);
     assert.deepEqual(t, ["TOMORROW · WED", "BREAKFAST", "Honey Bun", "LUNCH", "Chicken Strips"]);
-    assert.equal(f.widget.url, "https://hawkslunch.netlify.app/");
+    assert.equal(f.widget.url, "https://bigskylunch.com/");
     assert.ok(f.files.has("/docs/hellgate-lunch/menu.json"), "menu saved for offline use");
   });
 
@@ -631,14 +631,14 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
   const now = new Date(2026, 10, 10, 9);
   const quiet = () => {};
 
-  await testAsync("first run reads the menus into the store, with the Netlify address in the calendar", async () => {
+  await testAsync("first run reads the menus into the store, with the app's own address in the calendar", async () => {
     const store = fakeStore(); let purged = 0;
     const r = await runRefresh({ store, now, page: async () => pageHtml, file: files(true), seed: empty, purge: async () => { purged++; }, log: quiet });
     assert.ok(r.ok && r.changed, r.message);
     const menu = JSON.parse(store.m.get("menu.json"));
     assert.deepEqual(checkMenu(menu), []);
     assert.deepEqual(menu.days["2026-11-10"].items, ["Cheeseburger", "Oven Fries", "Strawberries"]);
-    assert.match(store.m.get("calendar.ics"), /URL:https:\/\/hawkslunch\.netlify\.app\//);
+    assert.match(store.m.get("calendar.ics"), /URL:https:\/\/bigskylunch\.com\//);
     assert.equal(purged, 1);
     assert.equal(JSON.parse(store.m.get("status.json")).ok, true);
     // Same menus again: nothing changes, nothing is purged.
@@ -681,7 +681,20 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     assert.equal(m.body, '{"seed":1}');
     assert.equal(m.type, "application/json; charset=utf-8");
     assert.equal((await serve({ store, pathname: "/calendar.ics", seed })).type, "text/calendar; charset=utf-8");
-    assert.equal(SITE, "https://hawkslunch.netlify.app/");
+    assert.equal(SITE, "https://bigskylunch.com/");
+  });
+
+  const { FIRST_SITE } = await import("../menu/site-store.mjs"), { makeIcs } = await import("../menu/calendar.mjs");
+  test("the move to bigskylunch.com: calendar events keep their names, and links and notes show the new address", () => {
+    const menu = JSON.parse(fs.readFileSync(new URL("../web/data/menu.json", import.meta.url), "utf8")), uids = ics => ics.match(/^UID:.*$/gm), was = makeIcs(menu, FIRST_SITE), now = makeIcs(menu, SITE);
+    assert.ok(uids(now).length > 5); assert.deepEqual(uids(now), uids(was)); assert.match(uids(now)[0], /@hawkslunch\.netlify\.app\r?$/);
+    assert.match(now, /^URL:https:\/\/bigskylunch\.com\/\r?$/m); assert.ok(!/^(URL|DESCRIPTION|X-WR-CALDESC):.*netlify/m.test(now));
+  });
+  const signup = (await import("../netlify/functions/reminder-signup.mjs")).default;
+  await testAsync("the evening reminder can be turned on at the new address and at the first one, and nowhere else", async () => {
+    const ask = origin => signup(new Request("https://bigskylunch.com/api/reminder", { method: "POST", headers: { "content-type": "text/plain", ...(origin ? { origin } : {}) }, body: "x" }));
+    for (const o of ["https://bigskylunch.com", "https://hawkslunch.netlify.app"]) assert.equal((await ask(o)).status, 415, o); // past the door: it only wants JSON
+    for (const o of ["", "http://bigskylunch.com", "https://bigskylunch.com.example", "https://www.bigskylunch.com", "null"]) assert.equal((await ask(o)).status, 403, o);
   });
 }
 

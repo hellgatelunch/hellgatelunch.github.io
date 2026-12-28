@@ -135,8 +135,15 @@ public class WidgetTest {
     @Test public void tapsOpenTheWidgetsSchool() {
         Intent plain = Shadows.shadowOf(MenuWidget.openApp(c, null)).getSavedIntent(), river = Shadows.shadowOf(MenuWidget.openApp(c, RIVER)).getSavedIntent();
         assertNull(plain.getData());
-        assertEquals("https://hawkslunch.netlify.app/?school=river-bend", String.valueOf(river.getData()));
+        assertEquals("https://bigskylunch.com/?school=river-bend", String.valueOf(river.getData()));
         assertFalse("two different taps", plain.filterEquals(river));
+    }
+
+    @Test public void theFirstAddressOpensTheSamePageAtTheNewOne() {
+        assertEquals("https://bigskylunch.com/?school=river-bend", School.current("https://hawkslunch.netlify.app/?school=river-bend"));
+        assertEquals("https://bigskylunch.com/", School.current("https://hawkslunch.netlify.app/"));
+        assertEquals("https://bigskylunch.com/privacy/", School.current("https://bigskylunch.com/privacy/"));
+        assertEquals("https://hawkslunch.netlify.app.example/", School.current("https://hawkslunch.netlify.app.example/"));
     }
 
     private static JSONObject json(School s) throws Exception {

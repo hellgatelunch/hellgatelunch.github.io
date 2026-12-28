@@ -22,7 +22,7 @@ plugins {
 
 def twaManifest = [
     applicationId: 'app.netlify.hawkslunch.twa',
-    hostName: 'hawkslunch.netlify.app', // The domain being opened in the TWA.
+    hostName: 'bigskylunch.com', // The domain being opened in the TWA.
     launchUrl: '/', // The start path for the TWA. Must be relative to the domain.
     name: 'Big Sky Lunch', // The application name.
     launcherName: 'Big Sky Lunch', // The name shown on the Android Launcher.
@@ -78,12 +78,12 @@ android {
             // The URL the Web Manifest for the Progressive Web App that the TWA points to. This
             // is used by Chrome OS and Meta Quest to open the Web version of the PWA instead of
             // the TWA, as it will probably give a better user experience for non-mobile devices.
-            resValue "string", "webManifestUrl", 'https://hawkslunch.netlify.app/manifest.webmanifest'
+            resValue "string", "webManifestUrl", 'https://bigskylunch.com/manifest.webmanifest'
         
 
         
             // This is used by Meta Quest.
-            resValue "string", "fullScopeUrl", 'https://hawkslunch.netlify.app/'
+            resValue "string", "fullScopeUrl", 'https://bigskylunch.com/'
         
 
         
