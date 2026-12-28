@@ -14,6 +14,9 @@ on:
       cases:
         description: Which cases, as a list
         default: '["old", "new"]'
+      signed_run:
+        description: 'For the case "real" (the signed app on the real website, nothing pretended): the run of "Android app" that built it'
+        default: ''
 permissions: {}
 jobs:
   film:
@@ -28,6 +31,7 @@ jobs:
         android: ["36", "37.2"]     # its image decides which Chrome it is
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -36,6 +40,8 @@ jobs:
       - name: Build the app and start an emulator
         env:
           BEFORE: ${{ inputs.before }}
+          SIGNED_RUN: ${{ inputs.signed_run }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules > /dev/null
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
@@ -50,9 +56,11 @@ jobs:
           printf 'hw.lcd.width=640\nhw.lcd.height=1428\nhw.lcd.density=240\nhw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot -accel on > "$RUNNER_TEMP/emu.log" 2>&1 &
           export JAVA_HOME="$JAVA_HOME_17_X64"
+          if [ "${{ matrix.web }}" = real ]; then gh run download "$SIGNED_RUN" -n play-bundle -D "$RUNNER_TEMP/signed" && cp "$RUNNER_TEMP"/signed/*.apk "$RUNNER_TEMP/app.apk"; else
           git worktree add -q --detach "$RUNNER_TEMP/old" "$BEFORE"
           APP="$RUNNER_TEMP/old/android"; case "${{ matrix.web }}" in app|new) APP="$PWD/android";; esac
           (cd "$APP" && ./gradlew --no-daemon -q assembleDebug) && cp "$APP/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/app.apk"
+          fi
           ADB="$ANDROID_HOME/platform-tools/adb"
           for i in $(seq 1 120); do [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break; sleep 5; done
           "$ADB" shell getprop ro.build.version.release; "$ADB" shell wm size; "$ADB" shell wm density

@@ -14,7 +14,9 @@ H="$(openssl x509 -subject_hash_old -noout -in "$T/ca.pem").0"; D=/data/misc/use
 "$ADB" shell mkdir -p $D; "$ADB" push "$T/ca.pem" $D/$H > /dev/null
 "$ADB" shell "chown -R system:system $D; chmod 755 $D; chmod 644 $D/$H; restorecon -R $D; ls -laZ $D"
 # Chrome: skip its welcome screens, take this machine for the live site, and trust the test-signed app as the Play one.
-FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --host-resolver-rules="MAP bigskylunch.com:443 127.0.0.1:8443, MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://bigskylunch.com,https://hawkslunch.netlify.app"'
+FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check --ignore-certificate-errors --host-resolver-rules="MAP bigskylunch.com:443 127.0.0.1:8443, MAP hawkslunch.netlify.app:443 127.0.0.1:8443" --disable-digital-asset-link-verification-for-url="https://bigskylunch.com"'   # this one takes a single address
+# real: nothing is pretended. The signed app, the real website, and Chrome checks for itself that they belong together.
+[ "$VARIANTS" = real ] && FLAGS='chrome --disable-fre --no-first-run --no-default-browser-check'
 "$ADB" shell "echo '$FLAGS' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; cat /data/local/tmp/chrome-command-line"
 "$ADB" shell settings put global development_settings_enabled 1
 "$ADB" shell cmd uimode night yes
@@ -45,6 +47,19 @@ film() {  # name
   "$ADB" pull -q /sdcard/f.mp4 "film/$V-$1.mp4"
   "$ADB" exec-out screencap -p > "film/$V-$1-end.png"
 }
+if [ "$VARIANTS" = real ]; then
+  V=real
+  look() { sleep 14; "$ADB" exec-out screencap -p > "film/real-$1.png"; "$ADB" shell dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; }
+  "$ADB" shell pm clear com.android.chrome; "$ADB" logcat -c
+  "$ADB" shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $PKG/.LauncherActivity | grep Status; look 1-first
+  "$ADB" shell am force-stop $PKG; "$ADB" shell am force-stop com.android.chrome
+  "$ADB" shell am start -W -n $PKG/.LauncherActivity | grep Status; look 2-again
+  "$ADB" shell am force-stop $PKG
+  "$ADB" shell am start -W -a android.intent.action.VIEW -d "https://hawkslunch.netlify.app/?school=hellgate" -n $PKG/.LauncherActivity | grep Status; look 3-old-link
+  "$ADB" shell pm get-app-links $PKG
+  "$ADB" logcat -d | grep -iE 'OriginVerif|digital|assetlinks|bigskylunch' | tail -60 > film/real-logcat.txt
+  ls -la film; exit 0
+fi
 for V in ${VARIANTS:-old}; do
   D="$RUNNER_TEMP/old/web"; case "$V" in web|new) D="$PWD/web";; esac
   node tools/android/opening-server.mjs "$D" 8443 "film/$V-page.txt" "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem" & SRV=$!
