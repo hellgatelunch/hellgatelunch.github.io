@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The page's own color (--bg in web/style.css): what the phone shows while the app opens. No logo, no splash screen. -->
+    <!-- The page's own color, the same as "bg" in web/style.css: what the phone shows while the app opens. No logo, no splash screen. -->
     <color name="page_light">#F2F3F1</color>
     <color name="page_dark">#0F110F</color>
 </resources>
