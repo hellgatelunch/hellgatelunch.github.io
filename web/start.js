@@ -19,7 +19,6 @@
   if (!menu()) {
     root.className = "front";
     document.title = "Big Sky Lunch: school breakfast and lunch menus";
-    Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = m.getAttribute("data-then"); });
     document.querySelector('link[href="style.css"]').disabled = true;
     document.write('<link id="front-css" rel="stylesheet" href="front.css">'); // written, so nothing is drawn before it's here
     var css = document.getElementById("front-css"), toMenu = function () { location.replace("./?menu"); };

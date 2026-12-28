@@ -2,7 +2,6 @@
 // involved, so there is no "Running in Chrome", and none of Chrome's settings can change how the app looks.
 //
 // The page and the app talk over "BigSkyApp" (web/app.js, web/school.js), which only our own address can see. The page says:
-//   {"do": "drawn"}                                  the page's own opening screen is on the screen
 //   {"do": "bars", "light": "#F2F3F1", "dark": "#0F110F"}   what color goes behind the phone's bars
 //   {"do": "reminder", "set": "on" | "off", "at": "19:30", "schools": ["hellgate"]}   the lunch reminder; without "set" or "at" it only asks
 // and the app answers {"reminder": "on" | "off" | "blocked", "at": "19:30", "asked": true} (asked: the family just changed something).
@@ -34,7 +33,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -64,9 +62,8 @@ public class LauncherActivity extends Activity {
 
     private FrameLayout screen;       // the whole window: its color is what's behind the phone's bars
     private WebView web;
-    private View opening;             // the green screen with the logo, until the page shows the same one
     private View offline;             // "No connection": only for the pages that aren't in the app (Privacy)
-    private int green, barsLight, barsDark;
+    private int barsLight, barsDark;  // the page's own color, until it asks for another
     private JavaScriptReplyProxy page;
     private List<String> asking;      // the schools of a reminder that waits for the phone's own question
     private boolean failed;
@@ -74,7 +71,8 @@ public class LauncherActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
-        green = barsLight = barsDark = getColor(R.color.opening);
+        barsLight = getColor(R.color.page_light);
+        barsDark = getColor(R.color.page_dark);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
 
         screen = new FrameLayout(this);
@@ -85,8 +83,6 @@ public class LauncherActivity extends Activity {
             return WindowInsetsCompat.CONSUMED;
         });
         makeWeb();
-        opening = openingScreen();
-        screen.addView(opening, full());
         setContentView(screen);
         // After setContentView: that's when the window takes these from the theme, over anything set before.
         getWindow().setStatusBarColor(Color.TRANSPARENT);
@@ -102,15 +98,6 @@ public class LauncherActivity extends Activity {
 
     private static FrameLayout.LayoutParams full() {
         return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-    }
-
-    /** The page's middle is the space between the phone's bars, and so is this screen's: the logo doesn't move when one takes over. */
-    private View openingScreen() {
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.splash);
-        logo.setScaleType(ImageView.ScaleType.CENTER);
-        logo.setBackgroundColor(green);
-        return logo;
     }
 
     // ---------- The page ----------
@@ -187,9 +174,7 @@ public class LauncherActivity extends Activity {
 
         @Override
         public void onPageFinished(WebView v, String url) {
-            if (failed) return;
-            if (offline != null) { screen.removeView(offline); offline = null; }
-            v.postDelayed(LauncherActivity.this::showPage, 2500); // a page that doesn't say it's drawn (privacy, help)
+            if (!failed && offline != null) { screen.removeView(offline); offline = null; }
         }
 
         @Override
@@ -208,13 +193,6 @@ public class LauncherActivity extends Activity {
             web.loadUrl(School.SITE + "?menu");
             return true;
         }
-    }
-
-    /** The page has the same green screen up by now, so this one can go, at once. */
-    private void showPage() {
-        if (opening == null || failed) return;
-        screen.removeView(opening);
-        opening = null;
     }
 
     private void noConnection() {
@@ -293,7 +271,6 @@ public class LauncherActivity extends Activity {
         try {
             JSONObject o = new JSONObject(said);
             switch (o.optString("do")) {
-                case "drawn": web.post(this::showPage); break;
                 case "bars":
                     barsLight = Color.parseColor(o.getString("light"));
                     barsDark = Color.parseColor(o.getString("dark"));

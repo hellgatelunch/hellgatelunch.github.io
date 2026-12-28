@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="op bare">
+<html lang="en" class="bare">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
@@ -8,8 +8,8 @@
 <title>Big Sky Lunch</title>
 <link rel="canonical" href="https://bigskylunch.com/">
 <meta name="description" content="Big Sky Lunch gives families their school's breakfast and lunch menus by day, week and month, with each school's own logo and colors.">
-<meta name="theme-color" content="#29610B" data-then="#F2F3F1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#29610B" data-then="#0F110F" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F2F3F1" data-then="#F2F3F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F110F" data-then="#0F110F" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Big Sky Lunch">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -20,7 +20,7 @@
 <script src="start.js"></script>
 </head>
 <body>
-<div id="intro" class="intro" aria-hidden="true"><i></i><img src="img/hawks-logo.png" width="774" height="448" alt="" decoding="sync" fetchpriority="high"><p>Loading the menu…</p></div>
+<p id="wait" class="wait">Loading the menu…</p>
 <script src="school.js"></script>
 <main id="app" class="app">
   <h1 id="title" class="sr">Big Sky Lunch: school breakfast and lunch menus</h1>

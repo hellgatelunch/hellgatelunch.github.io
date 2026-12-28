@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       only_splash:
-        description: Only the splash screen
+        description: Only the launch screen (just the page's color)
         type: boolean
         default: false
       parts:
@@ -92,7 +92,7 @@ jobs:
             sleep 12
             xcrun simctl io "$UDID" screenshot "$OUT/$name.png"
           }
-          # The splash screen: start the app but hold it before its first screen.
+          # The launch screen: start the app but hold it before its first screen. It is just the page's color.
           xcrun simctl ui "$UDID" appearance dark
           xcrun simctl launch --wait-for-debugger "$UDID" "$BID" > /dev/null 2>&1 &
           HOLD=$!
@@ -104,17 +104,15 @@ jobs:
           if [ "$ONLY_SPLASH" = "true" ]; then exit 0; fi
           ON="-HLNow 2026-12-09-09 -hl-likes-hint YES"
           PLAN='{"2026-12-07"=school;"2026-12-08"=home;"2026-12-09"=school;"2026-12-10"=school;"2026-12-11"=home;}'
-          # The opening: its first moment (to compare with the splash screen), then the logo on its way, slowed
-          # down, and at its real speed.
-          shot opening-first light $ON -hl-plan "$PLAN" -HLOpenAt 0
           film() {  # name, how many pictures, extra launch args...
             name=$1; n=$2; shift 2; mkdir -p "$OUT/$name"
             xcrun simctl terminate "$UDID" "$BID" 2>/dev/null || true
             xcrun simctl launch "$UDID" "$BID" $ON -hl-plan "$PLAN" "$@"
             for i in $(seq -w 1 "$n"); do xcrun simctl io "$UDID" screenshot "$OUT/$name/$i.png" 2>/dev/null; echo "$name $i $(python3 -c 'import time; print(round(time.time() % 1000, 2))')"; done
           }
-          film opening-slow 24 -HLSlow 10
-          film opening-real 16
+          # Opening the app: no splash screen, right on the menu. In dark too.
+          film opening-light 14
+          xcrun simctl ui "$UDID" appearance dark; film opening-dark 14
           for look in light dark; do
             shot 1-day-$look $look $ON -hl-plan "$PLAN"
             shot 2-week-$look $look $ON -hl-plan "$PLAN" -HLScreen week

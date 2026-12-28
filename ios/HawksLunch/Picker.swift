@@ -304,8 +304,8 @@ struct Still: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.75 : 1) }
 }
 
-/// The picked school's own tile grows until its color fills the screen, and its logo goes to the middle. Then the
-/// app's usual opening takes over from exactly that picture.
+/// The picked school's own tile grows until its color fills the screen, and its logo goes to the middle. Then
+/// Opening (Nav.swift) takes over from exactly that picture.
 struct Grow: View {
     let school: SchoolInfo
     let from: Spot?

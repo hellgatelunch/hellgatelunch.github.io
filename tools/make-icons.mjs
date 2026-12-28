@@ -3,8 +3,8 @@
 //     website, Android and the iPhone (1024px for the App Store, which Apple wants without transparency)
 //   - from assets/app-icon-android.png (assets/app-icon-android.svg): the icons Android cuts to its own shape
 //   - from the school's high-resolution Hawks logo (assets/hawks-logo.png, 3000x1736, see-through, from the
-//     school's website): the logo tile, and the opening screens of the Android and iPhone apps, where the logo
-//     stands alone so the green behind it shows
+//     school's website): the logo tile, and the big logo in the iPhone app while a picked school
+//     fills the screen
 //   - from assets/notification-icon.png (white on nothing): the small picture in Android's status bar
 // Run: node tools/make-icons.mjs
 import fs from "node:fs";
@@ -104,18 +104,16 @@ icon(512, path.join(ROOT, "android", "store_icon.png"));
 icon(512, path.join(ROOT, "store-kit", "Google Play", "icon-512.png"));
 icon(1024, path.join(IOS, "AppIcon.appiconset", "icon-1024.png"), { opaque: true });
 
-// Android launcher icons and opening logo, one per screen density
-for (const [dpi, launcher, maskable, splash] of [["mdpi", 48, 82, 300], ["hdpi", 72, 123, 450], ["xhdpi", 96, 164, 600],
-  ["xxhdpi", 144, 246, 900], ["xxxhdpi", 192, 328, 1200]]) {
+// Android launcher icons, one per screen density
+for (const [dpi, launcher, maskable] of [["mdpi", 48, 82], ["hdpi", 72, 123], ["xhdpi", 96, 164], ["xxhdpi", 144, 246], ["xxxhdpi", 192, 328]]) {
   icon(launcher, path.join(RES, `mipmap-${dpi}`, "ic_launcher.png"));
   icon(maskable, path.join(RES, `mipmap-${dpi}`, "ic_maskable.png"), { maskable: true });
-  bare(path.join(RES, `drawable-${dpi}`, "splash.png"), splash * 0.8, splash);
 }
 
 // The small picture in Android's status bar
 for (const [dpi, n] of [["mdpi", 24], ["hdpi", 36], ["xhdpi", 48], ["xxhdpi", 72], ["xxxhdpi", 96]]) bare(path.join(RES, `drawable-${dpi}`, "ic_notification_icon.png"), n, n, NOTE);
 
-// iPhone splash logo: 250 points wide
+// The big logo on the iPhone while a picked school fills the screen: 250 points wide
 for (const n of [1, 2, 3]) bare(path.join(IOS, "LaunchLogo.imageset", `launch-logo@${n}x.png`), 250 * n);
 
-console.log("Wrote the header logos, app icons and splash logos");
+console.log("Wrote the header logos and app icons");

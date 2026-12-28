@@ -8,18 +8,22 @@ struct ContentView: View {
     @EnvironmentObject var m: AppModel
     @StateObject private var nav = Nav()
     @Environment(\.accessibilityReduceMotion) private var calm
-    @State private var open: CGFloat = 0          // the opening: 0 = all green, 1 = the logo is in its tile
-    @State private var covered = true
+    @State private var open: CGFloat = 1          // a school was picked: 0 = its color fills the screen, 1 = the logo is in its tile
+    @State private var covered = false
+    @State private var slow = false               // still nothing to show after a moment: say so
+    @State private var waited = false             // and after that, show the page without a menu
     @State private var started = false
     @State private var logoFrame: CGRect = .zero
     @State private var seen = Seen()
-    @State private var launch = true              // the opening that comes right after the phone's launch screen
     @State private var growing: SchoolInfo?       // picked in the school list: its tile is filling the screen
     @State private var from: Spot?
     @State private var grown: CGFloat = 0
 
     /// What was last put on screen (changing it draws nothing).
     private final class Seen { var key = "", school = "", round = 0, logo = CGRect.zero }
+
+    /// The app opens right on the menu, in one piece. Until that's there (the first time) it's just the page's color, like the launch screen.
+    private var shown: Bool { m.menu != nil || m.loadFailed || waited }
 
     var body: some View {
         GeometryReader { g in
@@ -42,6 +46,8 @@ struct ContentView: View {
                 }
                 .refreshable { await m.pull() }
                 .safeAreaInset(edge: .bottom, spacing: 0) { TabBar(below: g.safeAreaInsets.bottom).modifier(Arrive(p: open, lag: 1)) }
+                .opacity(shown ? 1 : 0)
+                .overlay { if slow && !shown && !m.picking { ProgressView("Loading the menu…").foregroundColor(Theme.muted) } }
                 .overlay(alignment: .top) {
                     if m.offline {
                         Text("Couldn't check. These are your saved menus.").font(.hl(15, .bold)).foregroundColor(Theme.ink).multilineTextAlignment(.center)
@@ -66,7 +72,7 @@ struct ContentView: View {
                 }
             }
             .overlay { if let growing { Grow(school: growing, from: from, p: grown) } }
-            .overlay { if covered { Opening(school: m.school, launch: launch, p: open, tile: logoFrame, logo: logoWidth(half)).ignoresSafeArea().accessibilityHidden(true) } }
+            .overlay { if covered { Opening(school: m.school, p: open, tile: logoFrame, logo: logoWidth(half)).ignoresSafeArea().accessibilityHidden(true) } }
         }
         // A solid band behind the status bar, so the clock and battery never sit on top of scrolled content.
         .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: 0).background(Theme.bg.opacity(covered || growing != nil ? 0 : 1)) }
@@ -112,29 +118,15 @@ struct ContentView: View {
 
     private func logoWidth(_ half: CGFloat) -> CGFloat { min(152, half * 0.89) }
 
-    /// The green opening screen waits for the menu (a moment, the first time), then the logo shrinks into its tile.
+    /// No splash screen: the page shows itself as soon as there's a menu. This is only for when that takes long.
     private func opening() async {
         guard !started else { return }
         started = true
         nav.calm = calm
-        let t = Date()
-        while m.menu == nil && !m.loadFailed && !m.picking && Date().timeIntervalSince(t) < (m.ready ? 3 : 6) { try? await Task.sleep(nanoseconds: 80_000_000) }
-        #if DEBUG
-        // For the simulator pictures: "-HLOpenAt 0.4" holds the opening there.
-        if let at = UserDefaults.standard.string(forKey: "HLOpenAt").flatMap(Double.init) { open = at; return }
-        #endif
-        // A new family, and several schools: the list, once the green has faded.
-        if m.picking {
-            open = 1; m.opening = false
-            if calm { covered = false } else { withAnimation(.easeOut(duration: 0.32)) { covered = false } }
-            return
-        }
-        if calm || staged("HLStill") { open = 1; return landed() }
-        // The phone is still fading its own launch picture out on top of this one. Nothing moves until that's
-        // over, or there would be two logos for a moment.
-        while UIApplication.shared.applicationState != .active && Date().timeIntervalSince(t) < 4 { try? await Task.sleep(nanoseconds: 50_000_000) }
-        try? await Task.sleep(nanoseconds: 600_000_000)
-        await shrink()
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        slow = true
+        try? await Task.sleep(nanoseconds: (m.ready ? 1_800 : 4_800) * 1_000_000)
+        waited = true
     }
     private func shrink() async {
         let slow = Opening.Cover.slow
@@ -151,7 +143,7 @@ struct ContentView: View {
         UIAccessibility.post(notification: .announcement, argument: s.name)
     }
 
-    /// The schools with a check are the ones in this family's app. A new one opens the way the app does.
+    /// The schools with a check are the ones in this family's app. A new one fills the screen with its color, then its logo lands in its tile.
     private func choose(_ ids: [String], _ spot: Spot?) {
         guard growing == nil, let next = m.schools.first(where: { $0.id == ids.first }) else { return }
         if !m.mine.isEmpty, ids.contains(m.school.id) {
@@ -171,7 +163,7 @@ struct ContentView: View {
             m.keep(ids)
             m.use(next, startOver: true)
             nav.openMenu()
-            launch = false; open = calm ? 1 : 0; covered = !calm; logoFrame = seen.logo
+            waited = true; open = calm ? 1 : 0; covered = !calm; logoFrame = seen.logo
             m.picking = false; growing = nil
             nav.scrollUp()
             guard !calm else { return }
@@ -182,21 +174,13 @@ struct ContentView: View {
         }
     }
 
-    private func staged(_ key: String) -> Bool {
-        #if DEBUG
-        return UserDefaults.standard.bool(forKey: key)
-        #else
-        return false
-        #endif
-    }
-
     /// For the simulator pictures only (never in the released app): "-HLScreen week" and "-HLScrollTo bottom".
     private func stage(_ proxy: ScrollViewProxy) async {
         #if DEBUG
         let d = UserDefaults.standard
         guard d.string(forKey: "HLScreen") != nil || d.string(forKey: "HLScrollTo") != nil else { return }
         for _ in 0..<60 where m.menu == nil { try? await Task.sleep(nanoseconds: 250_000_000) }
-        // "-HLDelay 1.2": switch that long after the menu is there, even in the middle of the opening.
+        // "-HLDelay 1.2": switch that long after the menu is there, even right away.
         let wait = d.object(forKey: "HLDelay") == nil ? 2.5 : d.double(forKey: "HLDelay")
         try? await Task.sleep(nanoseconds: UInt64(wait * 1e9))
         if let s = d.string(forKey: "HLScreen").flatMap(Nav.Screen.init), s != .day { nav.show(s) }

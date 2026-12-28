@@ -116,7 +116,7 @@ final class AppModel: ObservableObject {
     private var asked = Date.distantPast                    // when the app last looked for new menus
     private(set) var ready: Bool                            // it's clear which school to open with, or that there's one to pick
     private(set) var round = 0                              // goes up when a school is opened from the list: start on its first day
-    var opening = true                               // the logo is still on its way to its tile
+    var opening = false                              // a school was picked, and its logo is still on its way to its tile
 
     init() {
         let d = UserDefaults.standard

@@ -430,8 +430,7 @@
     n.forEach(function (e) { e.style.minHeight = h + "px"; });
   }
   // The phone was turned, or the window made wider or narrower: whatever is moving lands at once.
-  // The opening only minds that once it's moving, and never a change in height: Chrome takes its address bar away just
-  // after the Android app opens, and the logo used to jump straight into its corner because of it.
+  // A picked school's logo only minds that once it's moving, and never a change in height (Chrome's address bar).
   var across = window.innerWidth;
   window.addEventListener("resize", function () {
     var turned = window.innerWidth !== across;
@@ -829,7 +828,7 @@
     if (mine.join() === before) return;
     mySchools(); draw(); window.scrollTo(0, 0); others(); remindSchools();
   }
-  // The school's own tile grows until its color fills the screen; then the app's usual opening takes over.
+  // The school's own tile grows until its color fills the screen; then it shrinks into the logo's tile.
   function grow(x) {
     if (closeOpening) closeOpening();
     var tile = document.querySelector('.sch[data-pick="' + x.id + '"]');
@@ -966,47 +965,16 @@
     document.addEventListener("touchcancel", up);
   })();
 
-  // The opening, once the menu and the fonts are in: the big logo shrinks into its tile.
+  // The page shows itself in one piece, once the letters and the logo are in.
   function fontsReady() {
     var f = document.fonts;
     if (!f || !f.load) return Promise.resolve();
     return Promise.race([Promise.all([500, 700, 900].map(function (w) { return f.load(w + " 20px Roboto"); })), new Promise(function (r) { setTimeout(r, 1500); })]).then(level, level);
   }
-  // When the big logo's picture is in (or isn't coming).
-  var logoIn = (function () {
-    var i = document.querySelector("#intro img");
-    return Promise.race([i && i.decode ? i.decode() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 2500); })]).catch(function () {});
-  })();
-  setTimeout(function () { document.documentElement.classList.remove("bare"); }, 15000); // a menu that takes forever: the rest of the page anyway
-  // When it was first really on the screen: the browser says it has drawn something.
-  var logoSeen = (function () {
-    var frame = window.requestAnimationFrame;
-    return logoIn.then(function () {
-      return new Promise(function (r) { frame(function () { frame(function () { r(performance.now()); }); }); });
-    }).then(function (t) {
-      return new Promise(function (r) {
-        var look = function () { var p = performance.getEntriesByName("first-contentful-paint")[0]; if (p) r(Math.max(t, p.startTime)); return p; };
-        if (look()) return;
-        setTimeout(function () { r(performance.now()); }, 700); // a browser that doesn't say
-        try { new PerformanceObserver(look).observe({ type: "paint", buffered: true }); } catch (e) { /* the timer will do */ }
-      });
-    });
-  })();
-  logoSeen.then(function () { tellPhone({ do: "drawn" }); }); // our Android app takes its own green screen away now
-  function play() {
-    var cover = $("intro");
-    if (!cover) return;
-    // The phone's bars match the page again, as soon as the green leaves the edges.
-    var bars = function () { SchoolLook.bars(); };
-    var nav = performance.getEntriesByType ? performance.getEntriesByType("navigation")[0] : null;
-    if (HM.calm.matches || (nav && nav.type === "back_forward")) { cover.remove(); document.documentElement.classList.remove("op"); return bars(); }
-    window.scrollTo(0, 0);
-    // In the app, the phone's own green screen is still fading out on top of this one (0.3 seconds from the first
-    // picture). Nothing moves until that's over, or there would be two logos for a moment. Asked only once the logo is
-    // on the screen: the Android app loads the page before showing it, and until then it doesn't count as an app.
-    var inApp = function () { return navigator.standalone || matchMedia("(display-mode: standalone)").matches || document.referrer.indexOf("android-app://") === 0; };
-    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (PHONE ? 150 : inApp() ? 600 : 250) - performance.now())); }); });
-    closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; if (installEvent) installOffer(); });
+  function logoReady(x) {
+    var i = new Image();
+    i.src = x.logo;
+    return Promise.race([i.decode ? i.decode() : Promise.resolve(), new Promise(function (r) { setTimeout(r, 1000); })]).catch(function () {});
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   if (LOCAL) window.HL_TEST = { s: s, go: go, view: setView, draw: draw, finish: finish, get plan() { return plan; }, get likes() { return likes; }, get show() { return show; }, get school() { return SCH && SCH.id; }, get schools() { return mine.slice(); }, range: function () { return [FIRST, LAST]; } };
@@ -1086,7 +1054,7 @@
   // moves (the card would push its tile away): once it has landed, the card slides in.
   function installOffer() {
     if (closeOpening) return;
-    if ($("intro") || !M || !$("install").hidden) return installCard();
+    if ($("intro") || !M || !$("install").hidden || document.documentElement.classList.contains("bare")) return installCard();
     release(begin("acc", 1, installCard), true, 0, 170, 24);
   }
 
@@ -1302,15 +1270,10 @@
     if (!a.length && !store("hl-schools") && used && byId(FIRST_SCHOOL)) a = [FIRST_SCHOOL];
     return a;
   }
-  // A new family: the school list, once the opening's green has faded.
+  // A new family: the school list.
   function start(note) {
-    var cover = $("intro"), root = document.documentElement;
     openPicker(note);
-    root.classList.remove("bare", "op");
-    SchoolLook.bars();
-    if (!cover) return;
-    if (HM.calm.matches || !cover.animate) return cover.remove();
-    cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, delay: 200, easing: "ease-out", fill: "both" }).onfinish = function () { cover.remove(); };
+    document.documentElement.classList.remove("bare");
   }
 
   // The school shown last is the likely one, so its menu is fetched along with the list.
@@ -1321,27 +1284,25 @@
       if (window.console) console.error(e);
       try { return cleanList(safeParse(store("hl-list"))); } catch (x) { known = false; return BUILT_IN; } // the last one that worked
     })
-    .then(function (list) { return logoIn.then(function () { return list; }); }) // the logo before any words, see .bare in style.css
     .then(function (list) {
       LIST = list;
       mine = savedSchools();
       if (byId(asked)) mine = [asked].concat(mine.filter(function (id) { return id !== asked; })).slice(0, MOST);
       var note = known ? goneNote(!mine.length) : "";
-      if (!mine.length) return start(note);
+      if (!mine.length) return Promise.all([fontsReady()].concat(list.slice(0, 6).map(logoReady))).then(function () { start(note); });
       if (known && (byId(asked) || !store("hl-schools"))) keepMine(); // not from the built-in list: a new family still gets to pick next time
       else if (known) keepNames();
       var x = byId(byId(asked) ? asked : mine.indexOf(last) >= 0 ? last : mine[0]);
-      return use(x).then(function () {
+      return Promise.all([use(x), fontsReady(), logoReady(x)]).then(function () {
         render();
         installCard();
         reminderCard();
         others();
         if (store("hl-reminder-late") === "1" || byId(asked)) { store("hl-reminder-late", "0"); remindSchools(); }
-        return fontsReady().then(play).then(note ? function () { settled().then(function () { openPicker(note); }); } : null);
+        if (note) openPicker(note);
       }, function (e) {
         if (window.console) console.error(e);
         trouble(x);
-        play();
       });
     })
     .then(function () {

@@ -389,25 +389,23 @@ extension View {
     }
 }
 
-// MARK: - The opening
+// MARK: - A school was picked
 
-/// The full-screen green logo gets smaller and lands in its own tile. It never turns.
-/// Core Animation moves it, outside the app: however busy the app is at that moment (it is just getting going),
+/// The school's color fills the screen (see Grow). Its full-screen logo gets smaller and lands in its own tile. It never turns.
+/// Core Animation moves it, outside the app: however busy the app is at that moment (it is drawing the school's menu),
 /// the logo can't stop or skip.
 struct Opening: UIViewRepresentable {
     let school: SchoolInfo
-    let launch: Bool        // it takes over from the phone's launch screen (not from the school list)
     let p: CGFloat          // 0 = the whole screen, 1 = in its tile (it springs there by itself)
     let tile: CGRect        // the logo's tile, on the screen
     let logo: CGFloat       // how wide the logo is in it
 
-    func makeUIView(context: Context) -> Cover { Cover(school, launch: launch) }
+    func makeUIView(context: Context) -> Cover { Cover(school) }
     func updateUIView(_ v: Cover, context: Context) { v.show(p, tile, logo) }
 
     final class Cover: UIView {
         private var big = CGSize(width: 250, height: 434.0 / 3)
-        private static let p3 = CGColorSpace(name: CGColorSpace.displayP3)!
-        /// For the simulator pictures only: "-HLSlow 8" makes the opening take eight times as long.
+        /// For the simulator pictures only: "-HLSlow 8" makes it take eight times as long.
         static var slow: Double {
             #if DEBUG
             return max(1, UserDefaults.standard.double(forKey: "HLSlow"))
@@ -415,30 +413,17 @@ struct Opening: UIViewRepresentable {
             return 1
             #endif
         }
-        private let green = CALayer(), bird = CALayer(), bright = CALayer()
-        private let after: CGColor
-        private var before: CGColor
+        private let green = CALayer(), bird = CALayer()
         private var p: CGFloat = 0, tile = CGRect.zero, logo: CGFloat = 250, moving = false
 
-        init(_ school: SchoolInfo, launch fromLaunch: Bool) {
-            let color = UIColor(rgb: school.main).cgColor
-            after = color.converted(to: Self.p3, intent: .defaultIntent, options: nil) ?? color
-            before = after
+        init(_ school: SchoolInfo) {
             super.init(frame: .zero)
-            let launch = UIImage(named: "LaunchLogo"), picture = school.isFirst ? launch?.cgImage : Logos.saved(school)?.cgImage
-            if let launch { big = launch.size }      // the launch screen's own logo, to the pixel, so the first frame matches
-            bird.contents = picture
+            let own = UIImage(named: "LaunchLogo")
+            if let own { big = own.size }
+            green.backgroundColor = UIColor(rgb: school.main).cgColor
+            bird.contents = school.isFirst ? own?.cgImage : Logos.saved(school)?.cgImage
             bird.bounds.size = big
             bird.minificationFilter = .trilinear
-            // Since iOS 18 the phone shows the launch picture too bright: it takes our colors for Display P3 ones.
-            // The app starts out just as bright and gets to the real green while the logo moves, so nothing jumps.
-            if #available(iOS 18, *), school.isFirst, fromLaunch {
-                before = CGColor(colorSpace: Self.p3, components: [0x29 / 255, 0x61 / 255, 0x0B / 255, 1]) ?? after
-                bright.contents = picture?.copy(colorSpace: Self.p3)
-                bright.frame = bird.bounds
-                bright.minificationFilter = .trilinear
-                bird.addSublayer(bright)
-            }
             green.cornerCurve = .continuous
             layer.addSublayer(green)
             layer.addSublayer(bird)
@@ -458,10 +443,8 @@ struct Opening: UIViewRepresentable {
             spring(green, "bounds", from: was.0)
             spring(green, "position", from: was.1)
             spring(green, "cornerRadius", from: was.2)
-            spring(green, "backgroundColor", from: before)
             spring(bird, "position", from: was.3)
             spring(bird, "transform", from: NSValue(caTransform3D: was.4))
-            spring(bright, "opacity", from: 1)
         }
 
         override func layoutSubviews() {
@@ -476,11 +459,9 @@ struct Opening: UIViewRepresentable {
             CATransaction.setDisableActions(true)
             green.frame = CGRect(x: mix(0, t.minX), y: mix(0, t.minY), width: mix(W, t.width), height: mix(H, t.height))
             green.cornerRadius = 26 * p
-            green.backgroundColor = p == 0 ? before : after
             bird.position = CGPoint(x: mix(W / 2, t.midX), y: mix(H / 2, t.midY))
             let k = mix(1, logo / big.width)
             bird.transform = CATransform3DMakeScale(k, k, 1)
-            bright.opacity = p == 0 ? 1 : 0
             CATransaction.commit()
         }
 

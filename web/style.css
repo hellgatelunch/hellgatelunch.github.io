@@ -378,31 +378,26 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .foot-bar button { width: 100%; height: 56px; border-radius: 18px; background: var(--ink); color: var(--bg); font-size: 17px; font-weight: 700; text-align: center; }
 .foot-bar button:disabled { background: var(--card); color: var(--mut); cursor: default; }
 
-/* ---------- the opening ---------- */
-/* Green from the very first moment: a phone may take its own green screen away just before this page has drawn anything */
-.op, .op body { background: var(--green); animation: ground 0s 15s forwards; }
-.intro { position: fixed; inset: 0; z-index: 9; padding: var(--in-top) 0 var(--in-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
-/* In the Android app, Chrome first measures the page as if its address bar were there, and takes it away a moment later.
-   lvh is the height without it, so the logo is in its final place from the first picture. */
-@media (display-mode: standalone) { .intro { bottom: auto; height: calc(100lvh / var(--z, 1)); } }
-/* Nothing but the logo at first. The phone's own green screen goes away as soon as this page shows a picture or some words,
-   so words that arrived before the logo left the green empty for a moment. */
+/* ---------- opening ---------- */
+/* Nothing but the page's own color until the menu, its letters and the logo are all there. Only a slow one says so. */
 .bare .app { display: none; }
+.wait { display: none; }
+.bare .wait { display: block; position: fixed; left: 0; right: 0; top: 45%; color: var(--mut); font-weight: 500; text-align: center; opacity: 0; animation: late .3s 1.5s forwards; }
 #front { display: none; } /* bigskylunch.com's front page: see start.js */
+
+/* ---------- a school was picked: its color fills the screen, then shrinks into the logo's tile ---------- */
+.intro { position: fixed; inset: 0; z-index: 9; padding: var(--in-top) 0 var(--in-bottom); display: grid; place-items: center; overflow: hidden; pointer-events: none; animation: gone 0s 15s forwards; }
 .intro.go { animation: none; }
 .intro i { position: absolute; inset: 0; background: var(--cover, var(--green)); }
 /* The shrinking green tile: two bars and four round corners, so the phone can move it without redrawing anything */
 .intro.go i, .intro b i { inset: auto; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 .intro b { position: absolute; inset: 0; }
 .intro b img { position: absolute; left: 0; top: 0; }
-/* 240 wide everywhere, like the phone apps' own green screen: the Android app loads the page before it counts as an app,
-   so a size that depends on that would change right in front of you */
 .intro img { position: relative; width: min(240px, 78vw); height: auto; transform-origin: 0 0; will-change: transform; }
 .intro p { position: absolute; left: 0; right: 0; bottom: 18%; color: #FFFFFF; font-weight: 500; text-align: center; opacity: 0; animation: late .3s 2.5s forwards; }
 .intro.go p { display: none; }
 @keyframes late { to { opacity: 1; } }
 @keyframes gone { to { visibility: hidden; } }
-@keyframes ground { to { background: var(--bg); } }
 
 @media (prefers-reduced-motion: reduce) { .ti, .ars, .tod, .tog, .tog::after, .tb .th { transition: none; } }
 /* The narrowest phones */

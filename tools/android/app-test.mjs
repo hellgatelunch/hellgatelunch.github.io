@@ -56,6 +56,19 @@ async function press(words) { // a button of the phone's own, by what it says
   }
   return false;
 }
+// How much of the screen is the school's green, at its most, while the app opens. Its tiles are green too (a third of the
+// screen or so), but there's no splash screen: it never fills it.
+function greenest(name) {
+  const W = 90, H = 200, all = execFileSync("ffmpeg", ["-loglevel", "error", "-i", `film/own-${name}.mp4`, "-vf", `fps=20,scale=${W}:${H}`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], { maxBuffer: 1 << 28 });
+  let most = 0;
+  for (let f = 0; f + W * H * 3 <= all.length; f += W * H * 3) {
+    let n = 0;
+    for (let i = f; i < f + W * H * 3; i += 3) if (Math.abs(all[i] - 0x29) < 26 && Math.abs(all[i + 1] - 0x61) < 26 && all[i + 2] < 45) n++;
+    most = Math.max(most, n / W / H);
+  }
+  return most;
+}
+const noSplash = name => { const g = greenest(name); check(g < 0.6, "no full-screen logo while it opens", `green on ${Math.round(g * 100)}% of the screen`); say(`     at most ${Math.round(g * 100)}% green`); };
 async function film(name, start) {
   const rec = spawn(ADB, ["shell", "screenrecord", "--time-limit", "9", "--bit-rate", "12000000", "/sdcard/f.mp4"], { stdio: "ignore" }); const over = new Promise(r => rec.on("exit", r));
   await sleep(1200); start(); await over; await sleep(500); adb("pull", "/sdcard/f.mp4", `film/own-${name}.mp4`); shot(name + "-end");
@@ -68,6 +81,7 @@ say("     the phone: " + sh("cmd uimode night").trim() + ", Android " + sh("getp
 await part("first opening", async () => {
   sh("am force-stop com.android.chrome");
   await film("1-first", () => open());
+  noSplash("1-first");
   check(await page(), "the app has a page of its own");
   check(await until(SEEN("#pick .sch")), "a new family finds its school first");
   const s = JSON.parse(await run(`JSON.stringify({ua:/BigSkyLunch\\//.test(navigator.userAgent),app:!!window.BigSkyApp,front:document.documentElement.classList.contains("front"),wide:innerWidth,scr:screen.width,dark:matchMedia("(prefers-color-scheme: dark)").matches,at:location.href})`));
@@ -111,8 +125,10 @@ await part("light and turning", async () => {
 await part("closed and opened again", async () => {
   sh(`am force-stop ${PKG}`); await sleep(800); check(!/twa\.REMIND/.test(sh("dumpsys alarm | grep -A3 'Pending alarm'")), "(a forced stop drops the alarm)");
   await film("10-again", () => open()); await page(); check(await until(SEEN(".g > .dt")), "opens right on the family's menu");
+  noSplash("10-again");
   check(/twa\.REMIND/.test(sh("dumpsys alarm")), "and the reminder's alarm is back");
   await film("11-light-again", () => { sh(`am force-stop ${PKG}`); open(); });
+  noSplash("11-light-again");
   for (const [url, what] of [["https://hawkslunch.netlify.app/?school=hellgate", "a link to the first address"], ["https://bigskylunch.com/", "a link to bigskylunch.com"], ["https://example.com/", "somebody else's address"]]) {
     open(url); await sleep(2500); await page(); check(await until(`location.origin==="https://bigskylunch.com"&&${SEEN(".g > .dt")}&&!document.documentElement.classList.contains("front")`), what + " opens the menu", await run("location.href"));
   }
@@ -133,6 +149,7 @@ await part("the time they picked", async () => {
 });
 await part("no connection", async () => {
   await line(false); sh(`am force-stop ${PKG}`); await film("13-offline", () => open()); await page();
+  noSplash("13-offline");
   check((await run(REACH)) === false, "(the phone really has no connection)");
   check(await until(SEEN(".g > .dt") + "&&" + SEEN(".g > .lo"), 20), "without a connection it opens on the saved menu");
   await tap('[data-view="week"]'); shot("13b-week"); check((await run(`document.getElementById("g").innerText`)).length > 200, "with the week's food in it");

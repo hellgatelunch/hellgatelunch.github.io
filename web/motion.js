@@ -183,10 +183,10 @@ window.HawksMotion = (function () {
     }
   }
 
-  // The opening: the full-screen green logo gets smaller and lands in its own tile. It never turns.
+  // A school was just picked, and its color fills the screen (grow() in app.js). The full-screen logo gets smaller and lands in its own tile. It never turns.
   // The whole path is worked out first and handed to the browser as transforms and opacity, so it stays
   // smooth even when the phone is busy with something else.
-  // cover: the green screen that is there from the first paint. seen: a promise for when it is on the screen. start: one for when to go.
+  // cover: that green screen. seen: a promise for when it is on the screen. start: one for when to go.
   // leave: called when the green leaves the edges of the screen. Returns a function that ends it at once; its "moving" says if the logo has set off.
   function opening(cover, root, seen, start, leave, done) {
     const big = cover.querySelector("img"), tile = root.querySelector('[data-k="lo"]'), R = 26;
@@ -194,10 +194,9 @@ window.HawksMotion = (function () {
     const all = [...root.querySelectorAll("[data-k]"), ...document.querySelectorAll(".tabs")].filter(t => t !== tile);
     let timer = 0, over = false, moves = [];
     const left = () => { if (leave) leave(); leave = null; };
-    const ground = () => document.documentElement.classList.remove("op"); // the page's own color again, behind the green
     const end = () => {
       if (over) return;
-      over = true; clearTimeout(timer); ground(); moves.forEach(m => m.cancel());
+      over = true; clearTimeout(timer); moves.forEach(m => m.cancel());
       cover.remove(); tile.style.visibility = "";
       all.forEach(t => { t.style.opacity = t.style.transform = t.style.willChange = ""; });
       left(); done();
@@ -211,7 +210,6 @@ window.HawksMotion = (function () {
     // beforehand, while the logo rests: under the green, which lets through too little to see (0.4%).
     const warm = () => {
       if (over) return;
-      ground();
       const green = cover.querySelector("i"), under = document.createElement("b"), T = r(tile), W = innerWidth, H = innerHeight;
       for (const [x, y, w, h, round] of [[W * 0.3 + 0.4, H * 0.1 + 0.4, W * 0.6, H * 0.5], [T.x - 9.6, T.y + 9.7, 2 * R, 2 * R, 1]]) {
         const e = document.createElement("i");

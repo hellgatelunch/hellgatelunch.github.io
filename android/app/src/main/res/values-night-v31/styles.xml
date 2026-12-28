@@ -2,11 +2,11 @@
 <resources>
     <!-- The web view asks this theme whether the phone is in dark mode, so there's a light and a dark one. The phone's own style, for its clock. -->
     <style name="App" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">@color/opening</item>
+        <item name="android:windowBackground">@color/page_dark</item>
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
-        <!-- The same green at once, without the app icon on it: the logo follows a moment later. -->
-        <item name="android:windowSplashScreenBackground">@color/opening</item>
+        <!-- Android shows a splash screen of its own for every app. This one is just the page's color, without the icon. -->
+        <item name="android:windowSplashScreenBackground">@color/page_dark</item>
         <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
     </style>
 </resources>

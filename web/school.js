@@ -1,6 +1,5 @@
-// The look of the school this phone shows: its colors and, on the opening screen, its logo. Loaded right after the
-// opening's picture, so another school's families never see Hellgate's green first. Without a saved school, style.css
-// and index.html already have Hellgate's look.
+// The look of the school this phone shows: its colors. Loaded before anything is drawn, so another school's families
+// never see Hellgate's green first. Without a saved school, style.css already has Hellgate's look.
 (function () {
   "use strict";
   var HEX = /^#[0-9A-F]{6}$/, LOGO = /^(img\/hawks-logo\.png|data\/schools\/[a-z0-9-]{1,40}\/[a-z0-9-]{1,60}\.png)$/;
@@ -10,8 +9,6 @@
   function apply(x) {
     if (!ok(x)) return;
     ["main", "high", "light", "line"].forEach(function (k) { root.style.setProperty("--s-" + k, x.colors[k]); });
-    var big = document.querySelector("#intro img");
-    if (big && big.getAttribute("src") !== x.logo && !document.querySelector("#intro.go")) big.src = x.logo;
   }
   // The phone's own bars: a color, or (without one) the page's again.
   function bars(color) {
@@ -23,6 +20,6 @@
   if (root.classList.contains("front")) return; // the front page has its own look
   try {
     var saved = JSON.parse(localStorage.getItem("hl-look") || "null");
-    if (ok(saved) && saved.id !== "hellgate") { apply(saved); bars(saved.colors.main); }
+    if (ok(saved) && saved.id !== "hellgate") apply(saved);
   } catch (e) { /* nothing saved: Hellgate's look */ }
 })();
