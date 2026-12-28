@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The web view asks this theme whether the phone is in dark mode, so there's a light and a dark one. -->
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/opening</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <!-- The same green at once, without the app icon on it: the logo follows a moment later. -->
+        <item name="android:windowSplashScreenBackground">@color/opening</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@android:color/transparent</item>
+    </style>
+</resources>

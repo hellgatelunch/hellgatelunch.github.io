@@ -3,7 +3,8 @@
 # "Before" is main, or any commit:  gh workflow run android-opening.yml --ref <branch> -f before=<commit>
 # It films on Android 16 with an old Chrome (133) and on Android 17 with a newer one, which puts its copy of the opening
 # screen in another place, with the thin gesture line and with a tall camera bar and three buttons. The cases: old =
-# website and app from before, app = only the app new, web = only the website new, new = both new, desktop = like web, with "Desktop site" on in Chrome. It never fails, so it never sends an email: read the films and page.txt it leaves.
+# website and app from before, app = only the app new, web = only the website new, new = both new, desktop = like web, with "Desktop site" on in Chrome,
+# own = the app without Chrome, used like a family would (tools/android/app-test.mjs). It never fails, so it never sends an email: read the films and page.txt it leaves.
 name: Android opening film
 on:
   workflow_dispatch:
@@ -58,7 +59,7 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_17_X64"
           if [ "${{ matrix.web }}" = real ]; then gh run download "$SIGNED_RUN" -n play-bundle -D "$RUNNER_TEMP/signed" && cp "$RUNNER_TEMP"/signed/*.apk "$RUNNER_TEMP/app.apk"; else
           git worktree add -q --detach "$RUNNER_TEMP/old" "$BEFORE"
-          APP="$RUNNER_TEMP/old/android"; case "${{ matrix.web }}" in app|new) APP="$PWD/android";; esac
+          APP="$RUNNER_TEMP/old/android"; case "${{ matrix.web }}" in app|new|own) APP="$PWD/android";; esac
           (cd "$APP" && ./gradlew --no-daemon -q assembleDebug) && cp "$APP/app/build/outputs/apk/debug/app-debug.apk" "$RUNNER_TEMP/app.apk"
           fi
           ADB="$ANDROID_HOME/platform-tools/adb"
@@ -69,7 +70,9 @@ jobs:
         env:
           VARIANTS: ${{ matrix.web }}
           BARS: ${{ matrix.bars }}
-        run: bash tools/android/film-opening.sh
+        run: |
+          [ "$VARIANTS" = own ] && { sudo apt-get install -y -qq ffmpeg > /dev/null 2>&1 || echo "no ffmpeg"; }
+          bash tools/android/film-opening.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

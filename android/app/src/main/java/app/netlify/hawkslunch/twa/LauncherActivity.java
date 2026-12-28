@@ -1,145 +1,326 @@
-/*
- * Copyright 2020 Google Inc.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// The app's one screen. It shows the menu from https://bigskylunch.com itself, with the phone's own web view: no browser
+// is involved, so there is no "Running in Chrome", and none of Chrome's settings can change how the app looks.
+//
+// The page and the app talk over "BigSkyApp" (web/app.js, web/school.js), which only our own address can see. The page says:
+//   {"do": "drawn"}                                  the page's own opening screen is on the screen
+//   {"do": "bars", "light": "#F2F3F1", "dark": "#0F110F"}   what color goes behind the phone's bars
+//   {"do": "reminder", "set": "on" | "off", "schools": ["hellgate"]}   the 7:30 PM reminder; without "set" it only asks
+// and the app answers {"reminder": "on" | "off" | "blocked", "asked": true} (asked: the family just tapped the switch).
 package app.netlify.hawkslunch.twa;
 
-import android.content.pm.ActivityInfo;
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Matrix;
-import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
+import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowMetrics;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
-import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
-import com.google.androidbrowserhelper.trusted.TwaProviderPicker;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
+import app.netlify.hawkslunch.twa.widget.MenuWidget;
+import app.netlify.hawkslunch.twa.widget.Reminder;
+import app.netlify.hawkslunch.twa.widget.School;
 
-public class LauncherActivity
-        extends com.google.androidbrowserhelper.trusted.LauncherActivity {
-    
+public class LauncherActivity extends Activity {
+    private static final int ASK_NOTIFICATIONS = 1;
 
-    
+    private FrameLayout screen;       // the whole window: its color is what's behind the phone's bars
+    private WebView web;
+    private View opening;             // the green screen with the logo, until the page shows the same one
+    private View offline;             // "No connection", when there's no saved page either
+    private int green, barsLight, barsDark;
+    private JavaScriptReplyProxy page;
+    private List<String> asking;      // the schools of a reminder that waits for the phone's own question
+    private boolean failed;
 
     @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        // Fill or refresh the home-screen widgets while the app is on screen (downloads are allowed now).
-        app.netlify.hawkslunch.twa.widget.MenuWidget.refreshFromApp(this);
-        // Setting an orientation crashes the app due to the transparent background on Android 8.0
-        // Oreo and below. We only set the orientation on Oreo and above. This only affects the
-        // splash screen and Chrome will still respect the orientation.
-        // See https://github.com/GoogleChromeLabs/bubblewrap/issues/496 for details.
-        if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O) {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
-        } else {
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        green = barsLight = barsDark = getColor(R.color.opening);
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        if (Build.VERSION.SDK_INT < 35) { getWindow().setStatusBarColor(Color.TRANSPARENT); getWindow().setNavigationBarColor(Color.TRANSPARENT); }
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+
+        screen = new FrameLayout(this);
+        ViewCompat.setOnApplyWindowInsetsListener(screen, (v, insets) -> {
+            // The page sits between the phone's bars, and above the keyboard on the "Find your school" page.
+            Insets in = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            v.setPadding(in.left, in.top, in.right, in.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        makeWeb();
+        opening = openingScreen();
+        screen.addView(opening, full());
+        setContentView(screen);
+        paintBars();
+        if (Build.VERSION.SDK_INT >= 33) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0, this::back);
+
+        web.loadUrl(address(getIntent()));
+        MenuWidget.refreshFromApp(this);   // the widgets get what the app gets
+        Reminder.keepGoing(this);
+    }
+
+    private static FrameLayout.LayoutParams full() {
+        return new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+    }
+
+    /** The page's middle is the space between the phone's bars, and so is this screen's: the logo doesn't move when one takes over. */
+    private View openingScreen() {
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.splash);
+        logo.setScaleType(ImageView.ScaleType.CENTER);
+        logo.setBackgroundColor(green);
+        return logo;
+    }
+
+    // ---------- The page ----------
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void makeWeb() {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.TRANSPARENT);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        web.setVerticalScrollBarEnabled(false);
+        WebSettings set = web.getSettings();
+        set.setJavaScriptEnabled(true);
+        set.setDomStorageEnabled(true);
+        set.setUseWideViewPort(true);
+        set.setTextZoom(100);             // the page's own sizes, as in Chrome
+        set.setAllowFileAccess(false);
+        set.setAllowContentAccess(false);
+        set.setGeolocationEnabled(false);
+        set.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        set.setUserAgentString(set.getUserAgentString() + " BigSkyLunch/" + BuildConfig.VERSION_NAME);
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
+        web.setWebViewClient(new Client());
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER))
+            WebViewCompat.addWebMessageListener(web, "BigSkyApp", Collections.singleton("https://" + School.HOST),
+                    (view, message, from, mainFrame, reply) -> { if (mainFrame) { page = reply; hear(message.getData()); } });
+        screen.addView(web, 0, full());
+    }
+
+    /** Where a tap on the icon, a widget, a link or a reminder goes. Only ever our own pages. */
+    private static String address(Intent i) {
+        Uri at = i == null || i.getData() == null ? null : Uri.parse(School.current(i.getData().toString()));
+        if (at == null || !ours(at)) return School.SITE + "?menu";
+        String path = at.getPath(), query = at.getEncodedQuery();
+        if ((path == null || path.isEmpty() || path.equals("/")) && (query == null || query.isEmpty())) return School.SITE + "?menu"; // not the front page
+        return at.toString();
+    }
+
+    private static boolean ours(Uri u) { return "https".equals(u.getScheme()) && School.HOST.equals(u.getHost()) && u.getPort() == -1 && u.getUserInfo() == null; }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (i.getData() != null) web.loadUrl(address(i)); // the icon alone just brings the app back, as it was
+    }
+
+    private final class Client extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            Uri to = Uri.parse(School.current(r.getUrl().toString()));
+            if (ours(to)) {
+                if (to.equals(r.getUrl())) return false;
+                v.loadUrl(to.toString());
+                return true;
+            }
+            // Mail, a calendar, another website: the app for that opens it.
+            String kind = to.getScheme();
+            if ("https".equals(kind) || "http".equals(kind) || "mailto".equals(kind) || "webcal".equals(kind)) {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, to).addCategory(Intent.CATEGORY_BROWSABLE)); }
+                catch (ActivityNotFoundException e) { /* this phone has nothing for it */ }
+            }
+            return true;
+        }
+
+        @Override
+        public void onPageStarted(WebView v, String url, Bitmap icon) { failed = false; }
+
+        @Override
+        public void onPageFinished(WebView v, String url) {
+            if (failed) return;
+            if (offline != null) { screen.removeView(offline); offline = null; }
+            v.postDelayed(LauncherActivity.this::showPage, 2500); // a page that doesn't say it's drawn (privacy, help)
+        }
+
+        @Override
+        public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
+            if (!r.isForMainFrame()) return;
+            failed = true;
+            noConnection();
+        }
+
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { // the phone needed the memory: start over
+            screen.removeView(web);
+            web.destroy();
+            page = null;
+            makeWeb();
+            web.loadUrl(School.SITE + "?menu");
+            return true;
         }
     }
 
-    /*
-     * The green opening screen is drawn three times, one after the other: by this app, by Chrome (a copy of the same
-     * picture, which it fades out once the page is there) and by the website. The website's logo is in the middle of
-     * the page, which is the space between the status bar and the navigation bar. The other two have to be in that very
-     * place, or the logo doubles and drops a little while one fades into the next.
-     */
+    /** The page has the same green screen up by now, so this one can go, at once. */
+    private void showPage() {
+        if (opening == null || failed) return;
+        screen.removeView(opening);
+        opening = null;
+    }
 
-    /** This app's own screen. The library centers the logo on the whole phone screen, bars included. */
+    private void noConnection() {
+        if (offline != null) return;
+        float dp = getResources().getDisplayMetrics().density;
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setBackgroundColor(green);
+        box.setPadding(Math.round(32 * dp), 0, Math.round(32 * dp), 0);
+        TextView words = new TextView(this);
+        words.setText(R.string.no_connection);
+        words.setTextColor(Color.WHITE);
+        words.setTextSize(20);
+        words.setGravity(Gravity.CENTER);
+        TextView again = new TextView(this);
+        again.setText(R.string.try_again);
+        again.setTextColor(green);
+        again.setTextSize(18);
+        again.setTypeface(again.getTypeface(), android.graphics.Typeface.BOLD);
+        again.setGravity(Gravity.CENTER);
+        again.setBackgroundResource(R.drawable.button);
+        again.setOnClickListener(v -> web.reload());
+        LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(Math.round(200 * dp), Math.round(56 * dp));
+        at.topMargin = Math.round(24 * dp);
+        box.addView(words);
+        box.addView(again, at);
+        offline = box;
+        screen.addView(offline, full());
+    }
+
+    // ---------- The phone's bars, back, light and dark ----------
+
+    private boolean dark() { return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES; }
+
+    private void paintBars() {
+        int color = dark() ? barsDark : barsLight;
+        screen.setBackgroundColor(color);
+        boolean bright = Color.red(color) * .299 + Color.green(color) * .587 + Color.blue(color) * .114 > 150;
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), screen);
+        c.setAppearanceLightStatusBars(bright);
+        c.setAppearanceLightNavigationBars(bright);
+    }
+
     @Override
-    public void setContentView(View screen) {
-        final ImageView logo = findLogo(screen);
-        if (logo != null) {
-            logo.setScaleType(ImageView.ScaleType.CENTER); // not the matrix below, that one is for Chrome's copy
-            ViewCompat.setOnApplyWindowInsetsListener(screen, (v, insets) -> {
-                Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-                logo.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                return ViewCompat.onApplyWindowInsets(v, insets);
-            });
-        }
-        super.setContentView(screen);
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        paintBars();
     }
 
-    /**
-     * Chrome's copy. Older Chromes put it between the bars, so centered is right. Newer ones spread it over the whole
-     * screen, behind the bars, while the page still stays between them: those get the exact place instead.
-     */
+    @SuppressWarnings("deprecation")
+    @SuppressLint("GestureBackNavigation")
     @Override
-    protected ImageView.ScaleType getSplashImageScaleType() {
-        return placeInBrowser() == null ? ImageView.ScaleType.CENTER : ImageView.ScaleType.MATRIX;
+    public void onBackPressed() { back(); } // Android 12 and older
+
+    private void back() {
+        if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
     }
 
-    @Override
-    protected Matrix getSplashImageTransformationMatrix() {
-        return placeInBrowser();
+    @Override protected void onPause() { super.onPause(); web.onPause(); }
+    @Override protected void onResume() {
+        super.onResume();
+        web.onResume();
+        if (page != null) answer(false);   // notifications may have been allowed or blocked in the phone's settings
     }
+    @Override protected void onDestroy() { screen.removeView(web); web.destroy(); super.onDestroy(); }
 
-    private Matrix placeInBrowser() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !browserDrawsBehindBars()) return null;
-        Drawable logo = ContextCompat.getDrawable(this, R.drawable.splash);
-        if (logo == null) return null;
-        WindowMetrics window = getWindowManager().getCurrentWindowMetrics();
-        Rect all = window.getBounds();
-        android.graphics.Insets bars = window.getWindowInsets().getInsets(
-                android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
-        Matrix place = new Matrix();
-        place.setTranslate(
-                Math.round((bars.left + all.width() - bars.right - logo.getIntrinsicWidth()) / 2f),
-                Math.round((bars.top + all.height() - bars.bottom - logo.getIntrinsicHeight()) / 2f));
-        return place;
-    }
+    // ---------- What the page says ----------
 
-    /**
-     * Whether the browser that shows the app spreads its windows behind the phone's bars (on Android 11 and newer):
-     * Chrome does since version 143, and Android 16 makes every browser do it that is built for Android 16.
-     */
-    private boolean browserDrawsBehindBars() {
-        String browser = TwaProviderPicker.pickProvider(getPackageManager()).provider;
-        if (browser == null) return false;
+    private void hear(String said) {
         try {
-            if (Build.VERSION.SDK_INT >= 36
-                    && getPackageManager().getApplicationInfo(browser, 0).targetSdkVersion >= 36) return true;
-            String version = getPackageManager().getPackageInfo(browser, 0).versionName;
-            return version != null && Integer.parseInt(version.split("\\.")[0]) >= 143;
-        } catch (PackageManager.NameNotFoundException | NumberFormatException e) {
-            return false;
-        }
+            JSONObject o = new JSONObject(said);
+            switch (o.optString("do")) {
+                case "drawn": web.post(this::showPage); break;
+                case "bars":
+                    barsLight = Color.parseColor(o.getString("light"));
+                    barsDark = Color.parseColor(o.getString("dark"));
+                    paintBars();
+                    break;
+                case "reminder": reminder(o); break;
+                default:
+            }
+        } catch (JSONException | IllegalArgumentException e) { /* not something this version knows */ }
     }
 
-    private static ImageView findLogo(View v) {
-        if (v instanceof ImageView) return (ImageView) v;
-        if (!(v instanceof ViewGroup)) return null;
-        for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
-            ImageView found = findLogo(((ViewGroup) v).getChildAt(i));
-            if (found != null) return found;
-        }
-        return null;
+    private void reminder(JSONObject o) {
+        List<String> schools = new ArrayList<>();
+        JSONArray a = o.optJSONArray("schools");
+        for (int i = 0; a != null && i < a.length(); i++) schools.add(a.optString(i));
+        Reminder.schools(this, schools);
+        String want = o.optString("set");
+        if (want.equals("off")) { Reminder.off(this); answer(true); }
+        else if (!want.equals("on")) answer(false);
+        else if (Reminder.allowed(this)) { Reminder.on(this); answer(true); }
+        else if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            asking = schools;
+            Reminder.askedOnce(this);
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, ASK_NOTIFICATIONS);
+        } else answer(true);
     }
 
     @Override
-    protected Uri getLaunchingUrl() {
-        // A link or an old widget with the first address opens the same page at the new one, where the family's picks are.
-        return Uri.parse(app.netlify.hawkslunch.twa.widget.School.current(super.getLaunchingUrl().toString()));
+    public void onRequestPermissionsResult(int what, String[] names, int[] answers) {
+        if (what != ASK_NOTIFICATIONS || asking == null) return;
+        asking = null;
+        if (Reminder.allowed(this)) Reminder.on(this);
+        answer(true);
+    }
+
+    /** The phone won't show our notifications, and asking again isn't possible: only its settings can change that. */
+    private boolean blocked() {
+        if (Reminder.allowed(this)) return false;
+        if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return true;
+        return Reminder.wasAsked(this) && !shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS);
+    }
+
+    private void answer(boolean asked) {
+        if (page == null) return;
+        String now = blocked() ? "blocked" : Reminder.isOn(this) && Reminder.allowed(this) ? "on" : "off";
+        page.postMessage("{\"reminder\":\"" + now + "\",\"asked\":" + asked + "}");
     }
 }

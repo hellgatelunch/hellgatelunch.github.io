@@ -240,6 +240,12 @@
   document.documentElement.classList.add(ANDROID ? "and" : "ios"); // rounder buttons on Android
   var now, picked, TODAY = "", FIRST = "", LAST = "";
   var s = { view: "day", day: "" };   // what's on screen
+  // The Android app shows this page itself, without a browser, and keeps the evening reminder itself. This is how the two talk
+  // (android/…/LauncherActivity.java). Nothing here on a website, an iPhone, or the Android app up to 1.0.41.
+  var PHONE = window.BigSkyApp && typeof window.BigSkyApp.postMessage === "function" ? window.BigSkyApp : null;
+  function tellPhone(o) { if (PHONE) PHONE.postMessage(JSON.stringify(o)); }
+  // Opened as an app: from our own app or from a home screen icon.
+  function asApp() { return !!PHONE || !!navigator.standalone || matchMedia("(display-mode: standalone)").matches; }
   var arrowsOn = false;
 
   function D(k) { var a = k.split("-"); return new Date(+a[0], a[1] - 1, +a[2], 12); }
@@ -968,6 +974,7 @@
       });
     });
   })();
+  logoSeen.then(function () { tellPhone({ do: "drawn" }); }); // our Android app takes its own green screen away now
   function play() {
     var cover = $("intro");
     if (!cover) return;
@@ -980,7 +987,7 @@
     // picture). Nothing moves until that's over, or there would be two logos for a moment. Asked only once the logo is
     // on the screen: the Android app loads the page before showing it, and until then it doesn't count as an app.
     var inApp = function () { return navigator.standalone || matchMedia("(display-mode: standalone)").matches || document.referrer.indexOf("android-app://") === 0; };
-    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (inApp() ? 600 : 250) - performance.now())); }); });
+    var start = logoSeen.then(function (t) { return new Promise(function (r) { setTimeout(r, Math.max(150, 750 - performance.now(), t + (PHONE ? 150 : inApp() ? 600 : 250) - performance.now())); }); });
     closeOpening = HM.opening(cover, $("app"), logoSeen, start, bars, function () { closeOpening = null; if (installEvent) installOffer(); });
   }
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
@@ -1054,8 +1061,7 @@
   function canInstall() {
     var ua = navigator.userAgent;
     var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    var standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
-    return !standalone && (ios || /android/i.test(ua) || !!installEvent);
+    return !asApp() && (ios || /android/i.test(ua) || !!installEvent);
   }
 
   // Chrome offers its installer whenever it likes, and on a computer that's when the card first shows. Not while the logo
@@ -1130,10 +1136,10 @@
     var card = $("reminder"), btn = $("reminder-go"), status = $("reminder-status");
     var ua = navigator.userAgent;
     var ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    var standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    if (PHONE) return phoneCard(note);
     if (!pushSupported()) {
       // iPhone: notifications only work from the home-screen app.
-      card.hidden = !(ios && !standalone && location.protocol === "https:");
+      card.hidden = !(ios && !asApp() && location.protocol === "https:");
       btn.hidden = true;
       status.textContent = OLD_ICON
         ? "Icons added before the move to this address can't get reminders on iPhone. Remove the old icon and add " + APP + " again (steps at the top), then turn this on from the new icon."
@@ -1155,6 +1161,28 @@
       btn.onclick = on ? reminderOff : reminderOn;
     });
   }
+  // In our own Android app: the app sets the alarm and shows the message. It's asked how things are, and answers.
+  var phoneSays = "";
+  function phoneCard(note) {
+    var btn = $("reminder-go"), blocked = phoneSays === "blocked", on = phoneSays === "on";
+    if (!phoneSays) return tellPhone({ do: "reminder", schools: mine }); // the card shows once it has answered
+    $("reminder").hidden = false;
+    btn.hidden = blocked;
+    btn.disabled = false;
+    btn.setAttribute("aria-checked", String(on));
+    $("reminder-status").textContent = blocked ? "Notifications are blocked for " + APP + ". Allow them in your phone's settings to get the reminder." : note || "7:30 PM, school nights";
+    btn.onclick = function () {
+      btn.disabled = true;
+      btn.setAttribute("aria-checked", String(!on));
+      tellPhone({ do: "reminder", set: on ? "off" : "on", schools: mine });
+    };
+  }
+  if (PHONE) PHONE.onmessage = function (e) {
+    var d = safeParse(e.data) || {}, before = phoneSays;
+    if (!/^(on|off|blocked)$/.test(d.reminder)) return;
+    phoneSays = d.reminder;
+    phoneCard(!d.asked ? "" : phoneSays === "on" ? "Done. 7:30 PM on school nights." : before === "on" ? "Reminder off." : "No problem. Turn it on any time.");
+  };
   function reminderOn() {
     var btn = $("reminder-go");
     btn.disabled = true;
@@ -1193,6 +1221,7 @@
 
   // The reminder is on and the family's schools changed: tomorrow evening's message is for the new ones.
   function remindSchools() {
+    if (PHONE) return tellPhone({ do: "reminder", schools: mine });
     if (!pushSupported() || store("hl-reminder") !== "on") return;
     navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
       if (sub) return reminderApi("POST", { subscription: sub.toJSON(), schools: mine, quiet: true });

@@ -773,6 +773,18 @@ console.log("iPhone widget (hellgate-lunch.js, with a stand-in for Scriptable)")
     assert.equal(R.reminderFor(menu, "2026-11-30"), null, "December not posted");
   });
 
+  // The Android app writes its own reminder (Reminder.java); its test reads the same file. New words: run this with UPDATE=1.
+  test("the reminder says the same in the Android app: test/reminder-cases.json", () => {
+    const file = path.join(path.dirname(FIXTURES), "reminder-cases.json"), cases = {}, months = JSON.parse(fs.readFileSync(path.join(path.dirname(FIXTURES), "..", "web", "data", "menu.json"), "utf8"));
+    for (let d = new Date("2026-10-31T12:00:00Z"); d < new Date("2027-02-02T12:00:00Z"); d.setUTCDate(d.getUTCDate() + 1)) {
+      const k = d.toISOString().slice(0, 10), say = name => { const r = R.reminderFor(months, k, name); return r && [r.title, r.body]; };
+      cases[k] = say("") && { plain: say(""), named: say("Hellgate Hawks") };
+    }
+    if (process.env.UPDATE) fs.writeFileSync(file, JSON.stringify(cases, null, 1) + "\n");
+    assert.ok(Object.values(cases).filter(Boolean).length > 10);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file, "utf8")), cases);
+  });
+
   test("7:30 PM in Montana all year (two UTC runs, one sends)", () => {
     assert.deepEqual(R.schoolClock(new Date("2026-11-20T02:30:00Z")), { date: "2026-11-19", hour: 19, minute: 30 });
     assert.equal(R.schoolClock(new Date("2026-11-20T01:30:00Z")).hour, 18);

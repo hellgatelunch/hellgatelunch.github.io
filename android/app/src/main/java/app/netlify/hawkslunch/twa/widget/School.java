@@ -16,7 +16,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 public final class School {
-    public static final String SITE = "https://bigskylunch.com/";
+    public static final String HOST = "bigskylunch.com", SITE = "https://" + HOST + "/";
     /** The app's first address. It still works, for links and widgets from before the move. */
     private static final String FIRST_SITE = "https://hawkslunch.netlify.app/";
     /** The same page at the address the app uses now. */

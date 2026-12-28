@@ -107,7 +107,7 @@ public abstract class MenuWidget extends AppWidgetProvider {
         scheduleNextTick(c, missing);
     }
 
-    private static boolean stale(File f) { return !f.exists() || System.currentTimeMillis() - f.lastModified() > FRESH_MS; }
+    static boolean stale(File f) { return !f.exists() || System.currentTimeMillis() - f.lastModified() > FRESH_MS; }
 
     /** Called when the app opens: it's on screen, so the download is allowed, and the widgets get what the app gets. Covers "Tap to open". */
     public static void refreshFromApp(Context context) {

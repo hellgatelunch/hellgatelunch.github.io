@@ -16,6 +16,8 @@
   // The phone's own bars: a color, or (without one) the page's again.
   function bars(color) {
     Array.prototype.forEach.call(document.querySelectorAll("meta[data-then]"), function (m) { m.content = color || m.getAttribute("data-then"); });
+    var then = document.querySelectorAll("meta[data-then]"); // light, dark
+    if (window.BigSkyApp && then.length === 2) window.BigSkyApp.postMessage(JSON.stringify({ do: "bars", light: then[0].content, dark: then[1].content }));
   }
   window.SchoolLook = { ok: ok, apply: apply, bars: bars };
   if (root.classList.contains("front")) return; // the front page has its own look

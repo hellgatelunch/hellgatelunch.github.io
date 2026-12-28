@@ -38,6 +38,12 @@ fi
 "$ADB" shell settings put system screen_off_timeout 1800000
 "$ADB" shell input keyevent 82
 "$ADB" install -r "$RUNNER_TEMP/app.apk"
+if [ "$VARIANTS" = own ]; then # the app without Chrome
+  "$ADB" shell "echo '${FLAGS/chrome/webview}' > /data/local/tmp/webview-command-line; chmod 644 /data/local/tmp/webview-command-line"
+  node --experimental-websocket tools/android/app-test.mjs "$RUNNER_TEMP/k.pem" "$RUNNER_TEMP/c.pem"
+  "$ADB" logcat -d | grep -E 'AndroidRuntime|chromium|hawkslunch|cr_' | tail -300 > film/own-logcat.txt
+  ls film; exit 0
+fi
 "$ADB" shell pm grant $PKG android.permission.POST_NOTIFICATIONS
 film() {  # name
   "$ADB" shell am force-stop $PKG
