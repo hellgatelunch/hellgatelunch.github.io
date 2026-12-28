@@ -132,15 +132,18 @@ struct PickerView: View {
                     if !m.mine.isEmpty { Button(action: close) { QuietLabel("Close", color: Theme.card) }.buttonStyle(.plain) }
                 }
                 .frame(minHeight: 44)
-                Text("Find your school").font(.hl(41, .black)).tracking(-1.6).foregroundColor(Theme.ink)
-                    .lineLimit(1).minimumScaleFactor(0.7).padding(.top, 14).accessibilityAddTraits(.isHeader)
+                let searching = !search.isEmpty           // room for the schools above the keyboard
+                if !searching {
+                    Text("Find your school").font(.hl(41, .black)).tracking(-1.6).foregroundColor(Theme.ink)
+                        .lineLimit(1).minimumScaleFactor(0.7).padding(.top, 14).accessibilityAddTraits(.isHeader)
+                }
                 if let gone = m.gone {
                     Text(gone).font(.hl(16, .medium)).foregroundColor(Theme.ink).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16).padding(.vertical, 14)
                         .background(Theme.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous)).padding(.bottom, 4)
                 }
                 if several {
-                    Text("Pick up to \(SchoolInfo.most) schools.").font(.hl(16)).foregroundColor(Theme.muted).padding(.top, -4).padding(.bottom, 6)
+                    if !searching { Text("Pick up to \(SchoolInfo.most) schools.").font(.hl(16)).foregroundColor(Theme.muted).padding(.top, -4).padding(.bottom, 6) }
                     finder
                     if towns { sorter }
                 }
@@ -164,7 +167,7 @@ struct PickerView: View {
             .frame(maxWidth: 480).frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.immediately)
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !m.schools.isEmpty { foot(full && m.schools.count > SchoolInfo.most) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !m.schools.isEmpty && !typing { foot(full && m.schools.count > SchoolInfo.most) } }
         .background(Theme.bg.ignoresSafeArea())
         .onPreferenceChange(Spots.self) { spots = $0 }
         .accessibilityAddTraits(.isModal)
@@ -175,7 +178,7 @@ struct PickerView: View {
         HStack(spacing: 10) {
             GlyphView(.search, size: 22).foregroundColor(Theme.muted)
             TextField("", text: $search, prompt: Text("School or town").foregroundColor(Theme.muted))
-                .font(.hl(17, .medium)).foregroundColor(Theme.ink).focused($typing)
+                .font(.hl(17, .medium)).foregroundColor(Theme.ink).tint(Theme.ink).focused($typing)
                 .autocorrectionDisabled().submitLabel(.done).accessibilityLabel("School or town")
             if !search.isEmpty {
                 Button { search = ""; typing = true } label: {
@@ -212,6 +215,7 @@ struct PickerView: View {
     private func row(_ s: SchoolInfo, full: Bool) -> some View {
         let on = want.contains(s.id), shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         return Button {
+            typing = false                               // the keyboard makes way for the button at the bottom
             if on { want.removeAll { $0 == s.id } } else if !full { want.append(s.id) }
         } label: {
             HStack(spacing: 12) {

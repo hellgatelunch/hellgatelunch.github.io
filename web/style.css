@@ -338,6 +338,7 @@ button:focus-visible, a:focus-visible { outline: 3px solid var(--ink); outline-o
 .find input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: var(--ink); font: 500 17px "Roboto", sans-serif; }
 .find input::placeholder { color: var(--mut); opacity: 1; }
 .find button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: -12px; border-radius: 22px; color: var(--mut); font-size: 20px; }
+.finding h2, .finding .sub { display: none; }
 .sort { display: flex; align-items: center; justify-content: space-between; padding-left: 4px; font-size: 16px; font-weight: 700; }
 .sort div { display: flex; padding: 3px; border-radius: 16px; background: var(--card); }
 .sort button { min-width: 82px; height: 44px; padding: 0 16px; border-radius: 13px; color: var(--mut); font-size: 15px; font-weight: 700; text-align: center; }

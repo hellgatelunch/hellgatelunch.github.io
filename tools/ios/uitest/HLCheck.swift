@@ -332,9 +332,11 @@ final class HLCheck: XCTestCase {
         let q = app.textFields["School or town"]
         q.tap(); q.typeText("missoula"); sleep(1); snap("schools-32-search")
         XCTAssertTrue(app.staticTexts["Missoula"].exists && button("Blue Heron").exists && !button("River Bend").exists, "one town")
+        XCTAssertTrue(button("Blue Heron").isHittable && button("Elk Meadow").isHittable && !app.buttons["Pick a school"].exists, "two schools to see above the keyboard")
         app.buttons["Clear the search"].tap(); sleep(1)
         XCTAssertTrue(button("River Bend").exists && !app.buttons["Clear the search"].exists, "cleared"); snap("schools-32b-cleared")
-        q.typeText("trout\n"); sleep(1); button("Trout Run").tap()
+        q.typeText("trout"); sleep(1); button("Trout Run").tap(); sleep(1)
+        XCTAssertTrue(app.buttons["Show menu"].isHittable && app.keyboards.count == 0, "a tap on a school puts the keyboard away"); snap("schools-32c-picked")
         app.buttons["Clear the search"].tap(); sleep(1); q.typeText("river\n"); sleep(1); button("River Bend").tap()
         app.buttons["Show 2 schools"].tap(); sleep(6)
         app.buttons["Settings"].tap(); sleep(1); app.buttons["Choose schools"].tap(); sleep(1); snap("schools-33-yours")

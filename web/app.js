@@ -747,6 +747,7 @@
     if ($("sort").hidden) order = "name";
     Array.prototype.forEach.call($("sort").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-sort") === order)); });
     $("q-clear").hidden = !$("q").value;
+    $("pick").classList.toggle("finding", !!$("q").value); // room for the schools above the keyboard
     var q = plainWords($("q").value).split(" ").filter(Boolean);
     var hit = LIST.filter(function (x) { var t = " " + plainWords([x.name, x.full, x.town].join(" ")); return q.every(function (w) { return t.indexOf(" " + w) >= 0; }); });
     $("list").innerHTML = parts(hit).map(function (p) {
