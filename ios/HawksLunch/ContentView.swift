@@ -493,7 +493,7 @@ struct SettingsTiles: View {
             MealsTile()
             ReminderTile()
             CalendarTile()
-            Link("Privacy", destination: URL(string: "https://hawkslunch.netlify.app/privacy/")!)
+            Link("Privacy", destination: URL(string: "https://bigskylunch.com/privacy/")!)
                 .font(.hl(13)).foregroundColor(Theme.muted).padding(.vertical, 6).id("bottom")
         }
     }
@@ -1157,7 +1157,7 @@ struct MealsTile: View {
 struct CalendarTile: View {
     @EnvironmentObject var m: AppModel
     @State private var copied = false
-    private var ics: String { "hawkslunch.netlify.app/" + m.school.calendar }
+    private var ics: String { "bigskylunch.com/" + m.school.calendar }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {

@@ -1,4 +1,4 @@
-// A school's menu, read from https://hawkslunch.netlify.app/data/menu.json (the same file the web app reads; other
+// A school's menu, read from https://bigskylunch.com/data/menu.json (the same file the web app reads; other
 // schools have their own),
 // and the rules for which day to show. A straight port of web/app.js, so the iPhone app, its widgets
 // and the website always agree. Used by both the app and the widget extension.
@@ -21,7 +21,7 @@ enum School {
         // For the simulator checks only (never in the released app): "-HLSite http://localhost:8791/".
         if let s = UserDefaults.standard.string(forKey: "HLSite"), let u = URL(string: s) { return u }
         #endif
-        return URL(string: "https://hawkslunch.netlify.app/")!
+        return URL(string: "https://bigskylunch.com/")!
     }()
 
     static let dow = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]

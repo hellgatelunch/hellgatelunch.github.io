@@ -59,7 +59,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund > /dev/null
           if [ "$PART" = schools ] || [ "$PART" = schools-2 ]; then export SAMPLES=2026-12-09; READY="samples are in"; else
             export DAY=2026-12-09 PLANNER=empty; READY="app: "
-            curl -sf --retry 5 --retry-all-errors https://hawkslunch.netlify.app/data/menu.json -o web/data/menu.json
+            curl -sf --retry 5 --retry-all-errors https://bigskylunch.com/data/menu.json -o web/data/menu.json
           fi
           LOG=1 nohup node tools/try-it.mjs > "$RUNNER_TEMP/try-it.log" 2>&1 &
           for i in $(seq 1 60); do grep -q "$READY" "$RUNNER_TEMP/try-it.log" && break; sleep 0.5; done

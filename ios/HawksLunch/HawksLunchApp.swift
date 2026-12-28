@@ -1,4 +1,4 @@
-// The lunch menu app for iPhone. Reads the same school list and menus as the website (hawkslunch.netlify.app), keeps
+// The lunch menu app for iPhone. Reads the same school list and menus as the website (bigskylunch.com), keeps
 // the family's schools, favorites and School/Home picks on the phone, and schedules the 7:30 PM reminder as local
 // notifications (no server, no push address). The widgets live in ../HawksLunchWidget.
 import BackgroundTasks

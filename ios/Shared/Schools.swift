@@ -1,4 +1,4 @@
-// The schools in the app, read from https://hawkslunch.netlify.app/data/schools.json (which that site makes from the
+// The schools in the app, read from https://bigskylunch.com/data/schools.json (which that site makes from the
 // school menu planner, see menu/planner.mjs).
 // Every school has its own name, colors, logo and menu; everything else in the app is the same for all of them.
 // Used by both the app and the widget extension.
