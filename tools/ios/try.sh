@@ -91,7 +91,8 @@ PY
 
 one() {
   if [ "$1" = pictures ]; then pictures; return; fi
-  case "$1" in schools*) site samples;; *) site real;; esac
+  # The samples start over every time: these checks change the pretend planner, and leave it that way.
+  case "$1" in schools*) SITE=""; site samples;; *) site real;; esac
   xcrun simctl ui "$UDID" appearance "$([ "$1" = schools-2 ] && echo dark || echo light)"
   case "$1" in
     taps-1) taps "$1" test1Day test2Picks test3Glance test4Week test9HomeScreen;;

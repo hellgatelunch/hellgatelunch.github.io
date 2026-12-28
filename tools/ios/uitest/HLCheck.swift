@@ -288,6 +288,10 @@ final class HLCheck: XCTestCase {
         }
         b.tap()
     }
+    /// Taps a field until the keyboard is there: on a busy Mac it comes late.
+    private func write(in q: XCUIElement) {
+        for _ in 0..<4 { q.tap(); if app.keyboards.firstMatch.waitForExistence(timeout: 8) { return } }
+    }
     /// The school's logo is in its tile in the list: the right end of the tile isn't one color.
     private func logoIn(_ s: String) -> Bool {
         guard let cg = button(s).screenshot().image.cgImage,
@@ -310,10 +314,10 @@ final class HLCheck: XCTestCase {
         XCTAssertFalse(app.buttons["Close"].exists, "nothing to go back to yet")
         XCTAssertFalse(app.buttons["Pick a school"].isEnabled, "nothing picked yet")
         let q = app.textFields["School or town"]
-        q.tap(); q.typeText("billings"); sleep(1)
+        write(in: q); q.typeText("billings"); sleep(1)
         XCTAssertTrue(button("River Bend School, Billings").exists && !button("Hellgate Hawks, Missoula").exists, "search by town"); snap("schools-02-search")
         q.typeText("zz\n"); sleep(1); XCTAssertTrue(app.staticTexts["No school found"].exists, "nothing found")
-        q.tap(); q.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "\n"); sleep(1)
+        write(in: q); q.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 10) + "\n"); sleep(1)
         pick("River Bend School, Billings"); XCTAssertTrue(app.buttons["Show menu"].isEnabled, "one picked"); snap("schools-03-one")
         app.buttons["Show menu"].tap()
         for i in 0..<8 { snap("schools-04-grow-\(i)") }
@@ -415,7 +419,7 @@ final class HLCheck: XCTestCase {
         XCTAssertTrue(app.buttons["Sort by town"].isSelected && app.staticTexts["Billings"].exists && app.staticTexts["Bozeman"].exists, "a heading for each town")
         XCTAssertTrue(above("River Bend", "Sagebrush") && above("Sagebrush", "Aspen Grove"), "Billings before Bozeman")
         let q = app.textFields["School or town"]
-        q.tap(); q.typeText("missoula"); sleep(1); snap("schools-32-search")
+        write(in: q); q.typeText("missoula"); sleep(1); snap("schools-32-search")
         XCTAssertTrue(app.staticTexts["Missoula"].exists && button("Blue Heron").exists && !button("River Bend").exists, "one town")
         XCTAssertTrue(button("Blue Heron").isHittable && button("Elk Meadow").isHittable && !app.buttons["Pick a school"].exists, "two schools to see above the keyboard")
         app.buttons["Clear the search"].tap(); sleep(1)
