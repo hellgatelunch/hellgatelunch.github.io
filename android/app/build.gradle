@@ -1,5 +1,36 @@
+import javax.inject.Inject
+
 plugins {
     id 'com.android.application'
+}
+
+// The app's screens: the website's own files, packed inside the app (Screens.java serves them). Without the front page of
+// bigskylunch.com, which is for people in a browser.
+abstract class PackScreens extends DefaultTask {
+    @InputDirectory @PathSensitive(PathSensitivity.RELATIVE) abstract DirectoryProperty getWeb()
+    @OutputDirectory abstract DirectoryProperty getOut()
+    @Inject abstract FileSystemOperations getDisk()
+
+    @TaskAction void pack() {
+        disk.sync {
+            from(web) {
+                include "index.html", "style.css", "start.js", "school.js", "motion.js", "app.js", "fonts/*", "img/hawks-logo.png",
+                        "icons/apple-touch-icon.png", "icons/favicon-32.png", "icons/icon-192.png"
+            }
+            into out.dir("screens")
+        }
+        def page = out.file("screens/index.html").get().asFile, all = page.getText("UTF-8")
+        def app = all.replaceFirst(/(?s)<!-- The front page of bigskylunch\.com.*(?=<script src="motion\.js">)/, "")
+        if (app == all || app.contains('id="front"')) throw new GradleException("web/index.html: couldn't take the front page out")
+        page.setText(app, "UTF-8")
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { v ->
+        def pack = tasks.register("pack${v.name.capitalize()}Screens", PackScreens) { web = rootProject.layout.projectDirectory.dir("../web") }
+        v.sources.assets.addGeneratedSourceDirectory(pack, { it.out })
+    }
 }
 
 android {

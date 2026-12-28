@@ -1,19 +1,19 @@
 // Uses the Android app like a family would, on a test phone: opens it, picks a school, turns the reminder on, goes back, turns
 // the phone, loses the connection, and waits for the 7:30 PM reminder. Run by film-opening.sh (android-opening.yml, case "own").
-// The website is this folder's own copy, served as bigskylunch.com; the app's own downloads (reminder, widgets) are the real site's.
+// Nothing is pretended: the screens are the ones packed inside the app, and the menus come from the real bigskylunch.com.
 import { spawn, execFileSync } from "node:child_process";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { reminderFor } from "../../menu/reminder.mjs";
 
-const [key, cert] = process.argv.slice(2), PKG = "app.netlify.hawkslunch.twa", ADB = process.env.ANDROID_HOME + "/platform-tools/adb";
+const PKG = "app.netlify.hawkslunch.twa", ADB = process.env.ANDROID_HOME + "/platform-tools/adb";
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const adb = (...a) => execFileSync(ADB, a, { maxBuffer: 64e6 }).toString();
 const sh = c => { try { return adb("shell", c); } catch (e) { return String(e.stdout || ""); } };
 const shot = n => writeFileSync(`film/own-${n}.png`, execFileSync(ADB, ["exec-out", "screencap", "-p"], { maxBuffer: 64e6 }));
 const say = l => { console.log(l); appendFileSync("film/own-results.txt", l + "\n"); };
 const check = (ok, what, more = "") => say(`${ok ? "ok  " : "FAIL"} ${what}${ok && !process.env.LOUD ? "" : "  " + more}`);
-let server;
-const serve = () => { server = spawn("node", ["tools/android/opening-server.mjs", "web", "8443", "film/own-page.txt", key, cert], { stdio: "ignore" }); };
+const line = async on => { sh(on ? "svc wifi enable; svc data enable" : "svc wifi disable; svc data disable"); await sleep(on ? 6000 : 2500); };
+const REACH = `fetch("data/schools.json?"+Math.random(),{cache:"no-store"}).then(r=>r.ok,()=>false)`; // really from the internet, no saved copy
 const front = () => (sh("dumpsys activity activities").match(/(?:topResumedActivity|mResumedActivity)[^\n]*?([\w.]+)\/([\w.]+)/) || [])[1];
 const open = (data) => sh(`am start -W -n ${PKG}/.LauncherActivity ` + (data ? `-a android.intent.action.VIEW -d '${data}'` : "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER"));
 
@@ -63,7 +63,6 @@ async function film(name, start) {
 }
 const part = async (name, f) => { try { await f(); } catch (e) { say(`FAIL ${name}: ${String(e && e.message).slice(0, 300)}`); shot("trouble-" + name.replace(/\W+/g, "-")); } };
 
-adb("reverse", "tcp:8443", "tcp:8443"); serve(); await sleep(1200);
 sh("cmd alarm set-timezone America/Denver"); sh("settings put global auto_time 0"); sh("settings put system accelerometer_rotation 0"); sh("cmd uimode night yes"); await sleep(1500);
 say("     the phone: " + sh("cmd uimode night").trim() + ", Android " + sh("getprop ro.build.version.release").trim());
 await part("first opening", async () => {
@@ -73,6 +72,8 @@ await part("first opening", async () => {
   check(await until(SEEN("#pick .sch")), "a new family finds its school first");
   const s = JSON.parse(await run(`JSON.stringify({ua:/BigSkyLunch\\//.test(navigator.userAgent),app:!!window.BigSkyApp,front:document.documentElement.classList.contains("front"),wide:innerWidth,scr:screen.width,dark:matchMedia("(prefers-color-scheme: dark)").matches,at:location.href})`));
   check(s.app && s.ua && !s.front && s.wide === s.scr && s.dark, "it knows it's the app, full size, dark like the phone", JSON.stringify(s));
+  const own = JSON.parse(await run(`navigator.serviceWorker.getRegistrations().then(a=>JSON.stringify({time:!!document.getElementById("reminder-at"),front:!!document.getElementById("front"),worker:a.length,font:document.fonts.check("900 20px Roboto"),logo:document.querySelector("img[src='img/hawks-logo.png']")?.naturalWidth}))`));
+  check(own.time && !own.front && !own.worker && own.font && own.logo > 700, "its screens are the ones inside the app: no front page in them, nothing installed from the site", JSON.stringify(own));
   const on = sh("uiautomator dump /sdcard/ui.xml; cat /sdcard/ui.xml"); check(front() === PKG && !/ActivityRecord\{[^}]*com\.android\.chrome/.test(sh("dumpsys activity activities")) && !/Running in Chrome|package="com\.android\.chrome"/.test(on) && /package="app\.netlify/.test(on), "no Chrome on the screen or behind it, and no 'Running in Chrome'", front());
 });
 await part("picking", async () => {
@@ -131,9 +132,26 @@ await part("the time they picked", async () => {
   open(); await sleep(1500); await run(`document.getElementById("reminder-go").click()`); check(await until(`${STATUS}==="Reminder off."`, 6), "off again", await run(STATUS)); await sleep(500); check(!/twa\.REMIND/.test(sh("dumpsys alarm | sed -n '/Pending alarm/,/Past-due/p'")), "and no alarm is left");
 });
 await part("no connection", async () => {
-  server.kill(); sh("svc wifi disable; svc data disable"); await sleep(1500);
-  sh(`am force-stop ${PKG}`); open(); await sleep(6000); await page(); check(await until(SEEN(".g > .dt"), 20), "without a connection it still shows the menu"); shot("13-offline");
-  sh(`pm clear ${PKG}`); open(); await sleep(6000); shot("14-new-and-offline"); sh("uiautomator dump /sdcard/ui.xml"); check(/No connection/.test(sh("cat /sdcard/ui.xml")), "a new phone without a connection says so");
-  sh("svc wifi enable; svc data enable"); serve(); await sleep(5000); adb("reverse", "tcp:8443", "tcp:8443"); check(await press("Try again"), "Try again"); await sleep(4000); await page(); check(await until(SEEN("#pick .sch"), 20), "works once it's back"); shot("15-back-online");
+  await line(false); sh(`am force-stop ${PKG}`); await film("13-offline", () => open()); await page();
+  check((await run(REACH)) === false, "(the phone really has no connection)");
+  check(await until(SEEN(".g > .dt") + "&&" + SEEN(".g > .lo"), 20), "without a connection it opens on the saved menu");
+  await tap('[data-view="week"]'); shot("13b-week"); check((await run(`document.getElementById("g").innerText`)).length > 200, "with the week's food in it");
+  await tap('[data-view="settings"]'); await tap('a[href="privacy/"]'); await sleep(2500); shot("13c-privacy"); check(await press("Try again"), "Privacy says there's no connection");
+  sh("input keyevent BACK"); await sleep(2000); await page(); check(await until(SEEN("#reminder") + "||" + SEEN(".g > .dt")), "Back goes to the app again"); shot("13d-back");
+  sh(`pm clear ${PKG}`); await film("14-new-and-offline", () => open()); await page();
+  check(await until(SEEN("#pick .sch"), 20), "a new phone without a connection opens too, on Find your school");
+  await tap("#pick .sch"); await tap("#pick-show"); await sleep(1500); shot("14b-no-menu"); check(await until(SEEN("[data-retry]")), "and says it couldn't load the menu");
+  await line(true); await until(REACH, 20); if (await run(SEEN("[data-retry]"))) await tap("[data-retry]"); await sleep(3000); await page();
+  if (!(await until(SEEN(".g > .lo") + "&&!document.querySelector('[data-retry]')", 6))) { await until(SEEN("#pick .sch")); await tap("#pick .sch"); await tap("#pick-show"); }
+  check(await until(SEEN(".g > .lo") + "&&!document.querySelector('[data-retry]')", 15), "works once it's back"); shot("15-back-online");
 });
-server.kill(); process.exit(0);
+// A second school, if there is one in the app: its logo and menu come from the internet, and are there without it later.
+await part("two schools", async () => {
+  await tap('[data-view="settings"]'); await tap("[data-choose]"); await until(SEEN("#pick .sch"));
+  const other = await run(`(document.querySelector('#pick .sch:not([data-pick="hellgate"])')||{getAttribute(){return ""}}).getAttribute("data-pick")`); if (!other) return say("     only one school in the app: nothing to try");
+  await tap(`#pick .sch[data-pick="${other}"]`); await tap("#pick-show"); await sleep(3500); await tap('[data-view="day"]'); await tap(`[data-school="${other}"]`); await sleep(2500); shot("16-two");
+  await line(false); sh(`am force-stop ${PKG}`); open(); await sleep(7000); await page(); await until(SEEN(".g > .lo"), 20); await sleep(1500); shot("17-two-offline");
+  const logos = JSON.parse(await run(`JSON.stringify([...document.querySelectorAll(".g img")].filter(i=>i.getBoundingClientRect().height>0).map(i=>[i.getAttribute("src"),i.naturalWidth]))`));
+  check(logos.length > 1 && logos.every(l => l[1] > 0), "both schools' logos are there without a connection", JSON.stringify(logos)); await line(true);
+});
+process.exit(0);

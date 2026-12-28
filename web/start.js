@@ -5,11 +5,11 @@
 
   // bigskylunch.com is two things. In a browser it's the front page. The menu is behind it, at /?menu, and it's what the
   // phone apps show: the Android app and home screen icons open this same address, so they have to be told apart.
-  // The Android app says so itself (BigSkyApp, see android/). Up to version 1.0.41 it was shown by Chrome, which names the app
+  // The Android app has its own copy of this page and says so itself (BigSkyApp, see android/). Up to version 1.0.41 it was shown by Chrome, which names the app
   // that opened it: only ours counts, because Gmail and Google also open links as "android-app://…".
   function menu() {
     if (/[?&](menu|school|from|now|pictures)(=|&|$)/.test(location.search)) return true;
-    var app = !!window.BigSkyApp || navigator.standalone === true || installed.matches || /^android-app:\/\/app\.netlify\.hawkslunch\.twa(\/|$)/.test(document.referrer);
+    var app = !!window.BigSkyApp || / BigSkyLunch\//.test(navigator.userAgent) || navigator.standalone === true || installed.matches || /^android-app:\/\/app\.netlify\.hawkslunch\.twa(\/|$)/.test(document.referrer);
     try { // coming back from the privacy page, say, still counts as inside the app
       if (app) sessionStorage.setItem("hl-app", "1"); else app = sessionStorage.getItem("hl-app") === "1";
     } catch (e) { /* no storage: go by what the phone says */ }

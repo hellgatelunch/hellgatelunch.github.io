@@ -243,9 +243,12 @@
   // The Android app shows this page itself, without a browser, and keeps the evening reminder itself. This is how the two talk
   // (android/…/LauncherActivity.java). Nothing here on a website, an iPhone, or the Android app up to 1.0.41.
   var PHONE = window.BigSkyApp && typeof window.BigSkyApp.postMessage === "function" ? window.BigSkyApp : null;
+  // In the Android app at all. It has its own copy of these files inside it (android/…/Screens.java); only the school list, the
+  // menus and the logos come from the site.
+  var OWN = !!PHONE || / BigSkyLunch\//.test(navigator.userAgent);
   function tellPhone(o) { if (PHONE) PHONE.postMessage(JSON.stringify(o)); }
   // Opened as an app: from our own app or from a home screen icon.
-  function asApp() { return !!PHONE || !!navigator.standalone || matchMedia("(display-mode: standalone)").matches; }
+  function asApp() { return OWN || !!navigator.standalone || matchMedia("(display-mode: standalone)").matches; }
   var arrowsOn = false;
 
   function D(k) { var a = k.split("-"); return new Date(+a[0], a[1] - 1, +a[2], 12); }
@@ -644,9 +647,24 @@
 
   // ---------- one school's menu ----------
   var menus = {}, texts = {}, turn = 0;
-  // One of the site's files. saved: there was no answer, so it's the copy kept on this phone (sw.js).
+  // In the Android app there is no sw.js: the page keeps the copies itself. With a copy it doesn't wait forever on a bad connection.
+  function reach(path) {
+    var fresh = fetch(path, { cache: "no-cache" });
+    if (!OWN || !window.caches) return fresh;
+    var box = caches.open("hellgate-data");
+    var copy = function () { return box.then(function (c) { return c.match(path); }).then(function (hit) { return hit ? new Response(hit.body, { headers: { "X-Saved-Copy": "1" } }) : null; }); };
+    return new Promise(function (ok, no) {
+      var slow = setTimeout(function () { copy().then(function (r) { if (r) ok(r); }).catch(function () {}); }, 8000);
+      fresh.then(function (r) {
+        if (r.status >= 500) throw new Error(r.status);
+        if (r.ok) { var keep = r.clone(); box.then(function (c) { return c.put(path, keep); }).catch(function () {}); }
+        clearTimeout(slow); ok(r);
+      }).catch(function (e) { clearTimeout(slow); copy().then(function (r) { if (r) ok(r); else no(e); }, function () { no(e); }); });
+    });
+  }
+  // One of the site's files. saved: there was no answer, so it's the copy kept on this phone (sw.js, or reach).
   function ask(path) {
-    return fetch(path, { cache: "no-cache" }).then(function (r) {
+    return reach(path).then(function (r) {
       if (!r.ok) throw new Error(r.status);
       return r.text().then(function (text) { return { text: text, saved: r.headers.has("X-Saved-Copy") }; });
     });
@@ -1242,7 +1260,7 @@
   }
 
   // Works offline after the first visit (and lets Android offer to install it).
-  if ("serviceWorker" in navigator && (location.protocol === "https:" || LOCAL)) {
+  if (!OWN && "serviceWorker" in navigator && (location.protocol === "https:" || LOCAL)) {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
   }
 

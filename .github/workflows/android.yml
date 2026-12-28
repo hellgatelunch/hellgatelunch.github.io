@@ -1,5 +1,5 @@
-# The Android app (android/): the website in a Play Store wrapper, plus home-screen widgets.
-#   On a push that changes android/: build it and run the widget's tests (no secrets).
+# The Android app (android/): the screens of web/ packed inside it, plus home-screen widgets.
+#   On a push that changes android/ or those screens: build it and run the widget's tests (no secrets).
 #   By hand:  gh workflow run android.yml   → also builds the signed bundle for Google Play and an APK
 #             to install by hand (needs the upload-key secrets below), then  gh run download <id> -n play-bundle
 # Secrets (set by the owner, never in the repo):
@@ -9,7 +9,7 @@ name: Android app
 on:
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "web/*.html", "web/*.js", "web/style.css", ".github/workflows/android.yml"]
   workflow_dispatch:
 permissions: {}
 jobs:

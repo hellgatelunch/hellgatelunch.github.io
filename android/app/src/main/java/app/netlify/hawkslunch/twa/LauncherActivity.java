@@ -1,5 +1,5 @@
-// The app's one screen. It shows the menu from https://bigskylunch.com itself, with the phone's own web view: no browser
-// is involved, so there is no "Running in Chrome", and none of Chrome's settings can change how the app looks.
+// The app's one screen. It draws the pages packed inside the app (Screens.java) with the phone's own web view: no browser is
+// involved, so there is no "Running in Chrome", and none of Chrome's settings can change how the app looks.
 //
 // The page and the app talk over "BigSkyApp" (web/app.js, web/school.js), which only our own address can see. The page says:
 //   {"do": "drawn"}                                  the page's own opening screen is on the screen
@@ -28,6 +28,7 @@ import android.view.ViewGroup;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -63,7 +64,7 @@ public class LauncherActivity extends Activity {
     private FrameLayout screen;       // the whole window: its color is what's behind the phone's bars
     private WebView web;
     private View opening;             // the green screen with the logo, until the page shows the same one
-    private View offline;             // "No connection", when there's no saved page either
+    private View offline;             // "No connection": only for the pages that aren't in the app (Privacy)
     private int green, barsLight, barsDark;
     private JavaScriptReplyProxy page;
     private List<String> asking;      // the schools of a reminder that waits for the phone's own question
@@ -138,8 +139,9 @@ public class LauncherActivity extends Activity {
     }
 
     /** Where a tap on the icon, a widget, a link or a reminder goes. Only ever our own pages. */
-    private static String address(Intent i) {
-        Uri at = i == null || i.getData() == null ? null : Uri.parse(School.current(i.getData().toString()));
+    private static String address(Intent i) { return address(i == null ? null : i.getData()); }
+    private static String address(Uri to) {
+        Uri at = to == null ? null : Uri.parse(School.current(to.toString()));
         if (at == null || !ours(at)) return School.SITE + "?menu";
         String path = at.getPath(), query = at.getEncodedQuery();
         if ((path == null || path.isEmpty() || path.equals("/")) && (query == null || query.isEmpty())) return School.SITE + "?menu"; // not the front page
@@ -155,12 +157,19 @@ public class LauncherActivity extends Activity {
     }
 
     private final class Client extends WebViewClient {
+        /** The app's own files come out of the app. Everything else (null) comes from the internet. */
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            return "GET".equals(r.getMethod()) && ours(r.getUrl()) ? Screens.open(getAssets(), r.getUrl().getPath()) : null;
+        }
+
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
             Uri to = Uri.parse(School.current(r.getUrl().toString()));
             if (ours(to)) {
-                if (to.equals(r.getUrl())) return false;
-                v.loadUrl(to.toString());
+                String page = address(to);
+                if (page.equals(r.getUrl().toString())) return false;
+                v.loadUrl(page);
                 return true;
             }
             // Mail, a calendar, another website: the app for that opens it.
